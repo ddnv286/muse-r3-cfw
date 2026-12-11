@@ -48,8 +48,8 @@ for p in new:
 for p in ADDED:
     if p not in b:
         bad.append('manquant : ' + p)
-print('rootfs : %d entrees dans l\'original, %d dans le nouveau ; ajouts : %s' % (len(a), len(b), ' '.join(new)))
+print('rootfs: %d entries in the original, %d in the new one; added: %s' % (len(a), len(b), ' '.join(new)))
 if bad:
     print('\n'.join(bad[:40]))
     sys.exit('ECHEC : %d difference(s) imprevue(s)' % len(bad))
-print('aucun fichier d\'origine modifie ni retire')
+print('no original file modified or removed')

@@ -151,7 +151,7 @@ git clone https://github.com/kjostuff/tierce-cf && cd tierce-cf && ./scripts/bui
 
 The image is `out/r3.upt`.
 
-> Tested on Debian 13. The Windows route uses the same Debian but **has not been tried yet**: reports are welcome.
+> Tested on Debian 13 and on **Windows 10** with WSL.
 
 ### Put it on your player
 
