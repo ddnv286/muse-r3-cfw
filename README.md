@@ -7,6 +7,8 @@ a new interface and audio player, written in C, on top of the original kernel an
 
 <p align="center">🤖 <b>All of the code was written by Claude Sonnet 5.5</b> (Anthropic), under human direction. <a href="#how-it-was-made">How it was made</a>.</p>
 
+<p align="center"><img src="docs/photo.jpg" width="360" alt="A HiBy R3 running Tierce CF, streaming from Navidrome"></p>
+
 <p align="center">
 <img src="docs/screenshots/np.png" width="210" alt="Now playing">
 <img src="docs/screenshots/radio.png" width="210" alt="Internet radio">
