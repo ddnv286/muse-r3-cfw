@@ -1,0 +1,78 @@
+# Tierce CF : binaire statique mips32r2 : make -j4
+CROSS  ?= mipsel-linux-gnu-
+CC      = $(CROSS)gcc
+LVDIR  ?= ../deps/lvgl
+LVOUT   = ../deps/build/lv
+OUT     = build
+TA      = ../third_party/tinyalsa
+CFLAGS  = -march=mips32r2 -mhard-float -O2 -ffunction-sections -fdata-sections -std=gnu11 -pthread \
+          -DLV_CONF_INCLUDE_SIMPLE -I. -I$(LVDIR) -I$(LVDIR)/src -I$(TA)/include -Wall -Wno-unused-function \
+          -Wno-misleading-indentation -Wno-format-truncation -I$(FF)/include -I$(TLS)/include -I$(OUT)
+LDFLAGS = -static -pthread -Wl,--gc-sections -s
+EXCL    = ./src/drivers ./src/draw/nxp ./src/draw/renesas ./src/draw/sdl ./src/draw/vg_lite ./src/libs/ffmpeg \
+          ./src/libs/freetype ./src/libs/rlottie ./src/libs/thorvg ./src/libs/libpng ./src/libs/libjpeg_turbo \
+          ./src/libs/gif ./src/libs/lodepng ./src/libs/qrcode ./src/libs/barcode ./src/libs/bmp ./src/libs/tjpgd \
+          ./src/libs/fsdrv ./src/libs/lz4 ./src/libs/rle ./src/others ./src/draw/sw/blend/neon \
+          ./src/draw/sw/blend/helium ./src/stdlib/micropython ./src/stdlib/rtthread ./src/stdlib/clib
+LVSRC  := $(shell cd $(LVDIR) && find ./src -name '*.c' $(foreach e,$(EXCL),-not -path '$(e)/*') | sort)
+LVOBJ  := $(addprefix $(LVOUT)/,$(LVSRC:.c=.o))
+TASRC   = limits mixer mixer_hw pcm pcm_hw snd_card_plugin
+TAOBJ  := $(addprefix $(OUT)/ta/,$(addsuffix .o,$(TASRC)))
+FF      = ../deps/ffmpeg
+# bibliotheques : ../scripts/get_deps.sh
+TLS     = ../deps/mbedtls
+CABUNDLE ?= /etc/ssl/certs/ca-certificates.crt
+APPOBJ  = $(addprefix $(OUT)/,main.o ui.o theme.o themeuser.o lib.o cover.o audio.o sys.o dsp.o ffdec.o net.o bt.o btbus.o btcaps.o btlow.o jpg.o tjpgd.o fwupd.o web.o stream.o radio.o json.o browse.o netfile.o netcache.o jamendo.o jmdl.o dlna.o dac.o subsonic.o reach.o i18n.o)
+
+all: hibyui
+
+$(LVOUT)/%.o: $(LVDIR)/%.c lv_conf.h
+	@mkdir -p $(dir $@)
+	@$(CC) $(CFLAGS) -c $< -o $@
+
+$(OUT)/ta/%.o: $(TA)/src/%.c
+	@mkdir -p $(dir $@)
+	@$(CC) $(CFLAGS) -c $< -o $@
+
+# les fichiers JPEG viennent des albums : sur donnees abimees les calculs peuvent depasser l'entier, -fwrapv rend cela defini
+$(OUT)/jpg.o $(OUT)/tjpgd.o: CFLAGS += -fwrapv
+
+$(OUT)/tjpgd.o: tjpgd/tjpgd.c tjpgd/tjpgd.h tjpgd/tjpgdcnf.h
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(OUT)/ca_der.h: tools/gen_ca.py $(CABUNDLE)
+	@mkdir -p $(OUT)
+	python3 -I tools/gen_ca.py $(CABUNDLE) $@
+$(OUT)/web.o: $(OUT)/ca_der.h
+
+$(OUT)/%.o: %.c app.h ui.h theme.h themes.h themeuser.h lv_conf.h dsp.h ffdec.h net.h bt.h btbus.h btcaps.h btlow.h jpg.h fwupd.h web.h stream.h radio.h json.h browse.h netfile.h netcache.h jamendo.h jmdl.h dlna.h dac.h subsonic.h reach.h i18n.h
+	@mkdir -p $(OUT)
+	$(CC) $(CFLAGS) -Wextra -Wno-unused-parameter -c $< -o $@
+
+hibyui: $(LVOBJ) $(TAOBJ) $(APPOBJ)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ -L$(FF)/lib -lavformat -lavcodec -lswresample -lavutil -L$(TLS)/library -lmbedtls -lmbedx509 -lmbedcrypto -lm
+	@ls -l $@
+
+clean:
+	rm -rf $(OUT) hibyui
+
+# banc du lecteur en ligne, a lancer sur l'appareil
+test_netfile: tools/test_netfile.c $(OUT)/netfile.o $(OUT)/netcache.o $(OUT)/ffdec.o $(OUT)/jamendo.o $(OUT)/web.o $(OUT)/json.o $(OUT)/subsonic.o $(OUT)/fwupd.o
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $(OUT)/$@ $^ -L$(FF)/lib -lavformat -lavcodec -lswresample -lavutil -L$(TLS)/library -lmbedtls -lmbedx509 -lmbedcrypto -lm
+
+# identifiant de construction : empreinte git (« + » : modifications non commitees) et date du dernier commit ; le fichier n'est reecrit que si son contenu change
+$(OUT)/version.h: FORCE
+	@mkdir -p $(OUT)
+	@h=$$(git -C .. rev-parse --short HEAD 2>/dev/null || echo inconnu); \
+	 git -C .. diff --quiet HEAD -- app 2>/dev/null || h="$$h+"; \
+	 d=$$(git -C .. log -1 --format=%cs 2>/dev/null || echo inconnue); \
+	 v=$$(printf '#define HIBYUI_BUILD "%s"\n#define HIBYUI_DATE "%s"' "$$h" "$$d"); \
+	 [ "$$(cat $@ 2>/dev/null)" = "$$v" ] || printf '%s\n' "$$v" > $@
+FORCE:
+$(OUT)/main.o: splash.h
+# traductions : table generee depuis i18n/strings.txt (controle que tout texte marque a ses huit langues)
+i18n_data.h: i18n/strings.txt tools/gen_i18n.py $(wildcard *.c *.inc) themes.h
+	python3 -I tools/gen_i18n.py
+$(OUT)/i18n.o: i18n_data.h
+$(OUT)/ui.o: icons.h ui_jm.inc ui_nw.inc ui_thm.inc ui_src.inc ui_fav.inc $(OUT)/version.h

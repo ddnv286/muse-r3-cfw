@@ -1,0 +1,759 @@
+# Textes de l'interface : francais|anglais|allemand|espagnol|italien|neerlandais|chinois|japonais
+# Le francais est la cle (le texte exact du code). Apres modification : python3 tools/gen_i18n.py
+
+(inconnu)|(unknown)|(unbekannt)|(desconocido)|(sconosciuto)|(onbekend)|（未知）|（不明）
+Reconnexion…|Reconnecting…|Neu verbinden…|Reconectando…|Riconnessione…|Opnieuw verbinden…|正在重新连接…|再接続中…
+Hors ligne|Offline|Offline|Sin conexión|Offline|Offline|离线|オフライン
+Mise en mémoire…|Buffering…|Puffern…|Cargando…|Buffering…|Bufferen…|缓冲中…|バッファ中…
+Réseau|Network|Netzwerk|Red|Rete|Netwerk|网络|ネットワーク
+%s · %d bits · %s kHz · %s|%s · %d bits · %s kHz · %s|%s · %d Bit · %s kHz · %s|%s · %d bits · %s kHz · %s|%s · %d bit · %s kHz · %s|%s · %d bits · %s kHz · %s|%s · %d位 · %s kHz · %s|%s · %dビット · %s kHz · %s
+DSD%d · sans conversion|DSD%d · unconverted|DSD%d · unverändert|DSD%d · sin conversión|DSD%d · senza conversione|DSD%d · zonder omzetting|DSD%d · 原生|DSD%d · ネイティブ
+%s · %d bits · %s kHz%s|%s · %d bits · %s kHz%s|%s · %d Bit · %s kHz%s|%s · %d bits · %s kHz%s|%s · %d bit · %s kHz%s|%s · %d bits · %s kHz%s|%s · %d位 · %s kHz%s|%s · %dビット · %s kHz%s
+Artistes|Artists|Interpreten|Artistas|Artisti|Artiesten|艺术家|アーティスト
+Albums|Albums|Alben|Álbumes|Album|Albums|专辑|アルバム
+Genres|Genres|Genres|Géneros|Generi|Genres|流派|ジャンル
+Titres|Songs|Titel|Canciones|Brani|Nummers|歌曲|曲
+Playlists|Playlists|Playlists|Listas|Playlist|Afspeellijsten|播放列表|プレイリスト
+Ajoutés récemment|Recently added|Neu hinzugefügt|Añadidos hace poco|Aggiunti di recente|Onlangs toegevoegd|最近添加|最近追加
+Joués récemment|Recently played|Zuletzt gehört|Escuchados hace poco|Ascoltati di recente|Onlangs gespeeld|最近播放|最近再生
+Dossiers|Folders|Ordner|Carpetas|Cartelle|Mappen|文件夹|フォルダ
+Par artiste de l'album|By album artist|Nach Albuminterpret|Por artista del álbum|Per artista dell'album|Op albumartiest|按专辑艺术家|アルバムアーティスト別
+Par titre d'album|By album title|Nach Albumtitel|Por título de álbum|Per titolo dell'album|Op albumtitel|按专辑名称|アルバム名順
+Par genre musical|By music genre|Nach Musikrichtung|Por género musical|Per genere musicale|Op muziekgenre|按音乐流派|ジャンル別
+Tous les titres, A–Z|All songs, A–Z|Alle Titel, A–Z|Todas las canciones, A–Z|Tutti i brani, A–Z|Alle nummers, A–Z|全部歌曲 A–Z|全曲 A–Z
+Fichiers .m3u de la carte|.m3u files on the card|.m3u-Dateien der Karte|Archivos .m3u de la tarjeta|File .m3u della scheda|.m3u-bestanden op de kaart|卡上的 .m3u 文件|カード内の .m3u ファイル
+Les 200 derniers fichiers|The last 200 files|Die letzten 200 Dateien|Los últimos 200 archivos|Gli ultimi 200 file|De laatste 200 bestanden|最近 200 个文件|最新の200ファイル
+Les 50 derniers titres écoutés|The last 50 songs played|Die letzten 50 gehörten Titel|Las últimas 50 canciones|Gli ultimi 50 brani ascoltati|De laatste 50 gespeelde nummers|最近播放的 50 首|最近再生した50曲
+Arborescence de la carte|Browse the card|Ordnerstruktur der Karte|Árbol de la tarjeta|Struttura della scheda|Mappen op de kaart|卡内目录结构|カードのフォルダ構成
+Musique libre en ligne|Free music online|Freie Musik online|Música libre en línea|Musica libera online|Vrije muziek online|在线免费音乐|ネットの無料音楽
+Musique indépendante en ligne|Independent music online|Unabhängige Musik online|Música independiente en línea|Musica indipendente online|Onafhankelijke muziek online|在线独立音乐|ネットのインディー音楽
+Serveurs DLNA du Wi-Fi|DLNA servers on Wi-Fi|DLNA-Server im WLAN|Servidores DLNA del Wi-Fi|Server DLNA nel Wi-Fi|DLNA-servers op wifi|Wi-Fi 上的 DLNA 服务器|Wi-Fi上のDLNAサーバー
+Ton serveur de musique|Your music server|Dein Musikserver|Tu servidor de música|Il tuo server musicale|Je muziekserver|你的音乐服务器|あなたの音楽サーバー
+(sans album)|(no album)|(ohne Album)|(sin álbum)|(senza album)|(geen album)|（无专辑）|（アルバムなし）
+(sans genre)|(no genre)|(ohne Genre)|(sin género)|(senza genere)|(geen genre)|（无流派）|（ジャンルなし）
+%s · hors ligne|%s · offline|%s · offline|%s · sin conexión|%s · offline|%s · offline|%s · 离线|%s · オフライン
+AUCUN FAVORI|NO FAVOURITES|KEINE FAVORITEN|SIN FAVORITOS|NESSUN PREFERITO|GEEN FAVORIETEN|暂无收藏|お気に入りなし
+FIN DE LA FILE|END OF QUEUE|ENDE DER LISTE|FIN DE LA COLA|FINE DELLA CODA|EINDE VAN WACHTRIJ|队列结束|キューの終わり
+FILE VIDE|QUEUE EMPTY|WARTESCHLANGE LEER|COLA VACÍA|CODA VUOTA|WACHTRIJ LEEG|队列为空|キューは空です
+Identifiant|Username|Benutzername|Usuario|Nome utente|Gebruikersnaam|用户名|ユーザー名
+Mot de passe|Password|Passwort|Contraseña|Password|Wachtwoord|密码|パスワード
+Dossier sur la carte|Folder on the card|Ordner auf der Karte|Carpeta en la tarjeta|Cartella sulla scheda|Map op de kaart|卡上的文件夹|カード内のフォルダ
+Nom du thème|Theme name|Name des Themas|Nombre del tema|Nome del tema|Naam van thema|主题名称|テーマ名
+Nom de la playlist|Playlist name|Name der Playlist|Nombre de la lista|Nome della playlist|Naam van lijst|列表名称|リスト名
+Saisis un nom.|Enter a name.|Gib einen Namen ein.|Escribe un nombre.|Scrivi un nome.|Voer een naam in.|请输入名称。|名前を入力してください。
+Nom trop long.|Name too long.|Name zu lang.|Nombre demasiado largo.|Nome troppo lungo.|Naam te lang.|名称太长。|名前が長すぎます。
+Dossier : carte SD › %s|Folder: SD card › %s|Ordner: SD-Karte › %s|Carpeta: tarjeta SD › %s|Cartella: scheda SD › %s|Map: SD-kaart › %s|文件夹：SD 卡 › %s|フォルダ：SDカード › %s
+Création impossible (carte absente ou en lecture seule ?)|Cannot create (no card, or read-only?)|Nicht möglich (keine Karte oder schreibgeschützt?)|No se puede crear (¿sin tarjeta o solo lectura?)|Impossibile creare (scheda assente o protetta?)|Aanmaken mislukt (geen kaart of alleen-lezen?)|无法创建（没有卡或只读？）|作成できません（カードなし／書込禁止？）
+Playlist « %s » créée|Playlist \"%s\" created|Playlist »%s« erstellt|Lista «%s» creada|Playlist «%s» creata|Lijst \"%s\" gemaakt|已创建列表“%s”|リスト「%s」を作成
+Ce nom existe déjà.|This name already exists.|Der Name existiert bereits.|Ese nombre ya existe.|Questo nome esiste già.|Deze naam bestaat al.|该名称已存在。|この名前は使われています。
+Renommage impossible.|Cannot rename.|Umbenennen nicht möglich.|No se puede renombrar.|Impossibile rinominare.|Hernoemen mislukt.|无法重命名。|名前を変更できません。
+Adresse du serveur|Server address|Serveradresse|Dirección del servidor|Indirizzo del server|Serveradres|服务器地址|サーバーアドレス
+Identifiant Navidrome|Navidrome username|Navidrome-Benutzer|Usuario de Navidrome|Utente Navidrome|Navidrome-gebruiker|Navidrome 用户名|Navidromeユーザー名
+Mot de passe Navidrome|Navidrome password|Navidrome-Passwort|Contraseña de Navidrome|Password Navidrome|Navidrome-wachtwoord|Navidrome 密码|Navidromeパスワード
+Clé API Jamendo|Jamendo API key|Jamendo-API-Schlüssel|Clave API de Jamendo|Chiave API Jamendo|Jamendo API-sleutel|Jamendo API 密钥|Jamendo APIキー
+Nouvelle playlist|New playlist|Neue Playlist|Nueva lista|Nuova playlist|Nieuwe lijst|新建播放列表|新規プレイリスト
+Dossier des téléchargements Jamendo|Jamendo download folder|Jamendo-Download-Ordner|Carpeta de descargas Jamendo|Cartella download Jamendo|Jamendo-downloadmap|Jamendo 下载文件夹|Jamendoの保存先
+Renommer la playlist|Rename playlist|Playlist umbenennen|Renombrar lista|Rinomina playlist|Lijst hernoemen|重命名列表|リスト名を変更
+Annuler|Cancel|Abbrechen|Cancelar|Annulla|Annuleren|取消|キャンセル
+Rien à modifier|Nothing to edit|Nichts zu bearbeiten|Nada que editar|Niente da modificare|Niets te bewerken|没有可编辑内容|編集する項目なし
+Monter|Move up|Nach oben|Subir|Su|Omhoog|上移|上へ
+Descendre|Move down|Nach unten|Bajar|Giù|Omlaag|下移|下へ
+Retirer|Remove|Entfernen|Quitar|Rimuovi|Verwijder|移除|外す
+Lire ensuite|Play next|Als Nächstes|A continuación|Dopo questo|Hierna|下一首播放|次に再生
+Playlist…|Playlist…|Playlist…|Lista…|Playlist…|Lijst…|加入列表…|リストへ…
+En dernier|Play last|Zuletzt|Al final|In coda|Achteraan|最后播放|最後に再生
+Modifier la file|Edit queue|Warteschlange|Editar cola|Modifica coda|Wachtrij|编辑队列|キューを編集
+Modifier la playlist|Edit playlist|Playlist ändern|Editar lista|Modifica playlist|Lijst bewerken|编辑列表|リストを編集
+Écriture impossible|Cannot write|Schreiben nicht möglich|No se puede escribir|Impossibile scrivere|Schrijven mislukt|无法写入|書き込めません
+À lire ensuite|Playing next|Kommt als Nächstes|Sonará a continuación|In riproduzione dopo|Wordt hierna gespeeld|下一首播放|次に再生します
+Ajouté à la file|Added to queue|Zur Liste hinzugefügt|Añadido a la cola|Aggiunto alla coda|Aan wachtrij toegevoegd|已加入队列|キューに追加
+File de lecture|Play queue|Warteschlange|Cola de reproducción|Coda di riproduzione|Wachtrij|播放队列|再生キュー
+En playlist…|To playlist…|In Playlist…|A una lista…|In playlist…|Naar lijst…|存入列表…|リストへ保存…
+Vider la file|Clear queue|Liste leeren|Vaciar cola|Svuota coda|Wachtrij wissen|清空队列|キューを空にする
+Enregistrer ou vider ce qui suit|Save or clear what comes next|Nachfolgende speichern oder leeren|Guardar o vaciar lo siguiente|Salva o svuota il seguito|Bewaar of wis wat volgt|保存或清空后续曲目|この先の曲を保存・削除
+Terminé|Done|Fertig|Listo|Fine|Klaar|完成|完了
+Artiste|Artist|Interpret|Artista|Artista|Artiest|艺术家|アーティスト
+Album · %s|Album · %s|Album · %s|Álbum · %s|Album · %s|Album · %s|专辑 · %s|アルバム · %s
+Genre|Genre|Genre|Género|Genere|Genre|流派|ジャンル
+Playlist|Playlist|Playlist|Lista|Playlist|Lijst|播放列表|プレイリスト
+Lire|Play|Abspielen|Reproducir|Riproduci|Afspelen|播放|再生
+Renommer|Rename|Umbenennen|Renombrar|Rinomina|Hernoemen|重命名|名前変更
+Supprimer|Delete|Löschen|Eliminar|Elimina|Wissen|删除|削除
+ · %d titres| · %d songs| · %d Titel| · %d canciones| · %d brani| · %d nummers| · %d 首| · %d曲
+Modifier|Edit|Bearbeiten|Editar|Modifica|Bewerken|编辑|編集
+Éteindre|Power off|Ausschalten|Apagar|Spegni|Uitzetten|关机|電源を切る
+Redémarrer|Restart|Neu starten|Reiniciar|Riavvia|Herstarten|重启|再起動
+Alimentation|Power|Ein/Aus|Energía|Alimentazione|Aan/uit|电源|電源
+La lecture sera arrêtée|Playback will stop|Wiedergabe wird beendet|Se detendrá la reproducción|La riproduzione si fermerà|Afspelen stopt|播放将停止|再生は停止します
+Mise à jour du firmware|Firmware update|Firmware-Update|Actualizar firmware|Aggiornamento firmware|Firmware-update|固件更新|ファームウェア更新
+Fermer|Close|Schließen|Cerrar|Chiudi|Sluiten|关闭|閉じる
+Pas de carte SD|No SD card|Keine SD-Karte|Sin tarjeta SD|Nessuna scheda SD|Geen SD-kaart|没有 SD 卡|SDカードがありません
+Aucun fichier r3.upt sur la carte|No r3.upt file on the card|Keine r3.upt auf der Karte|No hay r3.upt en la tarjeta|Nessun file r3.upt|Geen r3.upt op de kaart|卡上没有 r3.upt 文件|カードに r3.upt がありません
+Batterie sous 30 % : branchez l'appareil|Battery below 30%: plug in|Akku unter 30 %: bitte laden|Batería bajo 30 %: conéctalo|Batteria sotto 30 %: collegalo|Accu onder 30 %: aansluiten|电量低于 30%：请充电|電池30%未満：充電してください
+Vérification de r3.upt…|Checking r3.upt…|r3.upt wird geprüft…|Comprobando r3.upt…|Verifica di r3.upt…|r3.upt controleren…|正在检查 r3.upt…|r3.upt を確認中…
+Fichier vérifié. Ne pas éteindre ensuite.|File verified. Do not power off.|Datei geprüft. Nicht ausschalten.|Archivo correcto. No apagues.|File verificato. Non spegnere.|Bestand gecontroleerd. Niet uitzetten.|文件已验证，请勿关机。|確認済み。電源を切らないでください。
+Ce fichier n'est pas pour le R3|This file is not for the R3|Datei ist nicht für den R3|Este archivo no es para el R3|Il file non è per l'R3|Dit bestand is niet voor de R3|此文件不适用于 R3|R3用のファイルではありません
+Fichier abîmé : empreinte fausse|Damaged file: bad checksum|Datei beschädigt: Prüfsumme falsch|Archivo dañado: suma errónea|File danneggiato: checksum errato|Bestand beschadigd: foute checksum|文件损坏：校验失败|ファイル破損：チェックサム不一致
+Fichier introuvable|File not found|Datei nicht gefunden|Archivo no encontrado|File non trovato|Bestand niet gevonden|找不到文件|ファイルが見つかりません
+Fichier incomplet ou illisible|Incomplete or unreadable file|Datei unvollständig/unlesbar|Archivo incompleto o ilegible|File incompleto o illeggibile|Bestand onvolledig of onleesbaar|文件不完整或无法读取|ファイルが不完全か読めません
+Ouvrir HiBy|Open HiBy|HiBy öffnen|Abrir HiBy|Apri HiBy|HiBy openen|打开 HiBy|HiByを開く
+Interface HiBy|HiBy interface|HiBy-Oberfläche|Interfaz HiBy|Interfaccia HiBy|HiBy-interface|HiBy 界面|HiBy画面
+Au redémarrage suivant, retour ici|Next restart brings you back here|Beim nächsten Neustart wieder hier|Al próximo reinicio vuelves aquí|Al prossimo riavvio torni qui|Na herstart kom je hier terug|下次重启返回本界面|次の再起動でここに戻ります
+Téléchargement arrêté|Download stopped|Download abgebrochen|Descarga detenida|Download interrotto|Download gestopt|下载已停止|ダウンロードを中止
+12 favoris au maximum|12 favourites maximum|Höchstens 12 Favoriten|Máximo 12 favoritos|Massimo 12 preferiti|Maximaal 12 favorieten|最多收藏 12 个|お気に入りは12件まで
+Ajoutée aux favoris|Added to favourites|Zu Favoriten hinzugefügt|Añadida a favoritos|Aggiunta ai preferiti|Aan favorieten toegevoegd|已加入收藏|お気に入りに追加
+Retirée des favoris|Removed from favourites|Aus Favoriten entfernt|Quitada de favoritos|Rimossa dai preferiti|Uit favorieten verwijderd|已移出收藏|お気に入りから削除
+Retiré de la playlist|Removed from playlist|Aus Playlist entfernt|Quitado de la lista|Rimosso dalla playlist|Uit lijst verwijderd|已从列表移除|リストから削除
+Supprimer « %.80s » ?|Delete \"%.80s\"?|»%.80s« löschen?|¿Eliminar «%.80s»?|Eliminare «%.80s»?|\"%.80s\" wissen?|删除“%.80s”？|「%.80s」を削除しますか？
+La playlist sera effacée de la carte|The playlist will be erased from the card|Die Playlist wird von der Karte gelöscht|La lista se borrará de la tarjeta|La playlist sarà cancellata|De lijst wordt van de kaart gewist|列表将从卡中删除|リストはカードから削除されます
+Suppression impossible|Cannot delete|Löschen nicht möglich|No se puede eliminar|Impossibile eliminare|Wissen mislukt|无法删除|削除できません
+Compte Navidrome refusé (Réglages)|Navidrome login refused (Settings)|Navidrome-Login abgelehnt (Einstellungen)|Navidrome rechazó la cuenta (Ajustes)|Accesso Navidrome rifiutato|Navidrome-login geweigerd|Navidrome 登录被拒（设置）|Navidrome認証失敗（設定）
+Navidrome à configurer (Réglages)|Set up Navidrome (Settings)|Navidrome einrichten (Einstellungen)|Configura Navidrome (Ajustes)|Configura Navidrome (Impostazioni)|Stel Navidrome in (Instellingen)|请配置 Navidrome（设置）|Navidromeを設定してください
+Identifiant Jamendo absent|Jamendo key missing|Jamendo-Schlüssel fehlt|Falta la clave de Jamendo|Manca la chiave Jamendo|Jamendo-sleutel ontbreekt|缺少 Jamendo 密钥|Jamendoキーがありません
+Pas de réponse · toucher pour réessayer|No answer · tap to retry|Keine Antwort · antippen|Sin respuesta · toca para reintentar|Nessuna risposta · tocca|Geen antwoord · tik opnieuw|无响应 · 点按重试|応答なし · タップで再試行
+Tout|All|Alle|Todo|Tutto|Alles|全部|すべて
+Radios|Radio|Radios|Radios|Radio|Radio's|电台|ラジオ
+Cherche un artiste, un album, un titre ou une radio.\nLes accents et la casse sont ignorés.|Search for an artist, album, song or station.\nAccents and case are ignored.|Suche Interpret, Album, Titel oder Sender.\nAkzente und Groß/klein werden ignoriert.|Busca un artista, álbum, canción o radio.\nSe ignoran acentos y mayúsculas.|Cerca artista, album, brano o radio.\nAccenti e maiuscole sono ignorati.|Zoek een artiest, album, nummer of zender.\nAccenten en hoofdletters tellen niet.|搜索艺术家、专辑、歌曲或电台。\n不区分重音和大小写。|アーティスト・アルバム・曲・局を検索。\nアクセントと大文字小文字は区別しません。
+Aucun résultat pour « %.40s »|No results for \"%.40s\"|Nichts gefunden für »%.40s«|Sin resultados para «%.40s»|Nessun risultato per «%.40s»|Niets gevonden voor \"%.40s\"|没有找到“%.40s”|「%.40s」は見つかりません
+Rechercher|Search|Suchen|Buscar|Cerca|Zoeken|搜索|検索
+Album · %s · %d|Album · %s · %d|Album · %s · %d|Álbum · %s · %d|Album · %s · %d|Album · %s · %d|专辑 · %s · %d|アルバム · %s · %d
+Titre · %s|Song · %s|Titel · %s|Canción · %s|Brano · %s|Nummer · %s|歌曲 · %s|曲 · %s
+Radio · %s|Radio · %s|Radio · %s|Radio · %s|Radio · %s|Radio · %s|电台 · %s|ラジオ · %s
+Radio · %s · %s|Radio · %s · %s|Radio · %s · %s|Radio · %s · %s|Radio · %s · %s|Radio · %s · %s|电台 · %s · %s|ラジオ · %s · %s
+Radio · %s%s%s%s|Radio · %s%s%s%s|Radio · %s%s%s%s|Radio · %s%s%s%s|Radio · %s%s%s%s|Radio · %s%s%s%s|电台 · %s%s%s%s|ラジオ · %s%s%s%s
+Artiste · %s|Artist · %s|Interpret · %s|Artista · %s|Artista · %s|Artiest · %s|艺术家 · %s|アーティスト · %s
+Album · %s · %s|Album · %s · %s|Album · %s · %s|Álbum · %s · %s|Album · %s · %s|Album · %s · %s|专辑 · %s · %s|アルバム · %s · %s
+Titre · %s · %s|Song · %s · %s|Titel · %s · %s|Canción · %s · %s|Brano · %s · %s|Nummer · %s · %s|歌曲 · %s · %s|曲 · %s · %s
+Trier par : %s|Sort by: %s|Sortieren: %s|Ordenar: %s|Ordina per: %s|Sorteer op: %s|排序：%s|並べ替え：%s
+Toucher pour changer|Tap to change|Zum Ändern tippen|Toca para cambiar|Tocca per cambiare|Tik om te wijzigen|点按更改|タップで変更
+Chargement…|Loading…|Lädt…|Cargando…|Caricamento…|Laden…|加载中…|読み込み中…
+Voir plus|Show more|Mehr anzeigen|Ver más|Mostra altro|Meer tonen|查看更多|もっと見る
+Recherche Audius|Search Audius|Audius durchsuchen|Buscar en Audius|Cerca su Audius|Zoek in Audius|搜索 Audius|Audiusを検索
+Recherche Jamendo|Search Jamendo|Jamendo durchsuchen|Buscar en Jamendo|Cerca su Jamendo|Zoek in Jamendo|搜索 Jamendo|Jamendoを検索
+Analyse de la bibliothèque…|Scanning the library…|Bibliothek wird gescannt…|Analizando la biblioteca…|Analisi della libreria…|Bibliotheek scannen…|正在扫描音乐库…|ライブラリを読み込み中…
+Aucune musique trouvée|No music found|Keine Musik gefunden|No hay música|Nessuna musica trovata|Geen muziek gevonden|没有找到音乐|音楽がありません
+Aucune playlist\n(fichiers .m3u dans le dossier Playlists de la carte)|No playlist\n(.m3u files in the card's Playlists folder)|Keine Playlist\n(.m3u-Dateien im Ordner Playlists)|No hay listas\n(archivos .m3u en la carpeta Playlists)|Nessuna playlist\n(file .m3u nella cartella Playlists)|Geen lijsten\n(.m3u-bestanden in de map Playlists)|没有播放列表\n（卡上 Playlists 文件夹的 .m3u）|プレイリストなし\n（カードの Playlists フォルダの .m3u）
+Rien n'a encore été joué|Nothing played yet|Noch nichts gehört|Aún no has escuchado nada|Ancora nessun ascolto|Nog niets afgespeeld|还没有播放记录|まだ再生していません
+(vide)|(empty)|(leer)|(vacío)|(vuoto)|(leeg)|（空）|（空）
+Bibliothèque|Library|Bibliothek|Biblioteca|Libreria|Bibliotheek|音乐库|ライブラリ
+Classique|Classical|Klassik|Clásica|Classica|Klassiek|古典|クラシック
+Électro|Electro|Elektro|Electrónica|Elettronica|Electro|电子|エレクトロ
+Indé|Indie|Indie|Indie|Indie|Indie|独立|インディー
+Latino|Latin|Latin|Latina|Latina|Latin|拉丁|ラテン
+Musiques du monde|World music|Weltmusik|Músicas del mundo|Musiche del mondo|Wereldmuziek|世界音乐|ワールド
+Années 80|80s|80er|Años 80|Anni 80|Jaren 80|80 年代|80年代
+Années 90|90s|90er|Años 90|Anni 90|Jaren 90|90 年代|90年代
+Bandes originales|Soundtracks|Soundtracks|Bandas sonoras|Colonne sonore|Soundtracks|原声音乐|サントラ
+Actualités|News|Nachrichten|Noticias|Notizie|Nieuws|新闻|ニュース
+Débats|Talk|Talk|Debates|Dibattiti|Praatprogramma's|谈话|トーク
+Sport|Sport|Sport|Deportes|Sport|Sport|体育|スポーツ
+France|France|Frankreich|Francia|Francia|Frankrijk|法国|フランス
+Belgique|Belgium|Belgien|Bélgica|Belgio|België|比利时|ベルギー
+Suisse|Switzerland|Schweiz|Suiza|Svizzera|Zwitserland|瑞士|スイス
+Canada|Canada|Kanada|Canadá|Canada|Canada|加拿大|カナダ
+États-Unis|United States|USA|Estados Unidos|Stati Uniti|Verenigde Staten|美国|アメリカ
+Royaume-Uni|United Kingdom|Großbritannien|Reino Unido|Regno Unito|Verenigd Koninkrijk|英国|イギリス
+Irlande|Ireland|Irland|Irlanda|Irlanda|Ierland|爱尔兰|アイルランド
+Allemagne|Germany|Deutschland|Alemania|Germania|Duitsland|德国|ドイツ
+Autriche|Austria|Österreich|Austria|Austria|Oostenrijk|奥地利|オーストリア
+Pays-Bas|Netherlands|Niederlande|Países Bajos|Paesi Bassi|Nederland|荷兰|オランダ
+Italie|Italy|Italien|Italia|Italia|Italië|意大利|イタリア
+Espagne|Spain|Spanien|España|Spagna|Spanje|西班牙|スペイン
+Portugal|Portugal|Portugal|Portugal|Portogallo|Portugal|葡萄牙|ポルトガル
+Suède|Sweden|Schweden|Suecia|Svezia|Zweden|瑞典|スウェーデン
+Norvège|Norway|Norwegen|Noruega|Norvegia|Noorwegen|挪威|ノルウェー
+Danemark|Denmark|Dänemark|Dinamarca|Danimarca|Denemarken|丹麦|デンマーク
+Finlande|Finland|Finnland|Finlandia|Finlandia|Finland|芬兰|フィンランド
+Pologne|Poland|Polen|Polonia|Polonia|Polen|波兰|ポーランド
+Grèce|Greece|Griechenland|Grecia|Grecia|Griekenland|希腊|ギリシャ
+Brésil|Brazil|Brasilien|Brasil|Brasile|Brazilië|巴西|ブラジル
+Argentine|Argentina|Argentinien|Argentina|Argentina|Argentinië|阿根廷|アルゼンチン
+Mexique|Mexico|Mexiko|México|Messico|Mexico|墨西哥|メキシコ
+Japon|Japan|Japan|Japón|Giappone|Japan|日本|日本
+Corée du Sud|South Korea|Südkorea|Corea del Sur|Corea del Sud|Zuid-Korea|韩国|韓国
+Australie|Australia|Australien|Australia|Australia|Australië|澳大利亚|オーストラリア
+Nouvelle-Zélande|New Zealand|Neuseeland|Nueva Zelanda|Nuova Zelanda|Nieuw-Zeeland|新西兰|ニュージーランド
+Maroc|Morocco|Marokko|Marruecos|Marocco|Marokko|摩洛哥|モロッコ
+Sénégal|Senegal|Senegal|Senegal|Senegal|Senegal|塞内加尔|セネガル
+Afrique du Sud|South Africa|Südafrika|Sudáfrica|Sudafrica|Zuid-Afrika|南非|南アフリカ
+Inde|India|Indien|India|India|India|印度|インド
+Arrêté|Stopped|Gestoppt|Detenida|Fermo|Gestopt|已停止|停止中
+En direct|Live|Live|En directo|In diretta|Live|直播|ライブ
+Connexion…|Connecting…|Verbinden…|Conectando…|Connessione…|Verbinden…|正在连接…|接続中…
+%s · favori %d sur %d|%s · favourite %d of %d|%s · Favorit %d von %d|%s · favorito %d de %d|%s · preferito %d di %d|%s · favoriet %d van %d|%s · 收藏 %d / %d|%s · お気に入り %d/%d
+%s · favori, source masquée|%s · favourite, source hidden|%s · Favorit, Quelle verborgen|%s · favorito, fuente oculta|%s · preferito, fonte nascosta|%s · favoriet, bron verborgen|%s · 收藏（来源已隐藏）|%s · お気に入り（非表示の局）
+Épingler|Pin|Anheften|Fijar|Fissa|Vastzetten|固定|ピン留め
+Aucun favori à afficher|No favourite to show|Keine Favoriten anzuzeigen|No hay favoritos que mostrar|Nessun preferito da mostrare|Geen favorieten om te tonen|没有可显示的收藏|表示するお気に入りはありません
+Appui long sur une station pour l'épingler|Long-press a station to pin it|Sender lange drücken zum Anheften|Mantén pulsada una radio para fijarla|Tieni premuta una radio per fissarla|Houd een zender ingedrukt om vast te zetten|长按电台即可固定|局を長押しでピン留め
+ · favori| · favourite| · Favorit| · favorito| · preferito| · favoriet| · 收藏| · お気に入り
+Les plus écoutées|Most played|Meistgehört|Las más escuchadas|Le più ascoltate|Meest beluisterd|最热门|人気の局
+Tous genres, tous pays|All genres, all countries|Alle Genres, alle Länder|Todos los géneros y países|Tutti i generi e paesi|Alle genres, alle landen|全部流派和国家|全ジャンル・全地域
+Par genre|By genre|Nach Genre|Por género|Per genere|Op genre|按流派|ジャンル別
+Pop, jazz, électro…|Pop, jazz, electro…|Pop, Jazz, Elektro…|Pop, jazz, electrónica…|Pop, jazz, elettronica…|Pop, jazz, electro…|流行、爵士、电子…|ポップ、ジャズ…
+Par pays|By country|Nach Land|Por país|Per paese|Op land|按国家|国別
+France, Belgique, Japon…|France, Belgium, Japan…|Frankreich, Belgien, Japan…|Francia, Bélgica, Japón…|Francia, Belgio, Giappone…|Frankrijk, België, Japan…|法国、比利时、日本…|フランス、ベルギー、日本…
+ · repéré| · saved| · gemerkt| · guardada| · salvato| · bewaard| · 已记下| · 保存済み
+repéré|saved|gemerkt|guardada|salvato|bewaard|已记下|保存済み
+Hors ligne\nToucher pour réessayer|Offline\nTap to retry|Offline\nZum Wiederholen tippen|Sin conexión\nToca para reintentar|Offline\nTocca per riprovare|Offline\nTik om opnieuw te proberen|离线\n点按重试|オフライン\nタップで再試行
+L'annuaire ne répond pas\nToucher pour réessayer|The directory does not answer\nTap to retry|Verzeichnis antwortet nicht\nZum Wiederholen tippen|El directorio no responde\nToca para reintentar|L'elenco non risponde\nTocca per riprovare|De gids antwoordt niet\nTik om opnieuw te proberen|目录无响应\n点按重试|一覧が応答しません\nタップで再試行
+Aucune station|No station|Kein Sender|Ninguna radio|Nessuna radio|Geen zender|没有电台|局がありません
+Aucun titre repéré\nTouche le cœur pendant une radio|No saved song\nTap the heart during a radio|Noch nichts gemerkt\nHerz beim Radiohören antippen|Ninguna canción guardada\nToca el corazón en una radio|Nessun brano salvato\nTocca il cuore durante una radio|Niets bewaard\nTik op het hart tijdens de radio|还没有记下的歌曲\n听电台时点按爱心|保存した曲はありません\nラジオ中にハートをタップ
+Cette station n'annonce pas ses titres|This station does not announce songs|Dieser Sender nennt keine Titel|Esta radio no indica las canciones|Questa radio non annuncia i brani|Deze zender meldt geen nummers|该电台不提供曲目信息|この局は曲名を配信しません
+Aucun titre pour l'instant|No song yet|Noch kein Titel|Aún no hay canciones|Ancora nessun brano|Nog geen nummer|暂无曲目|まだ曲がありません
+Tous débits|Any bitrate|Alle Bitraten|Cualquier bitrate|Qualsiasi bitrate|Alle bitrates|任意码率|全ビットレート
+%d kbit/s et plus|%d kbit/s and up|ab %d kbit/s|%d kbit/s o más|da %d kbit/s|vanaf %d kbit/s|%d kbit/s 以上|%d kbit/s以上
+L'annuaire communautaire Radio Browser : des dizaines de milliers de radios du monde entier, classées par genre et par pays. Leur disponibilité peut varier.|The Radio Browser community directory: tens of thousands of stations from all over the world, by genre and country. Availability may vary.|Das Community-Verzeichnis Radio Browser: zehntausende Sender aus aller Welt, nach Genre und Land. Nicht alle sind immer erreichbar.|El directorio comunitario Radio Browser: decenas de miles de radios de todo el mundo, por género y país. La disponibilidad puede variar.|L'elenco comunitario Radio Browser: decine di migliaia di radio di tutto il mondo, per genere e paese. La disponibilità può variare.|De communitygids Radio Browser: tienduizenden zenders van over de hele wereld, op genre en land. Niet alles is altijd bereikbaar.|社区电台目录 Radio Browser：来自世界各地的数万个电台，按流派和国家分类。可用性可能变化。|コミュニティ運営の Radio Browser：世界中の数万局をジャンルと国で分類。つながらない局もあります。
+Radio américaine sans publicité, financée par ses auditeurs. Un mélange éclectique choisi par des programmateurs, pas par un algorithme. Plusieurs chaînes en FLAC, sans perte.|Ad-free American radio funded by its listeners. An eclectic mix chosen by programmers, not by an algorithm. Several channels in lossless FLAC.|Werbefreies US-Radio, von Hörern finanziert. Ein bunter Mix, von Menschen ausgewählt, nicht vom Algorithmus. Mehrere Kanäle in FLAC, verlustfrei.|Radio estadounidense sin publicidad, financiada por sus oyentes. Mezcla ecléctica elegida por personas, no por un algoritmo. Varios canales en FLAC sin pérdida.|Radio americana senza pubblicità, finanziata dagli ascoltatori. Un mix eclettico scelto da persone, non da un algoritmo. Diversi canali in FLAC senza perdita.|Reclamevrije Amerikaanse radio, betaald door luisteraars. Een brede mix gekozen door mensen, niet door een algoritme. Meerdere kanalen in verliesvrije FLAC.|美国无广告电台，由听众资助。由编辑而非算法挑选的多元曲目，多个频道提供 FLAC 无损音质。|リスナーが支える米国の広告なしラジオ。アルゴリズムではなく人が選ぶ多彩な選曲。FLACのロスレス配信あり。
+Les radios publiques françaises : FIP et ses webradios par genre, France Musique (classique, jazz, baroque, opéra), France Inter, France Culture, franceinfo et Mouv'.|French public radio: FIP and its genre web stations, France Musique (classical, jazz, baroque, opera), France Inter, France Culture, franceinfo and Mouv'.|Französisches öffentliches Radio: FIP und seine Genre-Webradios, France Musique (Klassik, Jazz, Barock, Oper), France Inter, France Culture, franceinfo und Mouv'.|La radio pública francesa: FIP y sus emisoras por género, France Musique (clásica, jazz, barroco, ópera), France Inter, France Culture, franceinfo y Mouv'.|La radio pubblica francese: FIP e le sue web radio per genere, France Musique (classica, jazz, barocco, opera), France Inter, France Culture, franceinfo e Mouv'.|De Franse publieke radio: FIP en zijn genrezenders, France Musique (klassiek, jazz, barok, opera), France Inter, France Culture, franceinfo en Mouv'.|法国公共广播：FIP 及其分类网络电台、France Musique（古典、爵士、巴洛克、歌剧）、France Inter、France Culture、franceinfo 和 Mouv'。|フランス公共放送：FIPとジャンル別ネット局、France Musique（クラシック、ジャズ、バロック、オペラ）、France Inter、France Culture、franceinfo、Mouv'。
+Radio associative de Seattle (90,3 FM), référence de la scène indépendante : rock, hip-hop, électro et musiques du monde, avec des sessions live. Programmée par des DJ.|Community radio from Seattle (90.3 FM), a reference for independent music: rock, hip-hop, electronic and world music, with live sessions. Programmed by DJs.|Hörerradio aus Seattle (90,3 FM), Größe der Independent-Szene: Rock, Hip-Hop, Elektro und Weltmusik, mit Live-Sessions. Von DJs gestaltet.|Radio asociativa de Seattle (90,3 FM), referente de la música independiente: rock, hip-hop, electrónica y músicas del mundo, con sesiones en vivo. Programada por DJ.|Radio comunitaria di Seattle (90,3 FM), riferimento della scena indipendente: rock, hip-hop, elettronica e musiche del mondo, con sessioni dal vivo. Programmata da DJ.|Luisteraarsradio uit Seattle (90,3 FM), een begrip in de onafhankelijke muziek: rock, hiphop, elektronisch en wereldmuziek, met livesessies. Samengesteld door dj's.|来自西雅图的社区电台（90.3 FM），独立音乐的标杆：摇滚、嘻哈、电子和世界音乐，并有现场演出。由 DJ 编排。|シアトルのコミュニティ局（90.3 FM）。インディー音楽の定番：ロック、ヒップホップ、電子、ワールド、生演奏も。DJが選曲。
+Radio née à Londres en 2011, en direct 24 h sur 24 sur deux chaînes : des DJ et des collectifs du monde entier, très éclectique. Le flux annonce l'émission en cours, pas chaque morceau.|Born in London in 2011, live 24/7 on two channels: DJs and collectives from around the world, very eclectic. The stream announces the current show, not each track.|2011 in London gegründet, rund um die Uhr live auf zwei Kanälen: DJs und Kollektive aus aller Welt, sehr vielfältig. Angezeigt wird die Sendung, nicht jeder Titel.|Nacida en Londres en 2011, en directo 24 h en dos canales: DJ y colectivos de todo el mundo, muy ecléctica. El flujo indica el programa, no cada canción.|Nata a Londra nel 2011, in diretta 24 ore su due canali: DJ e collettivi da tutto il mondo, molto eclettica. Il flusso indica il programma, non ogni brano.|Ontstaan in Londen in 2011, 24 uur live op twee kanalen: dj's en collectieven uit de hele wereld, zeer veelzijdig. Getoond wordt het programma, niet elk nummer.|2011 年诞生于伦敦，两个频道全天直播：来自世界各地的 DJ 和团体，风格极为多元。仅显示节目名，不显示每首曲目。|2011年ロンドン発、2チャンネルで24時間生放送。世界中のDJや集団による多彩な内容。表示されるのは番組名で、曲名は出ません。
+Explorer|Explore|Entdecken|Explorar|Esplora|Ontdekken|探索|探す
+Radio  ›  Explorer|Radio  ›  Explore|Radio  ›  Entdecken|Radio  ›  Explorar|Radio  ›  Esplora|Radio  ›  Ontdekken|电台  ›  探索|ラジオ  ›  探す
+Pays|Countries|Länder|Países|Paesi|Landen|国家|国
+Radio  ›  Explorer%s|Radio  ›  Explore%s|Radio  ›  Entdecken%s|Radio  ›  Explorar%s|Radio  ›  Esplora%s|Radio  ›  Ontdekken%s|电台  ›  探索%s|ラジオ  ›  探す%s
+  ›  Genres|  ›  Genres|  ›  Genres|  ›  Géneros|  ›  Generi|  ›  Genres|  ›  流派|  ›  ジャンル
+  ›  Pays|  ›  Countries|  ›  Länder|  ›  Países|  ›  Paesi|  ›  Landen|  ›  国家|  ›  国
+Repérés|Saved songs|Gemerkte Titel|Guardadas|Salvati|Bewaard|已记下|保存した曲
+En lecture  ›  %s|Now playing  ›  %s|Es läuft  ›  %s|Sonando  ›  %s|In ascolto  ›  %s|Nu te horen  ›  %s|正在播放  ›  %s|再生中  ›  %s
+Derniers titres|Recent songs|Letzte Titel|Últimas canciones|Ultimi brani|Laatste nummers|最近曲目|最近の曲
+La station|The station|Der Sender|La radio|La radio|De zender|该电台|この局
+Repérer|Save|Merken|Guardar|Salva|Bewaren|记下|保存
+Ajouté aux Repérés|Added to saved songs|Titel gemerkt|Añadida a guardadas|Aggiunto ai salvati|Bij bewaard gezet|已记下|保存しました
+Retiré des Repérés|Removed from saved songs|Aus Gemerkten entfernt|Quitada de guardadas|Rimosso dai salvati|Uit bewaard verwijderd|已取消记录|保存を解除
+Favoris|Favourites|Favoriten|Favoritos|Preferiti|Favorieten|收藏|お気に入り
+Explorer les radios du monde|Explore world radio|Radio weltweit entdecken|Explorar radios del mundo|Esplora radio dal mondo|Wereldradio ontdekken|探索全球电台|世界のラジオを探す
+Stations|Stations|Sender|Emisoras|Emittenti|Zenders|电台|放送局
+Sans perte|Lossless|Verlustfrei|Sin pérdida|Senza perdita|Verliesvrij|无损|ロスレス
+Impossible d'enregistrer|Cannot save|Speichern nicht möglich|No se puede guardar|Impossibile salvare|Opslaan mislukt|无法保存|保存できません
+Désactiver|Turn off|Ausschalten|Desactivar|Disattiva|Uitschakelen|关闭|オフ
+Arrêt dans %d min|Stops in %d min|Stopp in %d Min.|Se detiene en %d min|Si ferma tra %d min|Stopt over %d min|%d 分钟后停止|あと%d分で停止
+La lecture s'arrête en baissant le son|Playback fades out, then stops|Die Wiedergabe wird leiser und stoppt|El sonido baja y se detiene|Il volume cala e si ferma|Het geluid zakt en stopt|音量渐弱后停止|音量を下げて停止します
+Minuterie de sommeil|Sleep timer|Sleeptimer|Temporizador|Timer di spegnimento|Slaaptimer|睡眠定时|スリープタイマー
+Minuterie désactivée|Sleep timer off|Sleeptimer aus|Temporizador desactivado|Timer disattivato|Slaaptimer uit|定时已关闭|タイマーを解除
+Aucune lecture|Nothing playing|Keine Wiedergabe|Nada sonando|Nessuna riproduzione|Niets aan het spelen|未在播放|再生していません
+Câble retiré : retour au casque|Cable removed: back to headphones|Kabel gezogen: zurück zum Kopfhörer|Cable retirado: volvemos a auriculares|Cavo rimosso: torna alle cuffie|Kabel los: terug naar koptelefoon|线缆已拔出：切回耳机|ケーブル抜去：ヘッドホンに戻ります
+Casque branché : retour au casque|Headphones in: back to headphones|Kopfhörer drin: zurück zum Kopfhörer|Auriculares conectados: modo auriculares|Cuffie inserite: torna alle cuffie|Koptelefoon erin: terug naar koptelefoon|已插入耳机：切回耳机|ヘッドホン接続：ヘッドホンに戻ります
+Sortie ligne quittée : retour au casque|Line out off: back to headphones|Line-Ausgang aus: Kopfhörer|Salida de línea cerrada: auriculares|Uscita linea chiusa: cuffie|Lijnuitgang uit: koptelefoon|已退出线路输出：切回耳机|ライン出力終了：ヘッドホンに戻ります
+DSD128 et plus : prises casque seulement|DSD128 and up: headphone jacks only|DSD128 und mehr: nur Kopfhörerbuchsen|DSD128 o más: solo salidas de auriculares|DSD128 e oltre: solo prese cuffia|DSD128 en hoger: alleen koptelefoon|DSD128 及以上仅限耳机插孔|DSD128以上はヘッドホン端子のみ
+Codec refusé par le casque : automatique|Codec refused by headset: automatic|Codec abgelehnt: automatisch|Códec rechazado: automático|Codec rifiutato: automatico|Codec geweigerd: automatisch|耳机拒绝该编码：改为自动|コーデック非対応：自動に変更
+Rien en lecture|Nothing playing|Nichts läuft|Nada sonando|Niente in riproduzione|Niets speelt|当前无播放|再生中の曲なし
+Ma musique|My music|Meine Musik|Mi música|La mia musica|Mijn muziek|我的音乐|マイミュージック
+Tout lire|Play all|Alle spielen|Reproducir todo|Tutto|Alles spelen|全部播放|すべて再生
+Désactivé|Off|Aus|Desactivado|Disattivato|Uit|关闭|オフ
+Piste|Track|Titel|Pista|Traccia|Nummer|单曲|トラック
+Album|Album|Album|Álbum|Album|Album|专辑|アルバム
+Station|Station|Sender|Emisora|Emittente|Zender|电台|放送局
+Genre Jamendo|Jamendo genre|Jamendo-Genre|Género Jamendo|Genere Jamendo|Jamendo-genre|Jamendo 流派|Jamendoのジャンル
+Genre Audius|Audius genre|Audius-Genre|Género Audius|Genere Audius|Audius-genre|Audius 流派|Audiusのジャンル
+Votre réglage manuel est rétabli|Your manual setting is back|Deine eigene Einstellung ist zurück|Vuelve tu ajuste manual|Ripristinata la tua regolazione|Je eigen instelling is terug|已恢复手动设置|手動設定に戻しました
+Égaliseur coupé|Equalizer off|Equalizer aus|Ecualizador apagado|Equalizzatore spento|Equalizer uit|均衡器已关闭|イコライザー オフ
+En attente d'un titre|Waiting for a song|Warte auf einen Titel|Esperando una canción|In attesa di un brano|Wachten op een nummer|等待播放曲目|曲を待っています
+Le réglage suivra le genre de chaque titre|The setting follows each song's genre|Der Klang folgt dem Genre jedes Titels|El ajuste seguirá el género|La regolazione seguirà il genere|De instelling volgt het genre|设置将随每首歌的流派变化|曲のジャンルに合わせて調整します
+Aucune présentation pour ce genre|No preset for this genre|Keine Vorlage für dieses Genre|No hay ajuste para este género|Nessun preset per questo genere|Geen voorinstelling voor dit genre|该流派没有预设|このジャンルの設定はありません
+Aucun genre reconnu pour ce titre|No genre recognised for this song|Kein Genre erkannt|No se reconoce el género|Genere non riconosciuto|Geen genre herkend|未识别到流派|ジャンルを判別できません
+Piste : chaque titre est ramené au même niveau.\nAlbum : garde les écarts voulus entre les titres d'un album.\nLe gain n'est jamais appliqué au-delà de la crête du fichier (pas d'écrêtage). Les fichiers ne sont pas modifiés.|Track: every song is brought to the same level.\nAlbum: keeps the intended differences within an album.\nGain never goes beyond the file's peak (no clipping). Files are not modified.|Titel: jeder Titel wird gleich laut.\nAlbum: behält die gewollten Unterschiede im Album.\nNie über die Spitze der Datei (kein Clipping). Dateien bleiben unverändert.|Pista: cada canción al mismo nivel.\nÁlbum: conserva las diferencias dentro del álbum.\nLa ganancia no supera el pico (sin recorte). Los archivos no se modifican.|Traccia: ogni brano allo stesso livello.\nAlbum: mantiene le differenze volute nell'album.\nIl guadagno non supera il picco (niente clipping). I file non cambiano.|Nummer: elk nummer even luid.\nAlbum: behoudt de bedoelde verschillen binnen een album.\nNooit boven de piek (geen clipping). Bestanden blijven ongewijzigd.|单曲：每首歌调到相同响度。\n专辑：保留专辑内应有的响度差异。\n增益不会超过文件峰值（无削波），不修改文件。|トラック：全曲を同じ音量にします。\nアルバム：アルバム内の音量差を保ちます。\nピークを超える増幅はしません。ファイルは変更しません。
+Radios du monde|World radio|Radio weltweit|Radios del mundo|Radio dal mondo|Wereldradio|全球电台|世界のラジオ
+Radios affichées|Stations shown|Sichtbare Sender|Radios visibles|Radio visibili|Zichtbare zenders|显示的电台|表示する局
+Éteint : la source n'apparaît plus sur la page Radio, ses favoris non plus. Rien n'est supprimé.|Off: the source no longer appears on the Radio page, nor do its favourites. Nothing is deleted.|Aus: Die Quelle und ihre Favoriten erscheinen nicht mehr auf der Radio-Seite. Nichts wird gelöscht.|Apagada: la fuente y sus favoritos no aparecen en la página Radio. No se borra nada.|Spenta: la fonte e i suoi preferiti non compaiono più nella pagina Radio. Nulla viene cancellato.|Uit: de bron en haar favorieten staan niet meer op de radiopagina. Er wordt niets gewist.|关闭后，该来源及其收藏不再显示在电台页面。不会删除任何内容。|オフにすると、その局とお気に入りはラジオ画面に表示されません。削除はされません。
+Net|Sharp|Steil|Nítido|Netto|Scherp|锐降|シャープ
+Doux|Soft|Sanft|Suave|Morbido|Zacht|缓降|スロー
+Phase minimale|Minimum phase|Minimalphase|Fase mínima|Fase minima|Minimumfase|最小相位|ミニマムフェーズ
+Garde tous les aigus jusqu'à 20 kHz.\nLe plus fidèle sur le papier.|Keeps all treble up to 20 kHz.\nThe most faithful on paper.|Alle Höhen bis 20 kHz.\nAuf dem Papier am treuesten.|Todos los agudos hasta 20 kHz.\nEl más fiel sobre el papel.|Tutti gli acuti fino a 20 kHz.\nIl più fedele sulla carta.|Alle hoge tonen tot 20 kHz.\nOp papier het meest getrouw.|保留直到 20 kHz 的全部高频。\n理论上最忠实。|20 kHzまで高音を保ちます。\n理論上もっとも忠実です。
+Adoucit les tout derniers aigus\n(un peu moins forts à 20 kHz).|Softens the very top treble\n(slightly lower at 20 kHz).|Dämpft die allerhöchsten Töne\n(etwas leiser bei 20 kHz).|Suaviza los agudos extremos\n(algo más bajos a 20 kHz).|Addolcisce gli acuti estremi\n(un po' più bassi a 20 kHz).|Verzacht de allerhoogste tonen\n(iets zachter bij 20 kHz).|柔化极高频\n（20 kHz 处略有衰减）。|超高域をやわらげます\n（20 kHzでわずかに低下）。
+Aigus comme « Net ». Aucun écho avant\nles coups secs, un peu plus après.|Treble like \"Sharp\". No echo before\nsharp hits, a bit more after.|Höhen wie »Steil«. Kein Echo vor\nharten Schlägen, etwas mehr danach.|Agudos como «Nítido». Sin eco antes\nde los golpes, algo más después.|Acuti come «Netto». Nessuna eco prima\ndei colpi, un po' di più dopo.|Hoge tonen als \"Scherp\". Geen echo\nvóór klappen, iets meer erna.|高频同“锐降”。瞬态之前无回响，\n之后略多。|高域は「シャープ」同等。打音の前に\n響きがなく、後は少し増えます。
+Filtre numérique|Digital filter|Digitalfilter|Filtro digital|Filtro digitale|Digitaal filter|数字滤波器|デジタルフィルター
+La différence est subtile : essayez pendant un titre, le changement est immédiat. Sans effet en Bluetooth ni en coaxial.|The difference is subtle: try during a song, the change is immediate. No effect over Bluetooth or coaxial.|Der Unterschied ist fein: beim Hören testen, wirkt sofort. Ohne Wirkung bei Bluetooth und Koaxial.|La diferencia es sutil: pruébalo con una canción, el cambio es inmediato. Sin efecto en Bluetooth ni coaxial.|La differenza è sottile: prova durante un brano, il cambio è immediato. Nessun effetto in Bluetooth o coassiale.|Het verschil is subtiel: probeer tijdens een nummer, het werkt direct. Geen effect via Bluetooth of coax.|差别很细微：播放时试听，立即生效。对蓝牙和同轴无效。|違いはわずかです。曲を聴きながら試すと即時に反映。Bluetoothと同軸には効きません。
+Casque|Headphones|Kopfhörer|Auriculares|Cuffie|Koptelefoon|耳机|ヘッドホン
+Ligne (ampli, voiture)|Line (amp, car)|Line (Verstärker, Auto)|Línea (ampli, coche)|Linea (ampli, auto)|Lijn (versterker, auto)|线路（功放、车载）|ライン（アンプ・車）
+Coaxial (numérique)|Coaxial (digital)|Koaxial (digital)|Coaxial (digital)|Coassiale (digitale)|Coax (digitaal)|同轴（数字）|同軸（デジタル）
+Prise 3,5 ou 2,5 mm, selon celle qui est branchée. Volume réglable.|3.5 or 2.5 mm jack, whichever is plugged. Adjustable volume.|3,5- oder 2,5-mm-Buchse, je nach Stecker. Lautstärke regelbar.|Toma de 3,5 o 2,5 mm, la conectada. Volumen ajustable.|Presa 3,5 o 2,5 mm, quella collegata. Volume regolabile.|3,5- of 2,5-mm-aansluiting, wat erin zit. Volume regelbaar.|3.5 或 2.5 mm 插孔（以插入者为准），音量可调。|3.5 mmか2.5 mm、挿している方。音量調節可。
+Prise 3,5 mm, volume fixe au maximum.\nJamais avec un casque.|3.5 mm jack, volume fixed at maximum.\nNever with headphones.|3,5-mm-Buchse, volle Lautstärke fest.\nNie mit Kopfhörern.|Toma 3,5 mm, volumen fijo al máximo.\nNunca con auriculares.|Presa 3,5 mm, volume fisso al massimo.\nMai con le cuffie.|3,5 mm, volume vast op maximum.\nNooit met koptelefoon.|3.5 mm 插孔，音量固定为最大。\n切勿接耳机。|3.5 mm端子、音量は最大固定。\nヘッドホンは絶対に不可。
+Vers un convertisseur externe. Le volume se règle sur l'appareil relié.|To an external converter. Set the volume on the connected device.|Zu einem externen Wandler. Lautstärke am angeschlossenen Gerät.|A un convertidor externo. El volumen se ajusta en el otro aparato.|Verso un convertitore esterno. Il volume si regola sull'altro apparecchio.|Naar een externe converter. Regel het volume op dat apparaat.|输出至外部解码器，请在所接设备上调节音量。|外部DACへ。音量は接続先で調節します。
+Sortie|Output|Ausgang|Salida|Uscita|Uitgang|输出|出力
+Retour sur Casque au redémarrage, quand le câble de ligne est retiré (ou par Vol -), et quand un casque est branché en coaxial.|Back to Headphones on restart, when the line cable is removed (or with Vol -), and when headphones are plugged in coaxial mode.|Zurück zu Kopfhörer nach Neustart, wenn das Line-Kabel gezogen wird (oder mit Vol -) und wenn im Koaxialmodus ein Kopfhörer steckt.|Vuelve a Auriculares al reiniciar, al quitar el cable de línea (o con Vol -) y al conectar auriculares en coaxial.|Torna a Cuffie al riavvio, togliendo il cavo di linea (o con Vol -) e inserendo le cuffie in coassiale.|Terug naar Koptelefoon na herstart, als de lijnkabel eruit gaat (of met Vol -) en bij een koptelefoon in coaxmodus.|重启、拔出线路线缆（或按音量减）、同轴模式下插入耳机时，自动切回耳机。|再起動時、ラインケーブルを抜いた時（または音量-）、同軸中にヘッドホンを挿した時はヘッドホンに戻ります。
+Indisponible en Bluetooth|Not available over Bluetooth|Bei Bluetooth nicht verfügbar|No disponible por Bluetooth|Non disponibile in Bluetooth|Niet beschikbaar via Bluetooth|蓝牙下不可用|Bluetooth接続中は使えません
+Branchez d'abord le câble (3,5 mm)|Plug the cable in first (3.5 mm)|Erst Kabel einstecken (3,5 mm)|Conecta antes el cable (3,5 mm)|Collega prima il cavo (3,5 mm)|Sluit eerst de kabel aan (3,5 mm)|请先插入线缆（3.5 mm）|先にケーブル（3.5 mm）を接続
+Activer|Enable|Aktivieren|Activar|Attiva|Inschakelen|启用|有効にする
+Sortie ligne : volume au maximum|Line out: volume at maximum|Line-Ausgang: volle Lautstärke|Salida de línea: volumen máximo|Uscita linea: volume massimo|Lijnuitgang: volume maximaal|线路输出：最大音量|ライン出力：音量最大
+Aucun casque sur cette prise ?|No headphones in this jack?|Kein Kopfhörer in der Buchse?|¿Sin auriculares en la toma?|Nessuna cuffia nella presa?|Geen koptelefoon aangesloten?|插孔上确定没有耳机？|この端子にヘッドホンはありませんね？
+Coaxial : signal à plein niveau|Coaxial: full-level signal|Koaxial: Signal mit vollem Pegel|Coaxial: señal a nivel máximo|Coassiale: segnale al massimo|Coax: signaal op vol niveau|同轴：满电平输出|同軸：最大レベル出力
+Baissez d'abord l'appareil relié|Turn down the connected device first|Erst das angeschlossene Gerät leiser|Baja antes el aparato conectado|Abbassa prima l'altro apparecchio|Zet eerst het andere apparaat zachter|请先调低所接设备音量|先に接続先の音量を下げてください
+Égaliseur|Equalizer|Equalizer|Ecualizador|Equalizzatore|Equalizer|均衡器|イコライザー
+Pré|Pre|Vor|Pre|Pre|Pre|前级|プリ
+Gain en dB, bande en Hz · contourné quand désactivé|Gain in dB, band in Hz · bypassed when off|Gain in dB, Band in Hz · aus = umgangen|Ganancia en dB, banda en Hz · apagado = sin efecto|Guadagno in dB, banda in Hz · escluso se spento|Gain in dB, band in Hz · uit = omzeild|增益 dB，频段 Hz · 关闭时旁路|ゲインdB・帯域Hz · オフ時はバイパス
+Réinitialiser|Reset|Zurücksetzen|Restablecer|Ripristina|Herstellen|重置|リセット
+février|February|Februar|febrero|febbraio|februari|2月|2月
+août|August|August|agosto|agosto|augustus|8月|8月
+décembre|December|Dezember|diciembre|dicembre|december|12月|12月
+Signal excellent|Excellent signal|Signal sehr gut|Señal excelente|Segnale ottimo|Uitstekend signaal|信号极好|電波：非常に良好
+Signal bon|Good signal|Signal gut|Señal buena|Segnale buono|Goed signaal|信号良好|電波：良好
+Signal moyen|Fair signal|Signal mittel|Señal media|Segnale medio|Matig signaal|信号一般|電波：普通
+Signal faible|Weak signal|Signal schwach|Señal débil|Segnale debole|Zwak signaal|信号较弱|電波：弱い
+Signal très faible|Very weak signal|Signal sehr schwach|Señal muy débil|Segnale molto debole|Zeer zwak signaal|信号很弱|電波：非常に弱い
+Non connecté|Not connected|Nicht verbunden|Sin conexión|Non connesso|Niet verbonden|未连接|未接続
+Connecté · |Connected · |Verbunden · |Conectado · |Connesso · |Verbonden · |已连接 · |接続中 ·
+Enregistré · |Saved · |Gespeichert · |Guardada · |Salvata · |Opgeslagen · |已保存 · |保存済み ·
+WPA3 non pris en charge|WPA3 not supported|WPA3 nicht unterstützt|WPA3 no compatible|WPA3 non supportato|WPA3 niet ondersteund|不支持 WPA3|WPA3非対応
+Entreprise non pris en charge|Enterprise not supported|Enterprise nicht unterstützt|Empresarial no compatible|Enterprise non supportato|Enterprise niet ondersteund|不支持企业认证|企業認証は非対応
+Protégé|Secured|Geschützt|Protegida|Protetta|Beveiligd|加密|保護あり
+Ouvert|Open|Offen|Abierta|Aperta|Open|开放|オープン
+ · absent| · absent| · nicht da| · ausente| · assente| · afwezig| · 不在范围| · 圏外
+Wi-Fi désactivé|Wi-Fi off|WLAN aus|Wi-Fi desactivado|Wi-Fi disattivato|Wifi uit|Wi-Fi 已关闭|Wi-Fiはオフです
+Un instant…|One moment…|Einen Moment…|Un momento…|Un attimo…|Even geduld…|请稍候…|お待ちください…
+Connecté · %s|Connected · %s|Verbunden · %s|Conectado · %s|Connesso · %s|Verbonden · %s|已连接 · %s|接続中 · %s
+Connecté à %s|Connected to %s|Verbunden mit %s|Conectado a %s|Connesso a %s|Verbonden met %s|已连接到 %s|%s に接続しました
+Connexion impossible (mot de passe ?)|Cannot connect (password?)|Keine Verbindung (Passwort?)|No se conecta (¿contraseña?)|Connessione fallita (password?)|Geen verbinding (wachtwoord?)|无法连接（密码错误？）|接続できません（パスワード？）
+Connexion à %.60s…|Connecting to %.60s…|Verbinde mit %.60s…|Conectando a %.60s…|Connessione a %.60s…|Verbinden met %.60s…|正在连接 %.60s…|%.60s に接続中…
+8 caractères minimum.|At least 8 characters.|Mindestens 8 Zeichen.|Mínimo 8 caracteres.|Almeno 8 caratteri.|Minstens 8 tekens.|至少 8 个字符。|8文字以上必要です。
+Enregistrement impossible.|Cannot save.|Speichern nicht möglich.|No se puede guardar.|Impossibile salvare.|Opslaan mislukt.|无法保存。|保存できません。
+WPA3 non pris en charge par cet appareil|This device does not support WPA3|WPA3 wird nicht unterstützt|Este aparato no admite WPA3|Questo apparecchio non supporta WPA3|Dit apparaat kent geen WPA3|本机不支持 WPA3|この機器はWPA3非対応です
+Réseaux d'entreprise non pris en charge|Enterprise networks not supported|Firmennetze nicht unterstützt|Redes empresariales no compatibles|Reti aziendali non supportate|Bedrijfsnetwerken niet ondersteund|不支持企业网络|企業向けネットワークは非対応
+Se connecter|Connect|Verbinden|Conectar|Connetti|Verbinden|连接|接続
+Oublier|Forget|Vergessen|Olvidar|Dimentica|Vergeten|忘记|削除
+Réseau actuel|Current network|Aktuelles Netz|Red actual|Rete attuale|Huidig netwerk|当前网络|接続中のネットワーク
+Réseau enregistré|Saved network|Gespeichertes Netz|Red guardada|Rete salvata|Opgeslagen netwerk|已保存的网络|保存済みネットワーク
+Enregistrement impossible|Cannot save|Speichern nicht möglich|No se puede guardar|Impossibile salvare|Opslaan mislukt|无法保存|保存できません
+Connexion impossible|Cannot connect|Verbindung nicht möglich|No se puede conectar|Impossibile connettersi|Verbinden mislukt|无法连接|接続できません
+Oublier « %.70s » ?|Forget \"%.70s\"?|»%.70s« vergessen?|¿Olvidar «%.70s»?|Dimenticare «%.70s»?|\"%.70s\" vergeten?|忘记“%.70s”？|「%.70s」を削除しますか？
+Le mot de passe enregistré sera effacé|The saved password will be erased|Das gespeicherte Passwort wird gelöscht|Se borrará la contraseña|La password sarà cancellata|Het wachtwoord wordt gewist|已保存的密码将被删除|保存したパスワードを消去します
+Réseau oublié|Network forgotten|Netz vergessen|Red olvidada|Rete dimenticata|Netwerk vergeten|已忘记网络|ネットワークを削除しました
+Échec|Failed|Fehlgeschlagen|Error|Non riuscito|Mislukt|失败|失敗
+Heure non réglée|Time not set|Uhrzeit nicht gestellt|Hora sin ajustar|Ora non impostata|Tijd niet ingesteld|时间未设置|時刻未設定
+Synchronisation en cours…|Synchronising…|Wird synchronisiert…|Sincronizando…|Sincronizzazione…|Synchroniseren…|正在同步…|同期中…
+Dernier réglage : %02d:%02d|Last set: %02d:%02d|Zuletzt: %02d:%02d|Último ajuste: %02d:%02d|Ultima: %02d:%02d|Laatst: %02d:%02d|上次校时：%02d:%02d|前回：%02d:%02d
+Échec de la dernière synchronisation|Last synchronisation failed|Letzte Synchronisation fehlgeschlagen|Falló la última sincronización|Ultima sincronizzazione fallita|Laatste synchronisatie mislukt|上次同步失败|前回の同期に失敗
+Pas encore synchronisée|Not synchronised yet|Noch nicht synchronisiert|Aún sin sincronizar|Non ancora sincronizzata|Nog niet gesynchroniseerd|尚未同步|未同期
+Nécessite le Wi-Fi|Needs Wi-Fi|Benötigt WLAN|Requiere Wi-Fi|Richiede il Wi-Fi|Wifi nodig|需要 Wi-Fi|Wi-Fiが必要です
+Indisponible|Unavailable|Nicht verfügbar|No disponible|Non disponibile|Niet beschikbaar|不可用|利用不可
+Activé|On|An|Activado|Attivo|Aan|已开启|オン
+Connecté|Connected|Verbunden|Conectado|Connesso|Verbonden|已连接|接続中
+Associé · à portée|Paired · in range|Gekoppelt · in Reichweite|Vinculado · al alcance|Associato · a portata|Gekoppeld · in bereik|已配对 · 在范围内|ペア済み · 圏内
+Associé|Paired|Gekoppelt|Vinculado|Associato|Gekoppeld|已配对|ペア済み
+À associer|Not paired|Nicht gekoppelt|Sin vincular|Da associare|Niet gekoppeld|未配对|未ペア
+Bluetooth indisponible sur cet appareil.|Bluetooth is not available on this device.|Bluetooth ist auf diesem Gerät nicht verfügbar.|Bluetooth no disponible en este aparato.|Bluetooth non disponibile.|Bluetooth is niet beschikbaar.|本机蓝牙不可用。|この機器でBluetoothは使えません。
+Activez le Bluetooth pour voir les appareils.|Turn Bluetooth on to see devices.|Bluetooth einschalten, um Geräte zu sehen.|Activa el Bluetooth para ver aparatos.|Attiva il Bluetooth per vedere i dispositivi.|Zet Bluetooth aan om apparaten te zien.|打开蓝牙以查看设备。|Bluetoothをオンにすると機器を表示します。
+Recherche en cours…|Searching…|Suche läuft…|Buscando…|Ricerca in corso…|Bezig met zoeken…|正在搜索…|検索中…
+Aucun casque trouvé. Mettez-le en mode association, puis touchez « Rechercher ».|No headset found. Put it in pairing mode, then tap \"Search\".|Kein Kopfhörer gefunden. In den Kopplungsmodus versetzen und »Suchen« tippen.|No se encontró ningún auricular. Ponlo en modo vinculación y toca «Buscar».|Nessuna cuffia trovata. Mettila in associazione e tocca «Cerca».|Geen koptelefoon gevonden. Zet hem in koppelstand en tik op \"Zoeken\".|未找到耳机。请让耳机进入配对模式，然后点按“搜索”。|ヘッドホンが見つかりません。ペアリングモードにして「検索」をタップ。
+Automatique|Automatic|Automatisch|Automático|Automatico|Automatisch|自动|自動
+Bluetooth indisponible|Bluetooth unavailable|Bluetooth nicht verfügbar|Bluetooth no disponible|Bluetooth non disponibile|Bluetooth niet beschikbaar|蓝牙不可用|Bluetooth利用不可
+Bluetooth désactivé|Bluetooth off|Bluetooth aus|Bluetooth desactivado|Bluetooth disattivato|Bluetooth uit|蓝牙已关闭|Bluetoothはオフ
+Le son sort par le Bluetooth|Sound goes out over Bluetooth|Ton läuft über Bluetooth|El sonido sale por Bluetooth|L'audio esce in Bluetooth|Geluid gaat via Bluetooth|声音经蓝牙输出|Bluetoothで再生中
+Activé · aucun appareil connecté|On · no device connected|An · kein Gerät verbunden|Activado · sin aparato|Attivo · nessun dispositivo|Aan · geen apparaat|已开启 · 未连接设备|オン · 未接続
+Sortie : prise casque|Output: headphone jack|Ausgang: Kopfhörerbuchse|Salida: toma de auriculares|Uscita: presa cuffie|Uitgang: koptelefoon|输出：耳机插孔|出力：ヘッドホン端子
+Connexion en cours…|Connecting…|Wird verbunden…|Conectando…|Connessione in corso…|Bezig met verbinden…|正在连接…|接続しています…
+Déconnexion…|Disconnecting…|Wird getrennt…|Desconectando…|Disconnessione…|Verbinding verbreken…|正在断开…|切断中…
+Suppression…|Removing…|Wird entfernt…|Eliminando…|Rimozione…|Verwijderen…|正在删除…|削除中…
+Recherche…|Searching…|Suche…|Buscando…|Ricerca…|Zoeken…|搜索中…|検索中…
+Annoncés par le casque :|Announced by the headset:|Vom Kopfhörer gemeldet:|Anunciados por el auricular:|Dichiarati dalle cuffie:|Gemeld door de koptelefoon:|耳机声明支持：|ヘッドホン対応：
+Codecs du casque non lus : tous proposés|Headset codecs not read: all offered|Codecs nicht gelesen: alle angeboten|Códecs no leídos: se ofrecen todos|Codec non letti: mostrati tutti|Codecs niet gelezen: alles aangeboden|未读到耳机编码：全部列出|対応不明：すべて表示
+Codec Bluetooth|Bluetooth codec|Bluetooth-Codec|Códec Bluetooth|Codec Bluetooth|Bluetooth-codec|蓝牙编码|Bluetoothコーデック
+Codec imposé|Codec forced|Codec fest gewählt|Códec forzado|Codec imposto|Codec vastgezet|已指定编码|コーデック固定
+Codec automatique|Codec automatic|Codec automatisch|Códec automático|Codec automatico|Codec automatisch|编码自动|コーデック自動
+Association…|Pairing…|Wird gekoppelt…|Vinculando…|Associazione…|Koppelen…|正在配对…|ペアリング中…
+Impossible pour l'instant|Not possible right now|Gerade nicht möglich|No es posible ahora|Non possibile ora|Kan nu niet|暂时无法操作|今は実行できません
+Se déconnecter|Disconnect|Trennen|Desconectar|Disconnetti|Verbreken|断开|切断
+Appareil actuel|Current device|Aktuelles Gerät|Aparato actual|Dispositivo attuale|Huidig apparaat|当前设备|接続中の機器
+Appareil associé|Paired device|Gekoppeltes Gerät|Aparato vinculado|Dispositivo associato|Gekoppeld apparaat|已配对设备|ペア済み機器
+L'association sera supprimée|The pairing will be removed|Die Kopplung wird entfernt|Se eliminará la vinculación|L'associazione sarà rimossa|De koppeling wordt verwijderd|配对记录将被删除|ペアリングを解除します
+Appareil oublié|Device forgotten|Gerät vergessen|Aparato olvidado|Dispositivo dimenticato|Apparaat vergeten|已忘记设备|機器を削除しました
+Sortie : %.60s|Output: %.60s|Ausgang: %.60s|Salida: %.60s|Uscita: %.60s|Uitgang: %.60s|输出：%.60s|出力：%.60s
+Bluetooth déconnecté : pause|Bluetooth disconnected: paused|Bluetooth getrennt: Pause|Bluetooth desconectado: pausa|Bluetooth disconnesso: pausa|Bluetooth verbroken: pauze|蓝牙已断开：暂停|Bluetooth切断：一時停止
+Bluetooth déconnecté : sortie casque filaire|Bluetooth lost: wired headphones|Bluetooth weg: Kabelkopfhörer|Sin Bluetooth: salida por cable|Bluetooth perso: uscita cablata|Bluetooth weg: koptelefoon met draad|蓝牙已断开：改用有线耳机|Bluetooth切断：有線に切替
+APPAREILS AUDIO|AUDIO DEVICES|AUDIOGERÄTE|APARATOS DE AUDIO|DISPOSITIVI AUDIO|AUDIOAPPARATEN|音频设备|オーディオ機器
+Codec|Codec|Codec|Códec|Codec|Codec|编码|コーデック
+Connectez d'abord le Wi-Fi|Connect to Wi-Fi first|Erst mit WLAN verbinden|Conecta primero el Wi-Fi|Connetti prima il Wi-Fi|Verbind eerst met wifi|请先连接 Wi-Fi|先にWi-Fiに接続してください
+Heure réglée|Time set|Uhrzeit gestellt|Hora ajustada|Ora impostata|Tijd ingesteld|时间已设置|時刻を設定しました
+Réglage impossible|Cannot set|Stellen nicht möglich|No se puede ajustar|Impossibile impostare|Instellen mislukt|无法设置|設定できません
+Indisponible avec ce firmware|Not available with this firmware|Mit dieser Firmware nicht verfügbar|No disponible con este firmware|Non disponibile con questo firmware|Niet beschikbaar in deze firmware|此固件不支持|このファームウェアでは使えません
+Heure synchronisée|Time synchronised|Uhrzeit synchronisiert|Hora sincronizada|Ora sincronizzata|Tijd gesynchroniseerd|时间已同步|時刻を同期しました
+Synchronisation impossible|Cannot synchronise|Synchronisation fehlgeschlagen|No se puede sincronizar|Sincronizzazione fallita|Synchroniseren mislukt|同步失败|同期できません
+RÉSEAUX|NETWORKS|NETZWERKE|REDES|RETI|NETWERKEN|网络|ネットワーク
+Activez le Wi-Fi pour voir les réseaux.|Turn Wi-Fi on to see networks.|WLAN einschalten, um Netze zu sehen.|Activa el Wi-Fi para ver las redes.|Attiva il Wi-Fi per vedere le reti.|Zet wifi aan om netwerken te zien.|打开 Wi-Fi 以查看网络。|Wi-Fiをオンにすると表示します。
+Connecter|Connect|Verbinden|Conectar|Connetti|Verbinden|连接|接続
+Mot de passe du réseau|Network password|Netzwerkpasswort|Contraseña de la red|Password della rete|Netwerkwachtwoord|网络密码|ネットワークのパスワード
+Date et heure|Date and time|Datum und Uhrzeit|Fecha y hora|Data e ora|Datum en tijd|日期和时间|日付と時刻
+Fuseau horaire|Time zone|Zeitzone|Zona horaria|Fuso orario|Tijdzone|时区|タイムゾーン
+Synchronisation auto|Auto synchronisation|Automatisch stellen|Sincronización auto|Sincronizzazione auto|Automatisch gelijkzetten|自动同步|自動同期
+À chaque connexion Wi-Fi|At every Wi-Fi connection|Bei jeder WLAN-Verbindung|En cada conexión Wi-Fi|A ogni connessione Wi-Fi|Bij elke wifiverbinding|每次连接 Wi-Fi 时|Wi-Fi接続のたび
+Synchroniser maintenant|Synchronise now|Jetzt synchronisieren|Sincronizar ahora|Sincronizza ora|Nu synchroniseren|立即同步|今すぐ同期
+Régler à la main|Set by hand|Manuell stellen|Ajustar a mano|Imposta a mano|Handmatig instellen|手动设置|手動で設定
+Jour|Day|Tag|Día|Giorno|Dag|日|日
+Mois|Month|Monat|Mes|Mese|Maand|月|月
+Année|Year|Jahr|Año|Anno|Jaar|年|年
+Heure|Hour|Std.|Hora|Ora|Uur|时|時
+Min|Min|Min.|Min|Min|Min|分|分
+Heure du fuseau choisi. La synchro NTP la corrige.|Time in the chosen zone. NTP sync corrects it.|Zeit der gewählten Zone. NTP korrigiert sie.|Hora de la zona elegida. NTP la corrige.|Ora del fuso scelto. NTP la corregge.|Tijd van de gekozen zone. NTP corrigeert.|所选时区的时间，NTP 同步会校正。|選択した地域の時刻。NTP同期で補正します。
+Enregistrer|Save|Speichern|Guardar|Salva|Opslaan|保存|保存
+RÉSEAU|NETWORK|NETZWERK|RED|RETE|NETWERK|网络|ネットワーク
+Luminosité|Brightness|Helligkeit|Brillo|Luminosità|Helderheid|亮度|明るさ
+Thème|Theme|Thema|Tema|Tema|Thema|主题|テーマ
+Plafond de volume|Volume limit|Lautstärkegrenze|Límite de volumen|Limite volume|Volumelimiet|音量上限|音量の上限
+BIBLIOTHÈQUE|LIBRARY|BIBLIOTHEK|BIBLIOTECA|LIBRERIA|BIBLIOTHEEK|音乐库|ライブラリ
+Ignorer « The » au tri|Ignore \"The\" when sorting|»The« nicht mitsortieren|Ignorar «The» al ordenar|Ignora «The» nell'ordine|\"The\" negeren bij sorteren|排序时忽略 The|並べ替えで The を無視
+EN LIGNE|ONLINE|ONLINE|EN LÍNEA|ONLINE|ONLINE|在线|オンライン
+Sources et comptes|Sources and accounts|Quellen und Konten|Fuentes y cuentas|Fonti e account|Bronnen en accounts|来源与账户|ソースとアカウント
+Navidrome, Jamendo, Audius, réseau|Navidrome, Jamendo, Audius, network|Navidrome, Jamendo, Audius, Netz|Navidrome, Jamendo, Audius, red|Navidrome, Jamendo, Audius, rete|Navidrome, Jamendo, Audius, netwerk|Navidrome、Jamendo、Audius、网络|Navidrome、Jamendo、Audius、LAN
+Qualité des radios|Radio quality|Radioqualität|Calidad de radio|Qualità radio|Radiokwaliteit|电台音质|ラジオの音質
+Tampon réseau|Network buffer|Netzwerkpuffer|Búfer de red|Buffer di rete|Netwerkbuffer|网络缓冲|通信バッファ
+Cache des pochettes|Cover cache|Cover-Cache|Caché de carátulas|Cache copertine|Hoezencache|封面缓存|ジャケットのキャッシュ
+Vider le cache|Clear cache|Cache leeren|Vaciar caché|Svuota cache|Cache wissen|清除缓存|キャッシュを消去
+Dossier de téléchargement|Download folder|Download-Ordner|Carpeta de descargas|Cartella download|Downloadmap|下载文件夹|保存先フォルダ
+AU DÉMARRAGE|AT STARTUP|BEIM START|AL ARRANCAR|ALL'AVVIO|BIJ HET STARTEN|开机时|起動時
+Reprendre la lecture|Resume playback|Wiedergabe fortsetzen|Reanudar reproducción|Riprendi riproduzione|Afspelen hervatten|继续播放|再生を再開
+Dernière station ou dernier titre|Last station or last song|Letzter Sender oder Titel|Última radio o canción|Ultima radio o brano|Laatste zender of nummer|上次的电台或歌曲|前回の局または曲
+SYSTÈME|SYSTEM|SYSTEM|SISTEMA|SISTEMA|SYSTEEM|系统|システム
+Veille profonde|Deep sleep|Tiefschlaf|Suspensión profunda|Sospensione profonda|Diepe slaap|深度休眠|ディープスリープ
+Couper le Wi-Fi en veille|Wi-Fi off in sleep|WLAN im Standby aus|Apagar Wi-Fi en reposo|Spegni Wi-Fi in standby|Wifi uit in slaap|休眠时关闭 Wi-Fi|スリープ中Wi-Fiオフ
+Rallumé au réveil|Back on at wake-up|Beim Aufwachen wieder an|Vuelve al despertar|Si riaccende al risveglio|Weer aan bij ontwaken|唤醒后自动开启|復帰時に再びオン
+Rescanner la bibliothèque|Rescan the library|Bibliothek neu scannen|Reanalizar la biblioteca|Riscansiona la libreria|Bibliotheek opnieuw scannen|重新扫描音乐库|ライブラリを再読込
+Fiche technique|Specifications|Technische Daten|Ficha técnica|Scheda tecnica|Specificaties|技术规格|仕様
+Son, formats, Bluetooth, certification|Sound, formats, Bluetooth, certification|Klang, Formate, Bluetooth, Zulassung|Sonido, formatos, Bluetooth, certificación|Audio, formati, Bluetooth, certificazione|Geluid, formaten, Bluetooth, keurmerk|音频、格式、蓝牙、认证|音声・形式・Bluetooth・認証
+EXPÉRIMENTAL|EXPERIMENTAL|EXPERIMENTELL|EXPERIMENTAL|SPERIMENTALE|EXPERIMENTEEL|实验功能|試験機能
+Débit Bluetooth réduit|Lower Bluetooth bitrate|Geringere Bluetooth-Bitrate|Bluetooth a menor bitrate|Bitrate Bluetooth ridotto|Lagere Bluetooth-bitrate|降低蓝牙码率|Bluetoothの低ビットレート
+AAC 196 kbit/s, contre les coupures|AAC 196 kbit/s, against dropouts|AAC 196 kbit/s, gegen Aussetzer|AAC 196 kbit/s, contra cortes|AAC 196 kbit/s, contro i vuoti|AAC 196 kbit/s, tegen haperingen|AAC 196 kbit/s，减少断音|AAC 196 kbit/s、音切れ対策
+Mettre à jour le firmware|Update firmware|Firmware aktualisieren|Actualizar firmware|Aggiorna firmware|Firmware bijwerken|更新固件|ファームウェアを更新
+Fichier r3.upt sur la carte SD|r3.upt file on the SD card|r3.upt auf der SD-Karte|Archivo r3.upt en la tarjeta|File r3.upt sulla scheda SD|r3.upt op de SD-kaart|SD 卡上的 r3.upt|SDカードの r3.upt
+Interface HiBy d'origine|Original HiBy interface|Original-HiBy-Oberfläche|Interfaz HiBy original|Interfaccia HiBy originale|Originele HiBy-interface|HiBy 原版界面|純正HiBy画面
+Redémarre sur le lecteur HiBy|Restarts into the HiBy player|Startet den HiBy-Player|Reinicia en el reproductor HiBy|Riavvia nel player HiBy|Herstart in de HiBy-speler|重启进入 HiBy 播放器|HiByプレーヤーで再起動
+1re génération · base firmware 3.7|1st generation · firmware 3.7 base|1. Generation · Basis Firmware 3.7|1.ª generación · base firmware 3.7|1ª generazione · base firmware 3.7|1e generatie · basis firmware 3.7|第一代 · 基于固件 3.7|第1世代 · ベースFW 3.7
+SON FILAIRE|WIRED SOUND|KABELTON|SONIDO POR CABLE|AUDIO VIA CAVO|GELUID VIA KABEL|有线音频|有線オーディオ
+24 bits|24 bits|24 Bit|24 bits|24 bit|24 bits|24 位|24ビット
+résolution|resolution|Auflösung|resolución|risoluzione|resolutie|分辨率|分解能
+384 kHz|384 kHz|384 kHz|384 kHz|384 kHz|384 kHz|384 kHz|384 kHz
+fréquence maximale|max. sample rate|max. Abtastrate|frecuencia máxima|frequenza massima|max. samplerate|最高采样率|最大周波数
+DAC ESS Sabre ES9028 · casque 3,5 mm|ESS Sabre ES9028 DAC · 3.5 mm jack|DAC ESS Sabre ES9028 · 3,5 mm|DAC ESS Sabre ES9028 · toma 3,5 mm|DAC ESS Sabre ES9028 · 3,5 mm|ESS Sabre ES9028-DAC · 3,5 mm|ESS Sabre ES9028 DAC · 3.5 mm|ESS Sabre ES9028 · 3.5 mm
+FICHIERS LUS|PLAYABLE FILES|ABSPIELBARE FORMATE|ARCHIVOS COMPATIBLES|FILE LEGGIBILI|AFSPEELBARE BESTANDEN|支持的文件|対応ファイル
+Compressés|Compressed|Komprimiert|Comprimidos|Compressi|Gecomprimeerd|有损压缩|圧縮形式
+DSD sans conversion, donc sans égaliseur.|DSD unconverted, so without equalizer.|DSD unverändert, daher ohne Equalizer.|DSD sin conversión, por tanto sin ecualizador.|DSD senza conversione, quindi senza equalizzatore.|DSD zonder omzetting, dus zonder equalizer.|DSD 原生输出，因此无均衡器。|DSDは無変換のためイコライザー無効。
+Jusqu'à 3 Mbit/s · profil audio A2DP 1.2|Up to 3 Mbit/s · A2DP 1.2 audio profile|Bis 3 Mbit/s · Audioprofil A2DP 1.2|Hasta 3 Mbit/s · perfil A2DP 1.2|Fino a 3 Mbit/s · profilo A2DP 1.2|Tot 3 Mbit/s · A2DP 1.2-profiel|最高 3 Mbit/s · A2DP 1.2|最大3 Mbit/s · A2DP 1.2
+Codecs vers le casque|Codecs to the headset|Codecs zum Kopfhörer|Códecs hacia el auricular|Codec verso le cuffie|Codecs naar de koptelefoon|耳机音频编码|ヘッドホン向けコーデック
+Pleine : essayé. Vide : présent, pas essayé.|Filled: tested. Empty: present, untested.|Voll: getestet. Leer: vorhanden, ungetestet.|Lleno: probado. Vacío: sin probar.|Pieno: provato. Vuoto: non provato.|Vol: getest. Leeg: aanwezig, ongetest.|实心：已测试。空心：有但未测试。|塗り：確認済。枠：未確認。
+802.11 b/g/n, 2,4 GHz|802.11 b/g/n, 2.4 GHz|802.11 b/g/n, 2,4 GHz|802.11 b/g/n, 2,4 GHz|802.11 b/g/n, 2,4 GHz|802.11 b/g/n, 2,4 GHz|802.11 b/g/n，2.4 GHz|802.11 b/g/n、2.4 GHz
+Sécurité|Security|Sicherheit|Seguridad|Sicurezza|Beveiliging|安全性|セキュリティ
+Transfert de fichiers|File transfer|Dateiübertragung|Transferencia|Trasferimento file|Bestandsoverdracht|文件传输|ファイル転送
+Processeur|Processor|Prozessor|Procesador|Processore|Processor|处理器|プロセッサ
+Mémoire|Memory|Speicher|Memoria|Memoria|Geheugen|内存|メモリ
+56 Mo|56 MB|56 MB|56 MB|56 MB|56 MB|56 MB|56 MB
+Écran|Screen|Display|Pantalla|Schermo|Scherm|屏幕|画面
+360 × 480, tactile|360 × 480, touch|360 × 480, Touch|360 × 480, táctil|360 × 480, touch|360 × 480, touch|360 × 480，触摸屏|360 × 480、タッチ
+Musique|Music|Musik|Música|Musica|Muziek|音乐|音楽
+Carte microSD|microSD card|microSD-Karte|Tarjeta microSD|Scheda microSD|microSD-kaart|microSD 卡|microSDカード
+MATÉRIEL|HARDWARE|HARDWARE|HARDWARE|HARDWARE|HARDWARE|硬件|ハードウェア
+Conformité radio, Japon|Radio compliance, Japan|Funkzulassung, Japan|Conformidad de radio, Japón|Conformità radio, Giappone|Radiokeurmerk, Japan|日本无线电认证|技術基準適合（日本）
+Mode DAC USB|USB DAC mode|USB-DAC-Modus|Modo DAC USB|Modalità DAC USB|USB-DAC-modus|USB DAC 模式|USB DACモード
+Quitter le mode DAC|Leave DAC mode|DAC-Modus beenden|Salir del modo DAC|Esci dal modo DAC|DAC-modus verlaten|退出 DAC 模式|DACモードを終了
+%d,%d kHz · 24 bits|%d.%d kHz · 24 bits|%d,%d kHz · 24 Bit|%d,%d kHz · 24 bits|%d,%d kHz · 24 bit|%d,%d kHz · 24 bits|%d.%d kHz · 24 位|%d.%d kHz · 24ビット
+%d kHz · 24 bits|%d kHz · 24 bits|%d kHz · 24 Bit|%d kHz · 24 bits|%d kHz · 24 bit|%d kHz · 24 bits|%d kHz · 24 位|%d kHz · 24ビット
+Lecture du son de l'ordinateur\nVolume : touches Vol+ et Vol-, ou glisser le doigt|Playing the computer's sound\nVolume: Vol+ / Vol- keys, or swipe|Ton des Computers\nLautstärke: Vol+/Vol- oder wischen|Sonido del ordenador\nVolumen: Vol+ y Vol-, o desliza|Audio del computer\nVolume: Vol+ e Vol-, o scorri|Geluid van de computer\nVolume: Vol+/Vol- of veeg|正在播放电脑声音\n音量：音量键或滑动屏幕|パソコンの音声を再生中\n音量：Vol+/Vol-キーかスワイプ
+Format non pris en charge|Unsupported format|Format nicht unterstützt|Formato no compatible|Formato non supportato|Formaat niet ondersteund|不支持的格式|非対応の形式
+Le DSD natif n'est pas disponible\nen mode DAC.|Native DSD is not available\nin DAC mode.|Natives DSD gibt es\nim DAC-Modus nicht.|El DSD nativo no está\ndisponible en modo DAC.|Il DSD nativo non è\ndisponibile in modo DAC.|Native DSD is niet\nbeschikbaar in DAC-modus.|DAC 模式下\n不支持原生 DSD。|DACモードでは\nネイティブDSDは使えません。
+En attente du son…|Waiting for sound…|Warte auf Ton…|Esperando sonido…|In attesa dell'audio…|Wachten op geluid…|等待音频…|音声を待っています…
+Démarrage…|Starting…|Startet…|Iniciando…|Avvio…|Starten…|正在启动…|起動中…
+Choisissez « R3 » comme sortie audio\nsur l'ordinateur, puis lancez la lecture.|Pick \"R3\" as the audio output\non the computer, then press play.|»R3« am Computer als Ausgabe\nwählen, dann abspielen.|Elige «R3» como salida de audio\nen el ordenador y reproduce.|Scegli «R3» come uscita audio\nsul computer, poi avvia.|Kies \"R3\" als audio-uitgang\nop de computer en speel af.|在电脑上选择“R3”作为\n音频输出，然后开始播放。|パソコンの音声出力で「R3」を\n選んで再生してください。
+Mode stockage USB|USB storage mode|USB-Speichermodus|Modo almacenamiento USB|Modalità archiviazione USB|USB-opslagmodus|USB 存储模式|USBストレージモード
+La carte SD est à l'ordinateur.\nLa lecture est désactivée.\n\nÉjectez le volume sur l'ordinateur,\npuis débranchez le câble.|The SD card belongs to the computer.\nPlayback is disabled.\n\nEject the volume on the computer,\nthen unplug the cable.|Die SD-Karte gehört dem Computer.\nWiedergabe ist deaktiviert.\n\nLaufwerk am Computer auswerfen,\ndann Kabel abziehen.|La tarjeta SD está en el ordenador.\nLa reproducción está desactivada.\n\nExpulsa el volumen en el ordenador\ny desconecta el cable.|La scheda SD è del computer.\nLa riproduzione è disattivata.\n\nEspelli il volume sul computer,\npoi scollega il cavo.|De SD-kaart is van de computer.\nAfspelen is uitgeschakeld.\n\nWerp het volume uit op de computer\nen koppel de kabel los.|SD 卡正由电脑使用。\n播放已停用。\n\n请在电脑上弹出该卷，\n然后拔出线缆。|SDカードはパソコンが使用中です。\n再生はできません。\n\nパソコンで取り出し操作をしてから\nケーブルを抜いてください。
+Câble USB détecté|USB cable detected|USB-Kabel erkannt|Cable USB detectado|Cavo USB rilevato|USB-kabel gevonden|检测到 USB 线|USBケーブルを検出
+Stockage : la carte SD passe à l'ordinateur.\nDAC : le R3 joue le son de l'ordinateur.|Storage: the computer gets the SD card.\nDAC: the R3 plays the computer's sound.|Speicher: SD-Karte geht an den Computer.\nDAC: Der R3 spielt den Ton des Computers.|Almacenamiento: la SD pasa al ordenador.\nDAC: el R3 reproduce su sonido.|Archivio: la SD passa al computer.\nDAC: l'R3 suona l'audio del computer.|Opslag: de computer krijgt de SD-kaart.\nDAC: de R3 speelt het computergeluid.|存储：SD 卡交给电脑。\nDAC：R3 播放电脑声音。|ストレージ：SDカードをPCへ。\nDAC：PCの音をR3で再生。
+Stockage|Storage|Speicher|Almacenar|Archivio|Opslag|存储|ストレージ
+Ignorer (charge seule)|Ignore (charge only)|Ignorieren (nur laden)|Ignorar (solo cargar)|Ignora (solo ricarica)|Negeren (alleen laden)|忽略（仅充电）|無視（充電のみ）
+Haute|High|Hoch|Alta|Alta|Hoog|高|高音質
+Économie|Saver|Sparsam|Ahorro|Risparmio|Zuinig|省流量|節約
+Max : FLAC si la station en propose|Max: FLAC when the station offers it|Max: FLAC, wenn der Sender es bietet|Máx: FLAC si la radio lo ofrece|Max: FLAC se la radio lo offre|Max: FLAC als de zender het biedt|最高：电台支持时用 FLAC|最高：局が対応すればFLAC
+Cache vidé · %ld,%ld Mo libérés|Cache cleared · %ld.%ld MB freed|Cache geleert · %ld,%ld MB frei|Caché vaciada · %ld,%ld MB libres|Cache svuotata · %ld,%ld MB liberati|Cache gewist · %ld,%ld MB vrij|缓存已清除 · 释放 %ld.%ld MB|消去しました · %ld.%ld MB解放
+USB branché|USB plugged in|USB angeschlossen|USB conectado|USB collegato|USB aangesloten|USB 已连接|USB接続中
+Sur batterie|On battery|Akkubetrieb|Con batería|A batteria|Op accu|电池供电|バッテリー駆動
+Aucun : plein volume|None: full volume|Keine: volle Lautstärke|Ninguno: volumen máximo|Nessuno: volume pieno|Geen: vol volume|无：最大音量|なし：最大音量まで
+%s%d%s dB sous le maximum|%s%d%s dB below maximum|%s%d%s dB unter Maximum|%s%d%s dB bajo el máximo|%s%d%s dB sotto il massimo|%s%d%s dB onder maximum|比最大值低 %s%d%s dB|最大より %s%d%s dB
+Ligne|Line|Line|Línea|Linea|Lijn|线路|ライン
+Coaxial|Coaxial|Koaxial|Coaxial|Coassiale|Coax|同轴|同軸
+%d min|%d min|%d Min.|%d min|%d min|%d min|%d 分钟|%d分
+désactivée|off|aus|desactivado|disattivato|uit|关闭|オフ
+Toutes|All|Alle|Todas|Tutte|Alles|全部|すべて
+%d s de musique en réserve|%d s of music buffered|%d s Musik im Voraus|%d s de música en reserva|%d s di musica in riserva|%d s muziek vooruit|预缓冲 %d 秒|%d秒分を先読み
+%ld,%ld Mo sur %d Mo|%ld.%ld MB of %d MB|%ld,%ld MB von %d MB|%ld,%ld MB de %d MB|%ld,%ld MB di %d MB|%ld,%ld MB van %d MB|%ld.%ld MB / %d MB|%ld.%ld MB / %d MB
+%ld,%ld Mo en tout|%ld.%ld MB in total|%ld,%ld MB gesamt|%ld,%ld MB en total|%ld,%ld MB in tutto|%ld,%ld MB totaal|共 %ld.%ld MB|合計 %ld.%ld MB
+Carte SD : %s|SD card: %s|SD-Karte: %s|Tarjeta SD: %s|Scheda SD: %s|SD-kaart: %s|SD 卡：%s|SDカード：%s
+Analyse en cours : %d fichiers|Scanning: %d files|Scan läuft: %d Dateien|Analizando: %d archivos|Analisi: %d file|Scannen: %d bestanden|扫描中：%d 个文件|読込中：%dファイル
+%d pistes · %d albums · %d artistes|%d tracks · %d albums · %d artists|%d Titel · %d Alben · %d Interpreten|%d pistas · %d álbumes · %d artistas|%d brani · %d album · %d artisti|%d nummers · %d albums · %d artiesten|%d 首 · %d 张专辑 · %d 位艺术家|%d曲 · %dアルバム · %d組
+RAM disponible : %ld Mo sur %ld|Free RAM: %ld MB of %ld|Freier RAM: %ld MB von %ld|RAM libre: %ld MB de %ld|RAM libera: %ld MB di %ld|Vrij RAM: %ld MB van %ld|可用内存：%ld MB / %ld|空きRAM：%ld MB / %ld
+Construction %s · %s|Build %s · %s|Build %s · %s|Compilación %s · %s|Build %s · %s|Build %s · %s|构建 %s · %s|ビルド %s · %s
+Sortie ligne : volume fixe (Vol - la quitte)|Line out: fixed volume (Vol - leaves)|Line-Ausgang: fest (Vol - beendet)|Salida de línea: fijo (Vol - sale)|Uscita linea: fisso (Vol - esce)|Lijnuitgang: vast (Vol - stopt)|线路输出：音量固定（音量减退出）|ライン出力：固定（Vol-で終了）
+Coaxial : volume sur l'appareil relié|Coaxial: set volume on the other device|Koaxial: Lautstärke am anderen Gerät|Coaxial: volumen en el otro aparato|Coassiale: volume sull'altro apparecchio|Coax: volume op het andere apparaat|同轴：请在所接设备调音量|同軸：音量は接続先で
+Égaliseur magique|Magic equalizer|Magischer Equalizer|Ecualizador mágico|Equalizzatore magico|Magische equalizer|智能均衡器|おまかせイコライザー
+Analyse de la bibliothèque…\n%d fichiers|Scanning the library…\n%d files|Bibliothek wird gescannt…\n%d Dateien|Analizando la biblioteca…\n%d archivos|Analisi della libreria…\n%d file|Bibliotheek scannen…\n%d bestanden|正在扫描音乐库…\n%d 个文件|ライブラリを読込中…\n%dファイル
+Écriture impossible (carte en lecture seule ?)|Cannot write (card read-only?)|Schreiben nicht möglich (schreibgeschützt?)|No se puede escribir (¿solo lectura?)|Impossibile scrivere (sola lettura?)|Schrijven mislukt (alleen-lezen?)|无法写入（卡为只读？）|書き込めません（読取専用？）
+Déjà dans « %s »|Already in \"%s\"|Schon in »%s«|Ya está en «%s»|Già in «%s»|Staat al in \"%s\"|已在“%s”中|「%s」に追加済み
+Ajouté à « %s »|Added to \"%s\"|Zu »%s« hinzugefügt|Añadido a «%s»|Aggiunto a «%s»|Toegevoegd aan \"%s\"|已添加到“%s”|「%s」に追加しました
+%d titres ajoutés à « %s »|%d songs added to \"%s\"|%d Titel zu »%s« hinzugefügt|%d canciones añadidas a «%s»|%d brani aggiunti a «%s»|%d nummers toegevoegd aan \"%s\"|%d 首已添加到“%s”|「%2$s」に%1$d曲追加
+ · téléchargement| · downloading| · wird geladen| · descargando| · download in corso| · downloaden| · 下载中| · 保存中
+Créer|Create|Erstellen|Crear|Crea|Maken|创建|作成
+Ajouter|Add|Hinzufügen|Añadir|Aggiungi|Voeg toe|添加|追加
+Jamendo et Audius : pas dans les playlists|Jamendo and Audius: not in playlists|Jamendo und Audius: nicht in Playlists|Jamendo y Audius: no van en listas|Jamendo e Audius: non nelle playlist|Jamendo en Audius: niet in lijsten|Jamendo 和 Audius 不能加入列表|JamendoとAudiusはリスト非対応
+%s · %d titres|%s · %d songs|%s · %d Titel|%s · %d canciones|%s · %d brani|%s · %d nummers|%s · %d 首|%s · %d曲
+Aucune playlist|No playlist|Keine Playlist|Ninguna lista|Nessuna playlist|Geen lijst|没有播放列表|プレイリストなし
+Retiré de « %s »|Removed from \"%s\"|Aus »%s« entfernt|Quitado de «%s»|Rimosso da «%s»|Verwijderd uit \"%s\"|已从“%s”移除|「%s」から削除
+Crée d'abord une playlist.|Create a playlist first.|Erstelle zuerst eine Playlist.|Crea primero una lista.|Crea prima una playlist.|Maak eerst een lijst.|请先创建播放列表。|先にプレイリストを作成してください。
+Nouvelle playlist…|New playlist…|Neue Playlist…|Nueva lista…|Nuova playlist…|Nieuwe lijst…|新建列表…|新規リスト…
+Retirer le favori Navidrome|Remove Navidrome favourite|Navidrome-Favorit entfernen|Quitar favorito de Navidrome|Togli preferito Navidrome|Navidrome-favoriet weghalen|取消 Navidrome 收藏|Navidromeのお気に入り解除
+Populaires|Popular|Beliebt|Populares|Popolari|Populair|热门|人気
+Les titres de la semaine|This week's songs|Titel der Woche|Las canciones de la semana|I brani della settimana|Nummers van de week|本周歌曲|今週の曲
+Nouveautés|New releases|Neuheiten|Novedades|Novità|Nieuw|新发行|新着
+Albums des deux derniers mois|Albums from the last two months|Alben der letzten zwei Monate|Álbumes de los dos últimos meses|Album degli ultimi due mesi|Albums van de laatste twee maanden|近两个月的专辑|過去2か月のアルバム
+Rock, jazz, électro…|Rock, jazz, electro…|Rock, Jazz, Elektro…|Rock, jazz, electrónica…|Rock, jazz, elettronica…|Rock, jazz, electro…|摇滚、爵士、电子…|ロック、ジャズ…
+Les « best of » des auditeurs|Listeners' \"best of\" lists|Die »Best of« der Hörer|Los «best of» de los oyentes|I «best of» degli ascoltatori|De \"best of\" van luisteraars|听众精选集|リスナーのベスト
+Les plus écoutés|Most played|Meistgehört|Los más escuchados|I più ascoltati|Meest beluisterd|最热播放|よく聴かれている
+Les plus écoutés cette semaine|Most played this week|Meistgehört diese Woche|Lo más escuchado esta semana|I più ascoltati della settimana|Meest beluisterd deze week|本周最热|今週の人気
+Les plus écoutés depuis toujours|Most played of all time|Meistgehört aller Zeiten|Lo más escuchado de siempre|I più ascoltati di sempre|Meest beluisterd ooit|历史最热|歴代の人気
+Tendances|Trending|Im Trend|Tendencias|Tendenze|Trending|趋势|トレンド
+Artistes émergents du moment|Rising artists right now|Aufstrebende Interpreten|Artistas emergentes|Artisti emergenti|Opkomende artiesten|当下新锐艺人|注目の新人
+Électro, lo-fi, hip-hop…|Electro, lo-fi, hip-hop…|Elektro, Lo-Fi, Hip-Hop…|Electrónica, lo-fi, hip-hop…|Elettronica, lo-fi, hip-hop…|Electro, lo-fi, hiphop…|电子、lo-fi、嘻哈…|電子、ローファイ…
+Dans tout le catalogue Audius|Across the whole Audius catalogue|Im ganzen Audius-Katalog|En todo el catálogo de Audius|In tutto il catalogo Audius|In de hele Audius-catalogus|搜索整个 Audius 曲库|Audius全体から検索
+Alternatif|Alternative|Alternative|Alternativa|Alternativa|Alternatief|另类|オルタナティブ
+Acoustique|Acoustic|Akustik|Acústica|Acustica|Akoestisch|原声|アコースティック
+Expérimental|Experimental|Experimentell|Experimental|Sperimentale|Experimenteel|实验|実験音楽
+Par ordre alphabétique|In alphabetical order|Alphabetisch|Por orden alfabético|In ordine alfabetico|Op alfabet|按字母顺序|アルファベット順
+Les derniers albums du serveur|The server's latest albums|Neueste Alben des Servers|Los últimos álbumes del servidor|Gli ultimi album del server|Nieuwste albums op de server|服务器最新专辑|サーバーの新着アルバム
+Écoutés récemment|Recently played|Kürzlich gehört|Escuchados hace poco|Ascoltati di recente|Onlangs beluisterd|最近收听|最近聴いた
+Albums joués dernièrement|Albums played lately|Zuletzt gespielte Alben|Álbumes escuchados últimamente|Album suonati di recente|Laatst gespeelde albums|最近播放的专辑|最近再生したアルバム
+Au hasard|Random|Zufällig|Al azar|A caso|Willekeurig|随机|ランダム
+Cinquante albums tirés au sort|Fifty albums picked at random|Fünfzig zufällige Alben|Cincuenta álbumes al azar|Cinquanta album a sorte|Vijftig willekeurige albums|随机抽取 50 张专辑|ランダムに50枚
+Celles de ton serveur|The ones on your server|Die von deinem Server|Las de tu servidor|Quelle del tuo server|Die van je server|服务器上的列表|サーバーのリスト
+Les titres marqués d'un cœur|Songs marked with a heart|Titel mit Herz|Canciones marcadas con corazón|I brani con il cuore|Nummers met een hartje|标记爱心的歌曲|ハートを付けた曲
+Dans tout ton serveur|Across your whole server|Auf dem ganzen Server|En todo tu servidor|In tutto il tuo server|Op je hele server|搜索整个服务器|サーバー全体から検索
+Musique libre, à écouter en ligne|Free music to stream|Freie Musik zum Streamen|Música libre en línea|Musica libera in streaming|Vrije muziek om te streamen|在线收听免费音乐|ストリーミングの無料音楽
+%d genres|%d genres|%d Genres|%d géneros|%d generi|%d genres|%d 种流派|%dジャンル
+Navidrome ne répond pas\nToucher pour réessayer|Navidrome does not answer\nTap to retry|Navidrome antwortet nicht\nZum Wiederholen tippen|Navidrome no responde\nToca para reintentar|Navidrome non risponde\nTocca per riprovare|Navidrome antwoordt niet\nTik om opnieuw te proberen|Navidrome 无响应\n点按重试|Navidromeが応答しません\nタップで再試行
+Audius ne répond pas\nToucher pour réessayer|Audius does not answer\nTap to retry|Audius antwortet nicht\nZum Wiederholen tippen|Audius no responde\nToca para reintentar|Audius non risponde\nTocca per riprovare|Audius antwoordt niet\nTik om opnieuw te proberen|Audius 无响应\n点按重试|Audiusが応答しません\nタップで再試行
+Jamendo ne répond pas\nToucher pour réessayer|Jamendo does not answer\nTap to retry|Jamendo antwortet nicht\nZum Wiederholen tippen|Jamendo no responde\nToca para reintentar|Jamendo non risponde\nTocca per riprovare|Jamendo antwoordt niet\nTik om opnieuw te proberen|Jamendo 无响应\n点按重试|Jamendoが応答しません\nタップで再試行
+Identifiant Jamendo absent ou refusé\n(Réglages › Sources en ligne)|Jamendo key missing or refused\n(Settings › Online sources)|Jamendo-Schlüssel fehlt oder abgelehnt\n(Einstellungen › Online-Quellen)|Clave de Jamendo ausente o rechazada\n(Ajustes › Fuentes en línea)|Chiave Jamendo assente o rifiutata\n(Impostazioni › Fonti online)|Jamendo-sleutel ontbreekt of geweigerd\n(Instellingen › Onlinebronnen)|Jamendo 密钥缺失或被拒\n（设置 › 在线来源）|Jamendoキーがないか無効です\n（設定 › オンラインソース）
+Compte Navidrome refusé\n(Réglages › Sources en ligne)|Navidrome login refused\n(Settings › Online sources)|Navidrome-Login abgelehnt\n(Einstellungen › Online-Quellen)|Navidrome rechazó la cuenta\n(Ajustes › Fuentes en línea)|Accesso Navidrome rifiutato\n(Impostazioni › Fonti online)|Navidrome-login geweigerd\n(Instellingen › Onlinebronnen)|Navidrome 登录被拒\n（设置 › 在线来源）|Navidrome認証失敗\n（設定 › オンラインソース）
+Navidrome à configurer\n(Réglages › Sources en ligne)|Set up Navidrome\n(Settings › Online sources)|Navidrome einrichten\n(Einstellungen › Online-Quellen)|Configura Navidrome\n(Ajustes › Fuentes en línea)|Configura Navidrome\n(Impostazioni › Fonti online)|Stel Navidrome in\n(Instellingen › Onlinebronnen)|请配置 Navidrome\n（设置 › 在线来源）|Navidromeを設定してください\n（設定 › オンラインソース）
+Cette playlist est vide|This playlist is empty|Diese Playlist ist leer|Esta lista está vacía|Questa playlist è vuota|Deze lijst is leeg|此列表为空|このリストは空です
+Rien à afficher|Nothing to show|Nichts anzuzeigen|Nada que mostrar|Niente da mostrare|Niets te tonen|没有内容|表示する項目なし
+Trier par|Sort by|Sortieren nach|Ordenar por|Ordina per|Sorteren op|排序方式|並べ替え
+Tri : %s|Sort: %s|Sortierung: %s|Orden: %s|Ordine: %s|Volgorde: %s|排序：%s|順序：%s
+Aucun titre téléchargeable ici|Nothing downloadable here|Hier nichts zum Laden|Aquí no hay nada descargable|Niente da scaricare qui|Hier valt niets te downloaden|这里没有可下载的歌曲|ダウンロード可能な曲がありません
+L'artiste n'autorise pas le téléchargement|The artist does not allow downloads|Der Interpret erlaubt keinen Download|El artista no permite la descarga|L'artista non consente il download|De artiest staat downloaden niet toe|艺术家不允许下载|アーティストが保存を許可していません
+Déjà sur la carte|Already on the card|Schon auf der Karte|Ya está en la tarjeta|Già sulla scheda|Staat al op de kaart|卡上已有|カードにあります
+Téléchargement impossible|Cannot download|Download nicht möglich|No se puede descargar|Download impossibile|Downloaden mislukt|无法下载|ダウンロードできません
+Rien à lire|Nothing to play|Nichts abzuspielen|Nada que reproducir|Niente da riprodurre|Niets om af te spelen|没有可播放内容|再生する曲がありません
+Navidrome ne répond pas|Navidrome does not answer|Navidrome antwortet nicht|Navidrome no responde|Navidrome non risponde|Navidrome antwoordt niet|Navidrome 无响应|Navidromeが応答しません
+Jamendo ne répond pas|Jamendo does not answer|Jamendo antwortet nicht|Jamendo no responde|Jamendo non risponde|Jamendo antwoordt niet|Jamendo 无响应|Jamendoが応答しません
+Sur la carte|On the card|Auf der Karte|En la tarjeta|Sulla scheda|Op de kaart|已在卡上|カードにあり
+En cours|In progress|Läuft|En curso|In corso|Bezig|进行中|処理中
+Télécharger|Download|Herunterladen|Descargar|Scarica|Downloaden|下载|ダウンロード
+ · écoute seulement| · stream only| · nur Anhören| · solo escucha| · solo ascolto| · alleen luisteren| · 仅在线收听| · 再生のみ
+Ajouté aux favoris|Added to favourites|Zu Favoriten hinzugefügt|Añadido a favoritos|Aggiunto ai preferiti|Aan favorieten toegevoegd|已加入收藏|お気に入りに追加
+Retiré des favoris|Removed from favourites|Aus Favoriten entfernt|Quitado de favoritos|Rimosso dai preferiti|Uit favorieten verwijderd|已移出收藏|お気に入りから削除
+Arrêter|Stop|Stoppen|Detener|Ferma|Stoppen|停止|中止
+%d sur %d · %s|%d of %d · %s|%d von %d · %s|%d de %d · %s|%d di %d · %s|%d van %d · %s|%d / %d · %s|%d/%d · %s
+Téléchargement|Download|Download|Descarga|Download|Download|下载|ダウンロード
+Favori non enregistré sur le serveur|Favourite not saved on the server|Favorit nicht auf dem Server gespeichert|Favorito no guardado en el servidor|Preferito non salvato sul server|Favoriet niet op de server opgeslagen|收藏未保存到服务器|サーバーに保存できませんでした
+Serveurs de musique|Music servers|Musikserver|Servidores de música|Server musicali|Muziekservers|音乐服务器|音楽サーバー
+Aucun serveur trouvé\nToucher pour relancer|No server found\nTap to search again|Kein Server gefunden\nZum Suchen tippen|No se encontró servidor\nToca para buscar|Nessun server trovato\nTocca per cercare|Geen server gevonden\nTik om te zoeken|未找到服务器\n点按重新搜索|サーバーがありません\nタップで再検索
+Le serveur ne répond pas\nToucher pour réessayer|The server does not answer\nTap to retry|Server antwortet nicht\nZum Wiederholen tippen|El servidor no responde\nToca para reintentar|Il server non risponde\nTocca per riprovare|De server antwoordt niet\nTik om opnieuw te proberen|服务器无响应\n点按重试|サーバーが応答しません\nタップで再試行
+Accès refusé par ce serveur\nÀ autoriser dans ses réglages|Access refused by this server\nAllow it in its settings|Zugriff vom Server verweigert\nDort in den Einstellungen erlauben|Acceso denegado por el servidor\nAutorízalo en sus ajustes|Accesso rifiutato dal server\nAutorizzalo nelle sue impostazioni|Toegang geweigerd door de server\nSta toe in diens instellingen|服务器拒绝访问\n请在服务器设置中允许|サーバーがアクセスを拒否\nサーバー側の設定で許可してください
+Aucun titre lisible ici\n(format non géré par le R3)|No playable song here\n(format not handled by the R3)|Hier nichts Abspielbares\n(Format vom R3 nicht unterstützt)|Aquí no hay nada reproducible\n(formato no admitido por el R3)|Nessun brano leggibile qui\n(formato non gestito dall'R3)|Niets afspeelbaars hier\n(formaat niet ondersteund door R3)|没有可播放的歌曲\n（R3 不支持该格式）|再生できる曲がありません\n（R3非対応の形式）
+Dossier vide|Empty folder|Ordner ist leer|Carpeta vacía|Cartella vuota|Lege map|空文件夹|空のフォルダ
+Chercher à nouveau|Search again|Erneut suchen|Buscar de nuevo|Cerca di nuovo|Opnieuw zoeken|重新搜索|再検索
+À saisir (ex. 192.168.1.10:4533)|Not set (e.g. 192.168.1.10:4533)|Fehlt (z. B. 192.168.1.10:4533)|Falta (p. ej. 192.168.1.10:4533)|Da inserire (es. 192.168.1.10:4533)|Invullen (bv. 192.168.1.10:4533)|待输入（如 192.168.1.10:4533）|未入力（例 192.168.1.10:4533）
+À saisir|Not set|Fehlt noch|Por escribir|Da inserire|Nog invullen|待输入|未入力
+Enregistrée, finit par « %s »|Saved, ends with \"%s\"|Gespeichert, endet auf »%s«|Guardada, termina en «%s»|Salvata, finisce con «%s»|Opgeslagen, eindigt op \"%s\"|已保存，末尾为“%s”|保存済み（末尾「%s」）
+Aucune : Jamendo ne répondra pas|None: Jamendo will not answer|Keiner: Jamendo antwortet nicht|Ninguna: Jamendo no responderá|Nessuna: Jamendo non risponderà|Geen: Jamendo zal niet antwoorden|无：Jamendo 将无法使用|なし：Jamendoは使えません
+Vérifie l'adresse et le compte|Check the address and account|Adresse und Konto prüfen|Revisa la dirección y la cuenta|Controlla indirizzo e account|Controleer adres en account|请检查地址和账户|アドレスとアカウントを確認
+Adresse invalide (ex. 192.168.1.10:4533)|Invalid address (e.g. 192.168.1.10:4533)|Ungültige Adresse (z. B. 192.168.1.10:4533)|Dirección no válida (p. ej. 192.168.1.10:4533)|Indirizzo non valido (es. 192.168.1.10:4533)|Ongeldig adres (bv. 192.168.1.10:4533)|地址无效（如 192.168.1.10:4533）|不正なアドレス（例 192.168.1.10:4533）
+Identifiant trop long|Username too long|Benutzername zu lang|Usuario demasiado largo|Nome utente troppo lungo|Gebruikersnaam te lang|用户名太长|ユーザー名が長すぎます
+Mot de passe trop long|Password too long|Passwort zu lang|Contraseña demasiado larga|Password troppo lunga|Wachtwoord te lang|密码太长|パスワードが長すぎます
+Lettres et chiffres seulement|Letters and digits only|Nur Buchstaben und Ziffern|Solo letras y números|Solo lettere e numeri|Alleen letters en cijfers|仅限字母和数字|英数字のみ
+Sources en ligne|Online sources|Online-Quellen|Fuentes en línea|Fonti online|Onlinebronnen|在线来源|オンラインソース
+DANS LA BIBLIOTHÈQUE|IN THE LIBRARY|IN DER BIBLIOTHEK|EN LA BIBLIOTECA|NELLA LIBRERIA|IN DE BIBLIOTHEEK|音乐库中显示|ライブラリに表示
+Réseau (DLNA)|Network (DLNA)|Netzwerk (DLNA)|Red (DLNA)|Rete (DLNA)|Netwerk (DLNA)|网络（DLNA）|ネットワーク（DLNA）
+Serveurs du Wi-Fi|Servers on the Wi-Fi|Server im WLAN|Servidores del Wi-Fi|Server nel Wi-Fi|Servers op wifi|Wi-Fi 内的服务器|Wi-Fi内のサーバー
+Tester la connexion|Test connection|Verbindung testen|Probar conexión|Prova connessione|Verbinding testen|测试连接|接続テスト
+Clé API (client_id)|API key (client_id)|API-Schlüssel (client_id)|Clave API (client_id)|Chiave API (client_id)|API-sleutel (client_id)|API 密钥（client_id）|APIキー（client_id）
+Clé gratuite sur devportal.jamendo.com|Free key at devportal.jamendo.com|Gratis auf devportal.jamendo.com|Clave gratis en devportal.jamendo.com|Chiave gratis su devportal.jamendo.com|Gratis op devportal.jamendo.com|在 devportal.jamendo.com 免费获取|devportal.jamendo.comで無料取得
+MES THÈMES|MY THEMES|MEINE THEMEN|MIS TEMAS|I MIEI TEMI|MIJN THEMA'S|我的主题|マイテーマ
+THÈMES|THEMES|THEMEN|TEMAS|TEMI|THEMA'S|主题|テーマ
+Copier quel thème ?|Copy which theme?|Welches Thema kopieren?|¿Qué tema copiar?|Quale tema copiare?|Welk thema kopiëren?|复制哪个主题？|どのテーマを複製？
+8 thèmes personnels au maximum|8 custom themes maximum|Höchstens 8 eigene Themen|Máximo 8 temas propios|Massimo 8 temi personali|Maximaal 8 eigen thema's|最多 8 个自定义主题|自作テーマは8個まで
+De zéro|From scratch|Von Grund auf|Desde cero|Da zero|Vanaf nul|从零开始|一から作成
+Copier un thème|Copy a theme|Thema kopieren|Copiar un tema|Copia un tema|Thema kopiëren|复制主题|テーマを複製
+Nouveau thème|New theme|Neues Thema|Tema nuevo|Nuovo tema|Nieuw thema|新建主题|新しいテーマ
+Nouveau|New|Neu|Nuevo|Nuovo|Nieuw|新建|新規
+Titre en cours|Current song|Laufender Titel|Canción actual|Brano attuale|Huidig nummer|当前歌曲|再生中の曲
+Texte principal|Main text|Haupttext|Texto principal|Testo principale|Hoofdtekst|主要文字|本文
+Texte secondaire|Secondary text|Nebentext|Texto secundario|Testo secondario|Bijtekst|次要文字|補助テキスト
+Sélection|Selection|Auswahl|Selección|Selezione|Selectie|选中项|選択中
+Erreur|Error|Fehler|Error|Errore|Fout|错误|エラー
+Lisible|Readable|Lesbar|Legible|Leggibile|Leesbaar|清晰|読みやすい
+Fond|Background|Hintergrund|Fondo|Sfondo|Achtergrond|背景|背景
+Surface|Surface|Fläche|Superficie|Superficie|Vlak|面板|パネル
+Surface élevée|Raised surface|Erhöhte Fläche|Superficie elevada|Superficie rialzata|Verhoogd vlak|浮层|浮き面
+Texte|Text|Text|Texto|Testo|Tekst|文字|文字
+Accent|Accent|Akzent|Acento|Accento|Accent|强调色|アクセント
+Accent appuyé|Pressed accent|Gedrückter Akzent|Acento pulsado|Accento premuto|Ingedrukt accent|按下强调色|押下アクセント
+Séparateur|Divider|Trennlinie|Separador|Separatore|Scheidingslijn|分隔线|区切り線
+Abandonner|Discard|Verwerfen|Descartar|Scarta|Weggooien|放弃|破棄
+Continuer|Continue|Weiter|Continuar|Continua|Doorgaan|继续|続ける
+Abandonner ce thème ?|Discard this theme?|Thema verwerfen?|¿Descartar este tema?|Scartare questo tema?|Dit thema weggooien?|放弃此主题？|このテーマを破棄しますか？
+Il ne sera pas créé|It will not be created|Es wird nicht erstellt|No se creará|Non verrà creato|Het wordt niet gemaakt|不会创建|作成されません
+Les changements seront perdus|Changes will be lost|Änderungen gehen verloren|Se perderán los cambios|Le modifiche andranno perse|Wijzigingen gaan verloren|更改将丢失|変更は失われます
+Texte illisible : change le texte ou le fond|Unreadable text: change text or background|Text unlesbar: Text oder Hintergrund ändern|Texto ilegible: cambia texto o fondo|Testo illeggibile: cambia testo o sfondo|Onleesbaar: wijzig tekst of achtergrond|文字看不清：请改文字或背景色|読めません：文字か背景を変えてください
+Supprimer « %s » ?|Delete \"%s\"?|»%s« löschen?|¿Eliminar «%s»?|Eliminare «%s»?|\"%s\" wissen?|删除“%s”？|「%s」を削除しますか？
+Ce thème personnel sera effacé|This custom theme will be erased|Dieses eigene Thema wird gelöscht|Se borrará este tema propio|Questo tema personale sarà cancellato|Dit eigen thema wordt gewist|该自定义主题将被删除|この自作テーマを消去します
+AUTRES COULEURS (calculées, modifiables)|OTHER COLOURS (computed, editable)|WEITERE FARBEN (berechnet, änderbar)|OTROS COLORES (calculados, editables)|ALTRI COLORI (calcolati, modificabili)|ANDERE KLEUREN (berekend, aanpasbaar)|其他颜色（自动计算，可改）|その他の色（自動・変更可）
+Supprimer ce thème|Delete this theme|Thema löschen|Eliminar este tema|Elimina questo tema|Dit thema wissen|删除此主题|このテーマを削除
+Mémoire insuffisante|Out of memory|Nicht genug Speicher|Memoria insuficiente|Memoria insufficiente|Onvoldoende geheugen|内存不足|メモリ不足
+Avant|Before|Vor|Antes|Prima|Voor|之前|前
+Perso|Custom|Eigene|Personal|Personale|Eigen|自定义|カスタム
+Bluetooth interrompu|Bluetooth interrupted|Bluetooth unterbrochen|Bluetooth interrumpido|Bluetooth interrotto|Bluetooth onderbroken|蓝牙中断|Bluetoothが中断しました
+erreur d'ecriture audio|audio write error|Audio-Schreibfehler|error de escritura de audio|errore di scrittura audio|audioschrijffout|音频写入错误|音声出力エラー
+fichier illisible|unreadable file|Datei unlesbar|archivo ilegible|file illeggibile|onleesbaar bestand|文件无法读取|ファイルを読めません
+PCM indisponible|PCM unavailable|PCM nicht verfügbar|PCM no disponible|PCM non disponibile|PCM niet beschikbaar|PCM 不可用|PCMを使用できません
+memoire insuffisante|out of memory|nicht genug Speicher|memoria insuficiente|memoria insufficiente|onvoldoende geheugen|内存不足|メモリ不足
+Hors ligne : titre sauté|Offline: song skipped|Offline: Titel übersprungen|Sin conexión: canción saltada|Offline: brano saltato|Offline: nummer overgeslagen|离线：已跳过歌曲|オフライン：曲を飛ばしました
+Format non lu|Format not playable|Format nicht abspielbar|Formato no reproducible|Formato non leggibile|Formaat niet afspeelbaar|无法播放该格式|再生できない形式
+Titre indisponible|Song unavailable|Titel nicht verfügbar|Canción no disponible|Brano non disponibile|Nummer niet beschikbaar|歌曲不可用|この曲は利用できません
+Impossible d'écrire sur l'appareil|Cannot write to the device|Schreiben auf dem Gerät nicht möglich|No se puede escribir en el aparato|Impossibile scrivere sul dispositivo|Schrijven op het apparaat mislukt|无法写入设备|本体に書き込めません
+Analyse déjà en cours|Scan already running|Scan läuft bereits|Ya se está analizando|Analisi già in corso|Er wordt al gescand|正在扫描中|すでに読込中です
+Analyse de la carte…|Scanning the card…|Karte wird gescannt…|Analizando la tarjeta…|Analisi della scheda…|Kaart scannen…|正在扫描存储卡…|カードを読込中…
+Mode stockage impossible|Storage mode failed|Speichermodus nicht möglich|Modo almacenamiento imposible|Modalità archivio impossibile|Opslagmodus mislukt|无法进入存储模式|ストレージモードにできません
+Carte SD rétablie, analyse…|SD card back, scanning…|SD-Karte zurück, Scan…|Tarjeta SD de vuelta, analizando…|Scheda SD tornata, analisi…|SD-kaart terug, scannen…|SD 卡已恢复，扫描中…|SDカード復帰、読込中…
+Carte SD non montée|SD card not mounted|SD-Karte nicht eingebunden|Tarjeta SD sin montar|Scheda SD non montata|SD-kaart niet gekoppeld|SD 卡未挂载|SDカードがマウントされていません
+Mode DAC impossible|DAC mode failed|DAC-Modus nicht möglich|Modo DAC imposible|Modalità DAC impossibile|DAC-modus mislukt|无法进入 DAC 模式|DACモードにできません
+Carte SD illisible|Unreadable SD card|SD-Karte unlesbar|Tarjeta SD ilegible|Scheda SD illeggibile|SD-kaart onleesbaar|SD 卡无法读取|SDカードを読めません
+Carte SD retirée|SD card removed|SD-Karte entfernt|Tarjeta SD retirada|Scheda SD rimossa|SD-kaart verwijderd|SD 卡已取出|SDカードが抜かれました
+Plat|Flat|Linear|Plano|Piatto|Vlak|平直|フラット
+Voix|Voice|Stimme|Voz|Voce|Stem|人声|ボーカル
+Paris, Berlin, Rome|Paris, Berlin, Rome|Paris, Berlin, Rom|París, Berlín, Roma|Parigi, Berlino, Roma|Parijs, Berlijn, Rome|巴黎、柏林、罗马|パリ、ベルリン、ローマ
+Londres, Dublin|London, Dublin|London, Dublin|Londres, Dublín|Londra, Dublino|Londen, Dublin|伦敦、都柏林|ロンドン、ダブリン
+Lisbonne|Lisbon|Lissabon|Lisboa|Lisbona|Lissabon|里斯本|リスボン
+Athènes, Helsinki|Athens, Helsinki|Athen, Helsinki|Atenas, Helsinki|Atene, Helsinki|Athene, Helsinki|雅典、赫尔辛基|アテネ、ヘルシンキ
+Moscou, Istanbul|Moscow, Istanbul|Moskau, Istanbul|Moscú, Estambul|Mosca, Istanbul|Moskou, Istanboel|莫斯科、伊斯坦布尔|モスクワ、イスタンブール
+Dubaï|Dubai|Dubai|Dubái|Dubai|Dubai|迪拜|ドバイ
+Chine, Singapour|China, Singapore|China, Singapur|China, Singapur|Cina, Singapore|China, Singapore|中国、新加坡|中国、シンガポール
+Tokyo, Séoul|Tokyo, Seoul|Tokio, Seoul|Tokio, Seúl|Tokyo, Seul|Tokio, Seoel|东京、首尔|東京、ソウル
+New York, Montréal|New York, Montreal|New York, Montreal|Nueva York, Montreal|New York, Montreal|New York, Montreal|纽约、蒙特利尔|ニューヨーク、モントリオール
+Serveur Subsonic|Subsonic server|Subsonic-Server|Servidor Subsonic|Server Subsonic|Subsonic-server|Subsonic 服务器|Subsonicサーバー
+Identifiant ou mot de passe refusé|Wrong username or password|Benutzer oder Passwort abgelehnt|Usuario o contraseña rechazados|Utente o password rifiutati|Gebruikersnaam of wachtwoord geweigerd|用户名或密码错误|認証に失敗しました
+Le serveur refuse (erreur %d)|The server refuses (error %d)|Server lehnt ab (Fehler %d)|El servidor rechaza (error %d)|Il server rifiuta (errore %d)|De server weigert (fout %d)|服务器拒绝（错误 %d）|サーバーが拒否（エラー %d）
+Serveur injoignable à cette adresse|Server unreachable at this address|Server unter dieser Adresse nicht erreichbar|Servidor inaccesible en esa dirección|Server non raggiungibile|Server niet bereikbaar op dit adres|该地址无法访问服务器|このアドレスに接続できません
+Remplis les trois champs|Fill in all three fields|Alle drei Felder ausfüllen|Rellena los tres campos|Compila i tre campi|Vul de drie velden in|请填写三个字段|3項目すべて入力してください
+(sans nom)|(unnamed)|(ohne Namen)|(sin nombre)|(senza nome)|(naamloos)|（未命名）|（名称なし）
+%d élément|%d item|%d Element|%d elemento|%d elemento|%d item|%d 项|%d項目
+%d éléments|%d items|%d Elemente|%d elementos|%d elementi|%d items|%d 项|%d項目
+sur Jamendo depuis %.4s|on Jamendo since %.4s|auf Jamendo seit %.4s|en Jamendo desde %.4s|su Jamendo dal %.4s|op Jamendo sinds %.4s|%.4s 年加入 Jamendo|%.4s年からJamendo
+par %s|by %s|von %s|de %s|di %s|door %s|%s|%s
+%d album|%d album|%d Album|%d álbum|%d album|%d album|%d 张专辑|アルバム%d枚
+%d albums|%d albums|%d Alben|%d álbumes|%d album|%d albums|%d 张专辑|アルバム%d枚
+%d titre|%d song|%d Titel|%d canción|%d brano|%d nummer|%d 首|%d曲
+%d titres|%d songs|%d Titel|%d canciones|%d brani|%d nummers|%d 首|%d曲
+Cette semaine|This week|Diese Woche|Esta semana|Questa settimana|Deze week|本周|今週
+Ce mois|This month|Diesen Monat|Este mes|Questo mese|Deze maand|本月|今月
+Depuis toujours|All time|Gesamtzeit|Desde siempre|Di sempre|Altijd|全部时间|全期間
+Plus récents|Newest|Neueste|Más recientes|Più recenti|Nieuwste|最新|新しい順
+Pertinence|Relevance|Relevanz|Relevancia|Pertinenza|Relevantie|相关度|関連度
+Semaine|Week|Woche|Semana|Settimana|Week|周|週間
+Toujours|All time|Immer|Siempre|Sempre|Altijd|总榜|全期間
+Récents|Recent|Neu|Recientes|Recenti|Recent|最新|新着
+Navidrome non configure|Navidrome not configured|Navidrome nicht eingerichtet|Navidrome sin configurar|Navidrome non configurato|Navidrome niet ingesteld|Navidrome 未配置|Navidrome未設定
+refuse par le serveur|refused by the server|vom Server abgelehnt|rechazado por el servidor|rifiutato dal server|geweigerd door de server|服务器拒绝|サーバーが拒否
+serveur injoignable|server unreachable|Server nicht erreichbar|servidor inaccesible|server irraggiungibile|server onbereikbaar|无法访问服务器|サーバーに接続不可
+fichier trop gros pour la carte|file too big for the card|Datei zu groß für die Karte|archivo demasiado grande|file troppo grande per la scheda|bestand te groot voor de kaart|文件超出卡的限制|ファイルが大きすぎます
+format non reconnu|format not recognised|Format nicht erkannt|formato no reconocido|formato non riconosciuto|formaat niet herkend|无法识别的格式|形式を認識できません
+carte pleine|card full|Karte voll|tarjeta llena|scheda piena|kaart vol|存储卡已满|カードがいっぱい
+echec du telechargement|download failed|Download fehlgeschlagen|descarga fallida|download fallito|download mislukt|下载失败|ダウンロード失敗
+identifiant absent|key missing|Schlüssel fehlt|falta la clave|chiave mancante|sleutel ontbreekt|缺少密钥|キーがありません
+refuse par Jamendo|refused by Jamendo|von Jamendo abgelehnt|rechazado por Jamendo|rifiutato da Jamendo|geweigerd door Jamendo|Jamendo 拒绝|Jamendoが拒否
+service injoignable|service unreachable|Dienst nicht erreichbar|servicio inaccesible|servizio irraggiungibile|dienst onbereikbaar|无法访问服务|サービスに接続不可
+Texte illisible sur le fond|Text unreadable on the background|Text auf dem Hintergrund unlesbar|Texto ilegible sobre el fondo|Testo illeggibile sullo sfondo|Tekst onleesbaar op achtergrond|文字在背景上无法辨认|背景上の文字が読めません
+Texte peu lisible sur un des fonds|Text hard to read on one background|Text auf einer Fläche schwer lesbar|Texto poco legible en un fondo|Testo poco leggibile su uno sfondo|Tekst slecht leesbaar op een vlak|文字在某一底色上不清晰|一部の背景で読みにくい
+Texte secondaire peu lisible|Secondary text hard to read|Nebentext schwer lesbar|Texto secundario poco legible|Testo secondario poco leggibile|Bijtekst slecht leesbaar|次要文字不清晰|補助テキストが読みにくい
+Accent peu visible sur le fond|Accent barely visible on background|Akzent auf Hintergrund kaum sichtbar|Acento poco visible sobre el fondo|Accento poco visibile sullo sfondo|Accent nauwelijks zichtbaar|强调色在背景上不明显|アクセントが見えにくい
+espace|space|Leertaste|espacio|spazio|spatie|空格|スペース
+minutes|minutes|Minuten|minutos|minuti|minuten|分钟|分
+dimanche|Sunday|Sonntag|domingo|domenica|zondag|星期日|日曜日
+lundi|Monday|Montag|lunes|lunedì|maandag|星期一|月曜日
+mardi|Tuesday|Dienstag|martes|martedì|dinsdag|星期二|火曜日
+mercredi|Wednesday|Mittwoch|miércoles|mercoledì|woensdag|星期三|水曜日
+jeudi|Thursday|Donnerstag|jueves|giovedì|donderdag|星期四|木曜日
+vendredi|Friday|Freitag|viernes|venerdì|vrijdag|星期五|金曜日
+samedi|Saturday|Samstag|sábado|sabato|zaterdag|星期六|土曜日
+janvier|January|Januar|enero|gennaio|januari|1月|1月
+mars|March|März|marzo|marzo|maart|3月|3月
+avril|April|April|abril|aprile|april|4月|4月
+mai|May|Mai|mayo|maggio|mei|5月|5月
+juin|June|Juni|junio|giugno|juni|6月|6月
+juillet|July|Juli|julio|luglio|juli|7月|7月
+septembre|September|September|septiembre|settembre|september|9月|9月
+octobre|October|Oktober|octubre|ottobre|oktober|10月|10月
+novembre|November|November|noviembre|novembre|november|11月|11月
+%s %d %s %d · %s|%s %d %s %d · %s|%s, %d. %s %d · %s|%s %d de %s de %d · %s|%s %d %s %d · %s|%s %d %s %d · %s|%4$d年%3$s%2$d日 %1$s · %5$s|%4$d年%3$s%2$d日 %1$s · %5$s
+,5|.5|,5|,5|,5|,5|.5|.5
+Langue|Language|Sprache|Idioma|Lingua|Taal|语言|言語
+L'interface redémarre pour changer de langue.|The interface restarts to change language.|Die Oberfläche startet für die neue Sprache neu.|La interfaz se reinicia para cambiar de idioma.|L'interfaccia si riavvia per cambiare lingua.|De interface herstart om van taal te wisselen.|更换语言时界面会重新启动。|言語を変えると画面が再起動します。
+Sombre|Dark|Dunkel|Oscuro|Scuro|Donker|深色|ダーク
+Clair|Light|Hell|Claro|Chiaro|Licht|浅色|ライト
+Noir pur|Pure black|Reines Schwarz|Negro puro|Nero puro|Puur zwart|纯黑|ピュアブラック
+Néon|Neon|Neon|Neón|Neon|Neon|霓虹|ネオン
+Jewel|Jewel|Juwel|Joya|Gioiello|Juweel|宝石|ジュエル
+Earth|Earth|Erde|Tierra|Terra|Aarde|大地|アース
+Pastel|Pastel|Pastell|Pastel|Pastello|Pastel|粉彩|パステル
+Cerise|Cherry|Kirsche|Cereza|Ciliegia|Kers|樱桃|チェリー
+Lie de vin|Wine lees|Weinrot|Burdeos|Vinaccia|Wijnrood|酒红|ワインレッド
+Abricot|Apricot|Aprikose|Albaricoque|Albicocca|Abrikoos|杏色|アプリコット
+Sable|Sand|Sand|Arena|Sabbia|Zand|沙色|サンド
+Bonbon|Candy|Bonbon|Caramelo|Caramella|Snoepje|糖果|キャンディ
+Sorbet citron|Lemon sorbet|Zitronensorbet|Sorbete de limón|Sorbetto al limone|Citroensorbet|柠檬冰沙|レモンソルベ
+Sunset|Sunset|Abendrot|Atardecer|Tramonto|Zonsondergang|日落|サンセット
+Grenat|Garnet|Granat|Granate|Granato|Granaat|石榴红|ガーネット
+Acidulé|Zesty|Spritzig|Ácido|Acidulo|Fris zuur|酸橙|ライムポップ
+Corail|Coral|Koralle|Coral|Corallo|Koraal|珊瑚|コーラル
+Lagon|Lagoon|Lagune|Laguna|Laguna|Lagune|泻湖|ラグーン
+Cobalt|Cobalt|Kobalt|Cobalto|Cobalto|Kobalt|钴蓝|コバルト
+Flamant|Flamingo|Flamingo|Flamenco|Fenicottero|Flamingo|火烈鸟|フラミンゴ
+Tierce|Tierce|Tierce|Tierce|Tierce|Tierce|Tierce|Tierce
+Dark Tierce|Dark Tierce|Dark Tierce|Dark Tierce|Dark Tierce|Dark Tierce|Dark Tierce|Dark Tierce
+%d piste|%d track|%d Titel|%d pista|%d traccia|%d nummer|%d 首|%d曲
+%d pistes|%d tracks|%d Titel|%d pistas|%d tracce|%d nummers|%d 首|%d曲
+%d station|%d station|%d Sender|%d emisora|%d emittente|%d zender|%d 个电台|%d局
+%d stations|%d stations|%d Sender|%d emisoras|%d emittenti|%d zenders|%d 个电台|%d局
+%d masquée|%d hidden|%d verborgen|%d oculta|%d nascosta|%d verborgen|隐藏 %d 个|%d件非表示
+%d masquées|%d hidden|%d verborgen|%d ocultas|%d nascoste|%d verborgen|隐藏 %d 个|%d件非表示
+%d artiste|%d artist|%d Interpret|%d artista|%d artista|%d artiest|%d 位艺术家|%d組
+%d artistes|%d artists|%d Interpreten|%d artistas|%d artisti|%d artiesten|%d 位艺术家|%d組
+%d genre|%d genre|%d Genre|%d género|%d genere|%d genre|%d 种流派|%dジャンル
+%d playlist|%d playlist|%d Playlist|%d lista|%d playlist|%d lijst|%d 个列表|%dリスト
+%d playlists|%d playlists|%d Playlists|%d listas|%d playlist|%d lijsten|%d 个列表|%dリスト
+%d dossier|%d folder|%d Ordner|%d carpeta|%d cartella|%d map|%d 个文件夹|%dフォルダ
+%d dossiers|%d folders|%d Ordner|%d carpetas|%d cartelle|%d mappen|%d 个文件夹|%dフォルダ
+%d serveur de musique|%d music server|%d Musikserver|%d servidor de música|%d server musicale|%d muziekserver|%d 个音乐服务器|サーバー%d台
+%d serveurs de musique|%d music servers|%d Musikserver|%d servidores de música|%d server musicali|%d muziekservers|%d 个音乐服务器|サーバー%d台
+%d non lu|%d unplayable|%d nicht lesbar|%d no legible|%d non letto|%d onleesbaar|%d 个无法播放|%d件非対応
+%d non lus|%d unplayable|%d nicht lesbar|%d no legibles|%d non letti|%d onleesbaar|%d 个无法播放|%d件非対応
+%d titre à lire|%d song to play|%d Titel zum Abspielen|%d canción para sonar|%d brano da ascoltare|%d nummer om te spelen|%d 首待播放|%d曲を再生予定
+%d titres à lire|%d songs to play|%d Titel zum Abspielen|%d canciones para sonar|%d brani da ascoltare|%d nummers om te spelen|%d 首待播放|%d曲を再生予定
+%d titre ajouté à la file|%d song added to queue|%d Titel zur Liste hinzugefügt|%d canción añadida a la cola|%d brano aggiunto alla coda|%d nummer toegevoegd|已将 %d 首加入队列|%d曲をキューに追加
+%d titres ajoutés à la file|%d songs added to queue|%d Titel zur Liste hinzugefügt|%d canciones añadidas a la cola|%d brani aggiunti alla coda|%d nummers toegevoegd|已将 %d 首加入队列|%d曲をキューに追加
+%d titre à lire ensuite|%d song to play next|%d Titel als Nächstes|%d canción a continuación|%d brano subito dopo|%d nummer hierna|%d 首将接着播放|次に%d曲を再生
+%d titres à lire ensuite|%d songs to play next|%d Titel als Nächstes|%d canciones a continuación|%d brani subito dopo|%d nummers hierna|%d 首将接着播放|次に%d曲を再生
+%d titre à télécharger|%d song to download|%d Titel zum Laden|%d canción por descargar|%d brano da scaricare|%d nummer te downloaden|%d 首待下载|%d曲をダウンロード
+%d titres à télécharger|%d songs to download|%d Titel zum Laden|%d canciones por descargar|%d brani da scaricare|%d nummers te downloaden|%d 首待下载|%d曲をダウンロード
+%d non autorisé|%d not allowed|%d nicht erlaubt|%d no permitida|%d non consentito|%d niet toegestaan|%d 首不允许|%d曲は不可
+%d non autorisés|%d not allowed|%d nicht erlaubt|%d no permitidas|%d non consentiti|%d niet toegestaan|%d 首不允许|%d曲は不可
+%d titre ajouté à « %s »|%d song added to \"%s\"|%d Titel zu »%s« hinzugefügt|%d canción añadida a «%s»|%d brano aggiunto a «%s»|%d nummer toegevoegd aan \"%s\"|%d 首已添加到“%s”|「%2$s」に%1$d曲追加
+%d déjà là|%d already there|%d schon da|%d ya estaban|%d già presenti|%d stond er al|%d 首已存在|%d曲は登録済み
+%d titre sur la carte|%d song on the card|%d Titel auf der Karte|%d canción en la tarjeta|%d brano sulla scheda|%d nummer op de kaart|卡上 %d 首|カードに%d曲
+%d titres sur la carte|%d songs on the card|%d Titel auf der Karte|%d canciones en la tarjeta|%d brani sulla scheda|%d nummers op de kaart|卡上 %d 首|カードに%d曲
+À SUIVRE · %d PISTE · %d MIN|UP NEXT · %d TRACK · %d MIN|DANACH · %d TITEL · %d MIN.|SIGUE · %d PISTA · %d MIN|IN CODA · %d BRANO · %d MIN|HIERNA · %d NUMMER · %d MIN|接下来 · %d 首 · %d 分钟|次の曲 · %d曲 · %d分
+À SUIVRE · %d PISTES · %d MIN|UP NEXT · %d TRACKS · %d MIN|DANACH · %d TITEL · %d MIN.|SIGUEN · %d PISTAS · %d MIN|IN CODA · %d BRANI · %d MIN|HIERNA · %d NUMMERS · %d MIN|接下来 · %d 首 · %d 分钟|次の曲 · %d曲 · %d分
+Artiste · %d album|Artist · %d album|Interpret · %d Album|Artista · %d álbum|Artista · %d album|Artiest · %d album|艺术家 · %d 张专辑|アーティスト · %d枚
+Artiste · %d albums|Artist · %d albums|Interpret · %d Alben|Artista · %d álbumes|Artista · %d album|Artiest · %d albums|艺术家 · %d 张专辑|アーティスト · %d枚
+BATTERIE|BATTERY|AKKU|BATERÍA|BATTERIA|ACCU|电池|バッテリー
+FAVORIS|FAVOURITES|FAVORITEN|FAVORITOS|PREFERITI|FAVORIETEN|收藏|お気に入り
+AFFICHAGE|DISPLAY|ANZEIGE|PANTALLA|SCHERMO|WEERGAVE|显示|表示
+LECTURE|PLAYBACK|WIEDERGABE|REPRODUCCIÓN|RIPRODUZIONE|AFSPELEN|播放|再生
+APPAREIL|DEVICE|GERÄT|APARATO|DISPOSITIVO|APPARAAT|设备|本体
+FIRMWARE|FIRMWARE|FIRMWARE|FIRMWARE|FIRMWARE|FIRMWARE|固件|ファームウェア
+CONNEXIONS|CONNECTIONS|VERBINDUNGEN|CONEXIONES|CONNESSIONI|VERBINDINGEN|连接|接続
+CERTIFICATION|CERTIFICATION|ZULASSUNG|CERTIFICACIÓN|CERTIFICAZIONE|CERTIFICERING|认证|認証

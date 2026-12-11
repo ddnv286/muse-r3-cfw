@@ -1,0 +1,55 @@
+--- a/src/draw/sw/lv_draw_sw_letter.c
++++ b/src/draw/sw/lv_draw_sw_letter.c
+@@ -19,6 +19,7 @@
+ #include "../../font/lv_font.h"
+ #include "../../core/lv_refr_private.h"
+ #include "../../stdlib/lv_string.h"
++#include <math.h>
+ 
+ /*********************
+  *      DEFINES
+@@ -64,6 +65,19 @@
+  *   STATIC FUNCTIONS
+  **********************/
+ 
++
++/* hibyui : correction du lissage pour le texte CLAIR (sur fond sombre).
++ * Le melange se fait sur les valeurs de couleur (non lineaires) : un bord a moitie couvert parait trop sombre, donc le texte clair
++ * semble plus fin que le texte sombre. On releve la couverture : a' = a^(1/2,2). Texte sombre : inchange. Table calculee une fois. */
++#define HB_TXT_GAMMA 2.2
++#define HB_TXT_MAXMASK 4096
++static uint8_t hb_lut[256];
++static int hb_lut_ready;
++static void hb_lut_init(void)
++{
++    for(int i = 0; i < 256; i++) hb_lut[i] = (uint8_t)(255.0 * pow(i / 255.0, 1.0 / HB_TXT_GAMMA) + 0.5);
++    hb_lut_ready = 1;
++}
+ static void LV_ATTRIBUTE_FAST_MEM draw_letter_cb(lv_draw_unit_t * draw_unit, lv_draw_glyph_dsc_t * glyph_draw_dsc,
+                                                  lv_draw_fill_dsc_t * fill_draw_dsc, const lv_area_t * fill_area)
+ {
+@@ -93,12 +107,23 @@
+                     blend_dsc.opa = glyph_draw_dsc->opa;
+                     lv_draw_buf_t * draw_buf = glyph_draw_dsc->glyph_data;
+                     blend_dsc.mask_buf = draw_buf->data;
+-                    blend_dsc.mask_area = &mask_area;
++                    {   /* hibyui : texte clair -> couverture relevee dans une copie locale (le glyphe en cache reste intact) */
++                        uint8_t hb_tmp[HB_TXT_MAXMASK];
++                        uint32_t hb_stride = draw_buf->header.stride, hb_h = (uint32_t)lv_area_get_height(&mask_area);
++                        uint32_t hb_lum = (54u * glyph_draw_dsc->color.red + 183u * glyph_draw_dsc->color.green + 19u * glyph_draw_dsc->color.blue) >> 8;
++                        if(hb_lum > 128 && hb_stride * hb_h <= HB_TXT_MAXMASK) {
++                            if(!hb_lut_ready) hb_lut_init();
++                            const uint8_t * hb_src = draw_buf->data;
++                            for(uint32_t i = 0; i < hb_stride * hb_h; i++) hb_tmp[i] = hb_lut[hb_src[i]];
++                            blend_dsc.mask_buf = hb_tmp;
++                        }
++                        blend_dsc.mask_area = &mask_area;
+                     blend_dsc.mask_stride = draw_buf->header.stride;
+                     blend_dsc.blend_area = glyph_draw_dsc->letter_coords;
+                     blend_dsc.mask_res = LV_DRAW_SW_MASK_RES_CHANGED;
+ 
+                     lv_draw_sw_blend(draw_unit, &blend_dsc);
++                    }
+                 }
+                 break;
+             case LV_FONT_GLYPH_FORMAT_IMAGE: {

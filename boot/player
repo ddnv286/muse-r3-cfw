@@ -1,0 +1,67 @@
+#!/bin/sh
+# /ui_data/player : lance sshd si une cle est installee, puis hibyui avec replis vers l'UI HiBy d'origine.
+# Lance par /etc/init.d/S92_03_start_music_player ; installe par tools/build_hibyui_upt.sh.
+#
+# UI HiBy (/usr/bin/hiby_player.sh, exactement comme avant) si :
+#   1. hibyui absent / non executable ;
+#   2. fichier $FLAG present, consomme : valable une seule fois (menu « Interface HiBy d'origine », ou repli 5) ;
+#   3. fichier /mnt/sd_0/hiby_stock present (reste tant qu'on ne l'efface pas) ;
+#   4. bouton Precedent maintenu au demarrage ;
+#   5. hibyui sort anormalement 3 fois en moins de 120 s : drapeau + redemarrage.
+# Code de sortie de hibyui : 0 = arret voulu (menu d'alimentation, mise a jour, signal) ; autre = anormal.
+# Wi-Fi : seul le player HiBy le lancait, donc on le fait ici, sauf s'il a ete coupe dans les reglages ($NOWIFI).
+# Les variables HBY_* ne servent qu'aux tests ; en production les valeurs par defaut s'appliquent.
+
+# sshd en arriere-plan ; ne doit jamais empecher le player de demarrer. Image publique : pas de cle, pas de sshd.
+if [ -z "$HBY_TEST" ] && [ -s /ui_data/authorized_keys ]; then
+( sleep 5; exec /bin/sshd -D -e \
+    -o StrictModes=no \
+    -o PermitRootLogin=prohibit-password \
+    -o PasswordAuthentication=no \
+    -o ChallengeResponseAuthentication=no \
+    -o AuthorizedKeysFile=/ui_data/authorized_keys ) >/tmp/devsshd.log 2>&1 &
+fi
+
+D=${HBY_DIR:-/data/hibyui}
+HY=${HBY_BIN:-/usr/bin/hibyui}
+KEYCHK=${HBY_KEYCHK:-/usr/bin/keyheld}
+STOCK=${HBY_STOCK:-/usr/bin/hiby_player.sh}
+SDFLAG=${HBY_SDFLAG:-/mnt/sd_0/hiby_stock}
+FLAG=${HBY_FLAG:-$D/force_stock}
+BLOG=${HBY_LOG:-/tmp/hibyui_boot.log}
+REBOOT=${HBY_REBOOT:-reboot}
+WIFI=${HBY_WIFI:-/sbin/wifi_on.sh}
+NOWIFI=${HBY_NOWIFI:-$D/nowifi}
+KEYCODE=165          # KEY_PREVIOUSSONG
+MAXCRASH=3
+WINDOW=${HBY_WINDOW:-120}
+
+log() { echo "$(cut -d' ' -f1 /proc/uptime) player: $*" >> "$BLOG"; }
+stock() { log "UI HiBy d'origine ($1)"; exec "$STOCK"; }
+
+[ -x "$HY" ] || stock "hibyui absent"
+if [ -f "$FLAG" ]; then rm -f "$FLAG"; stock "drapeau $FLAG, consomme"; fi
+[ -f "$SDFLAG" ] && stock "fichier $SDFLAG"
+if [ -x "$KEYCHK" ] && "$KEYCHK" $KEYCODE 1500; then stock "Prev maintenu"; fi
+
+if [ ! -f "$NOWIFI" ] && [ -x "$WIFI" ]; then ( "$WIFI" ) >/tmp/wifi_on.log 2>&1 & log "Wi-Fi lance ($WIFI)"; fi
+
+c1=; c2=; c3=
+while :; do
+    log "demarrage hibyui"
+    "$HY" >/dev/null 2>&1
+    rc=$?
+    if [ $rc -eq 0 ]; then log "hibyui termine (code 0) : rien a faire"; exit 0; fi
+    now=$(cut -d. -f1 /proc/uptime)
+    log "hibyui sorti anormalement (code $rc) a t=${now}s"
+    c1=$c2; c2=$c3; c3=$now
+    if [ -n "$c1" ] && [ $((now - c1)) -lt $WINDOW ]; then
+        log "$MAXCRASH sorties anormales en moins de ${WINDOW}s : repli"
+        mkdir -p "$(dirname "$FLAG")" 2>/dev/null
+        : > "$FLAG"
+        $REBOOT
+        exit 0
+    fi
+    sleep 1
+done
+exit 0

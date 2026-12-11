@@ -1,0 +1,9 @@
+deps/
+out/
+.venv/
+app/build/
+app/hibyui
+app/snaps/
+*.upt
+*.o
+__pycache__/
