@@ -1,6 +1,6 @@
 /* i18n_data.h : GENERE par tools/gen_i18n.py depuis i18n/strings.txt : ne pas editer. */
 typedef struct { const char *k, *v[7]; } i18n_row_t;      /* v : en, de, es, it, nl, zh, ja */
-#define I18N_N 757
+#define I18N_N 758
 static const i18n_row_t I18N[I18N_N] = {
   {"  ›  Genres", {"  ›  Genres", "  ›  Genres", "  ›  Géneros", "  ›  Generi", "  ›  Genres", "  ›  流派", "  ›  ジャンル"}},
   {"  ›  Pays", {"  ›  Countries", "  ›  Länder", "  ›  Países", "  ›  Paesi", "  ›  Landen", "  ›  国家", "  ›  国"}},
@@ -122,6 +122,7 @@ static const i18n_row_t I18N[I18N_N] = {
   {"Albums", {"Albums", "Alben", "Álbumes", "Album", "Albums", "专辑", "アルバム"}},
   {"Albums des deux derniers mois", {"Albums from the last two months", "Alben der letzten zwei Monate", "Álbumes de los dos últimos meses", "Album degli ultimi due mesi", "Albums van de laatste twee maanden", "近两个月的专辑", "過去2か月のアルバム"}},
   {"Albums joués dernièrement", {"Albums played lately", "Zuletzt gespielte Alben", "Álbumes escuchados últimamente", "Album suonati di recente", "Laatst gespeelde albums", "最近播放的专辑", "最近再生したアルバム"}},
+  {"Albums par style de musique", {"Albums by music style", "Alben nach Musikstil", "Álbumes por estilo musical", "Album per stile musicale", "Albums per muziekstijl", "按音乐风格浏览专辑", "音楽スタイル別のアルバム"}},
   {"Alimentation", {"Power", "Ein/Aus", "Energía", "Alimentazione", "Aan/uit", "电源", "電源"}},
   {"Allemagne", {"Germany", "Deutschland", "Alemania", "Germania", "Duitsland", "德国", "ドイツ"}},
   {"Alternatif", {"Alternative", "Alternative", "Alternativa", "Alternativa", "Alternatief", "另类", "オルタナティブ"}},

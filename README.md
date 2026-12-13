@@ -68,7 +68,7 @@ From the project's own logs, 6 to 11 December 2026:
 
 ### Online
 - **Internet radio**: Radio Paradise (FLAC), Radio France, KEXP, NTS, and the worldwide [Radio Browser](https://www.radio-browser.info/) directory
-- **[Navidrome](https://www.navidrome.org/) / Subsonic** server: browse, stream, download, playlists
+- **[Navidrome](https://www.navidrome.org/) / Subsonic** server: browse (artists, albums, genres), stream, download, playlists
 - **[Jamendo](https://www.jamendo.com/)**: stream and download (where the artist allows it), with your own free API key
 - **[Audius](https://audius.co/)**: streaming
 - **DLNA** servers on your Wi-Fi *(only tested against a simulated server so far)*

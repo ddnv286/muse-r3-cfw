@@ -37,6 +37,7 @@ static const choice_t JM_GENRES_L[] = {
 /* Navidrome : ton serveur */
 static const jm_entry_t NV_HOME[] = {
     {JQ_NV_ARTISTS, N_("Artistes"), N_("Par ordre alphabétique")}, {JQ_NV_ALBUMS, N_("Albums"), N_("Par titre d'album")},
+    {JQ_NV_GENRES, N_("Genres"), N_("Albums par style de musique")},
     {JQ_NV_NEW, N_("Ajoutés récemment"), N_("Les derniers albums du serveur")}, {JQ_NV_PLAYED, N_("Écoutés récemment"), N_("Albums joués dernièrement")},
     {JQ_NV_RANDOM, N_("Au hasard"), N_("Cinquante albums tirés au sort")}, {JQ_NV_PLAYLISTS, N_("Playlists"), N_("Celles de ton serveur")},
     {JQ_NV_STARRED, N_("Favoris"), N_("Les titres marqués d'un cœur")}, {-2, N_("Rechercher"), N_("Dans tout ton serveur")},
@@ -89,7 +90,7 @@ static int jm_count(const model_t *m)
     return p->n + (p->more ? 1 : 0);
 }
 static int jm_big_rows(const model_t *m) { return m->kind == M_JM_PAGE && (m->arg == JQ_NEW || m->arg == JQ_ALBUMS || m->arg == JQ_ARTIST
-    || m->arg == JQ_NV_ARTIST || m->arg == JQ_NV_ALBUMS || m->arg == JQ_NV_NEW || m->arg == JQ_NV_PLAYED || m->arg == JQ_NV_RANDOM); }
+    || m->arg == JQ_NV_ARTIST || m->arg == JQ_NV_GENRE || m->arg == JQ_NV_ALBUMS || m->arg == JQ_NV_NEW || m->arg == JQ_NV_PLAYED || m->arg == JQ_NV_RANDOM); }
 static int jm_loaded(const model_t *m)                     /* des titres sont la : les boutons ont un sens */
 {
     jpage_t *p = jm_peek(m->arg, m->jid, m->jtag);
@@ -112,6 +113,7 @@ static void jm_sub(const model_t *m, char *o, size_t n)
     if (jq_is_tracks(m->arg)) snprintf(o, n, "%s", trc(p->n, "%d titre", "%d titres"));       /* la source est deja dans le fil d'Ariane */
     else if (jq_is_artists(m->arg)) snprintf(o, n, "%s", trc(p->n, "%d artiste", "%d artistes"));
     else if (jq_is_playlists(m->arg)) snprintf(o, n, "%s", trc(p->n, "%d playlist", "%d playlists"));
+    else if (m->arg == JQ_NV_GENRES) snprintf(o, n, tr("%d genres"), p->n);
     else snprintf(o, n, "%s", trc(p->n, "%d album", "%d albums"));
 }
 /* message au milieu de la liste : attente (trois points) ou explication */
@@ -184,7 +186,7 @@ static int jm_rz(int i)
     jpage_t *p = jm_cur();
     if (!p || i >= p->n) return RZ_NONE;
     if (jq_is_tracks(m->arg)) return RZ_PLUS;
-    return jq_is_artists(m->arg) ? RZ_NONE : RZ_PLAYPLUS;
+    return jq_is_artists(m->arg) || m->arg == JQ_NV_GENRES ? RZ_NONE : RZ_PLAYPLUS;
 }
 static int jm_thumb_of(int i, const char **p, const char **al, const char **ar)
 {
@@ -198,7 +200,7 @@ static int jm_thumb_of(int i, const char **p, const char **al, const char **ar)
         *p = LS(pg->lib, pg->lib->tr[i].genre);
         return **p ? 40 : 0;
     }
-    if (!pg->it || (!pg->it[i].img[0] && jq_is_playlists(m->arg))) return 0;       /* les playlists de Jamendo n'ont pas d'image */
+    if (!pg->it || m->arg == JQ_NV_GENRES || (!pg->it[i].img[0] && jq_is_playlists(m->arg))) return 0;       /* les playlists de Jamendo n'ont pas d'image */
     *p = pg->it[i].img;                                      /* vide : l'emplacement reste, aligne avec les autres */
     return jm_big_rows(m) ? 52 : 40;
 }
@@ -310,7 +312,7 @@ static void jm_click(int i)
     }
     if (jq_is_tracks(m->arg)) { if (p->lib) { jm_hint_page(m, p); audio_play_queue(p->lib, p->idx, p->n, i); } return; }
     jitem_t it = p->it[i];                                        /* copie : la nouvelle page peut chasser celle-ci */
-    jm_push(M_JM_PAGE, jq_child(m->arg), it.id, it.sid, it.name);
+    jm_push(M_JM_PAGE, jq_child(m->arg), it.id, m->arg == JQ_NV_GENRES ? it.name : it.sid, it.name);      /* un genre est designe par son nom */
 }
 static void jm_track_sheet(const lib_t *l, int i)
 {
@@ -358,7 +360,7 @@ static void jm_act(int i, int which)
         else { audio_queue_add(p->lib, &i, 1, 0); toast_n(TN_END, 1); }
         return;
     }
-    if (jq_is_artists(m->arg)) return;
+    if (jq_is_artists(m->arg) || m->arg == JQ_NV_GENRES) return;
     if (which == RA_HOLD || which == RA_DOTS) { jm_item_sheet(m, p, i); return; }
     char sid[48];
     snprintf(sid, sizeof sid, "%s", p->it[i].sid);                     /* la nouvelle page peut chasser celle-ci */

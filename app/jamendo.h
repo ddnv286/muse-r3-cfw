@@ -9,7 +9,8 @@ enum { JQ_POPULAR, JQ_NEW, JQ_GENRE, JQ_PLAYLISTS, JQ_ARTISTS, JQ_ALBUMS, JQ_TOP
        JQ_AU_TREND, JQ_AU_UNDER, JQ_AU_GENRE, JQ_AU_SEARCH,        /* Audius (titres seulement, sans cle) */
        /* Navidrome (subsonic.c) : l'element ouvert est designe par un texte (tag), pas par un numero */
        JQ_NV_ARTISTS, JQ_NV_ARTIST, JQ_NV_ALBUMS, JQ_NV_NEW, JQ_NV_PLAYED, JQ_NV_RANDOM, JQ_NV_ALBUM, JQ_NV_PLAYLISTS,
-       JQ_NV_PLAYLIST, JQ_NV_STARRED, JQ_NV_SEARCH };
+       JQ_NV_PLAYLIST, JQ_NV_STARRED, JQ_NV_SEARCH,
+       JQ_NV_GENRES, JQ_NV_GENRE };                     /* genres du serveur (nom dans name), puis albums d'un genre (nom dans tag) */
 enum { JS_LOADING = 1, JS_OK, JS_OFFLINE, JS_ERR, JS_NOKEY };
 #define JM_BATCH 50                          /* elements demandes d'un coup */
 #define JM_MAX   200                         /* au plus par page (« Voir plus ») */
@@ -44,7 +45,7 @@ static inline int jq_is_tracks(int kind) { return kind == JQ_POPULAR || kind == 
                                                   || kind == JQ_NV_ALBUM || kind == JQ_NV_PLAYLIST || kind == JQ_NV_STARRED || kind == JQ_NV_SEARCH; }
 static inline int jq_child(int kind)                      /* page ouverte en touchant une ligne d'une page de fiches */
 {
-    if (jq_is_nv(kind)) return kind == JQ_NV_ARTISTS ? JQ_NV_ARTIST : kind == JQ_NV_PLAYLISTS ? JQ_NV_PLAYLIST : JQ_NV_ALBUM;
+    if (jq_is_nv(kind)) return kind == JQ_NV_GENRES ? JQ_NV_GENRE : kind == JQ_NV_ARTISTS ? JQ_NV_ARTIST : kind == JQ_NV_PLAYLISTS ? JQ_NV_PLAYLIST : JQ_NV_ALBUM;
     return kind == JQ_ARTISTS ? JQ_ARTIST : kind == JQ_PLAYLISTS ? JQ_PLAYLIST : JQ_ALBUM;
 }
 

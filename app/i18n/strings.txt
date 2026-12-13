@@ -336,6 +336,7 @@ Recherche en cours…|Searching…|Suche läuft…|Buscando…|Ricerca in corso�
 Aucun casque trouvé. Mettez-le en mode association, puis touchez « Rechercher ».|No headset found. Put it in pairing mode, then tap \"Search\".|Kein Kopfhörer gefunden. In den Kopplungsmodus versetzen und »Suchen« tippen.|No se encontró ningún auricular. Ponlo en modo vinculación y toca «Buscar».|Nessuna cuffia trovata. Mettila in associazione e tocca «Cerca».|Geen koptelefoon gevonden. Zet hem in koppelstand en tik op \"Zoeken\".|未找到耳机。请让耳机进入配对模式，然后点按“搜索”。|ヘッドホンが見つかりません。ペアリングモードにして「検索」をタップ。
 Automatique|Automatic|Automatisch|Automático|Automatico|Automatisch|自动|自動
 actif : %s|active: %s|aktiv: %s|activo: %s|attivo: %s|actief: %s|当前：%s|使用中：%s
+Albums par style de musique|Albums by music style|Alben nach Musikstil|Álbumes por estilo musical|Album per stile musicale|Albums per muziekstijl|按音乐风格浏览专辑|音楽スタイル別のアルバム
 Bluetooth indisponible|Bluetooth unavailable|Bluetooth nicht verfügbar|Bluetooth no disponible|Bluetooth non disponibile|Bluetooth niet beschikbaar|蓝牙不可用|Bluetooth利用不可
 Bluetooth désactivé|Bluetooth off|Bluetooth aus|Bluetooth desactivado|Bluetooth disattivato|Bluetooth uit|蓝牙已关闭|Bluetoothはオフ
 Le son sort par le Bluetooth|Sound goes out over Bluetooth|Ton läuft über Bluetooth|El sonido sale por Bluetooth|L'audio esce in Bluetooth|Geluid gaat via Bluetooth|声音经蓝牙输出|Bluetoothで再生中

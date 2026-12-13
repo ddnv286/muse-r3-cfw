@@ -335,6 +335,21 @@ static int add_items_nv(jitem_t *v, int n, int max, const char *arr, char what, 
     }
     return n;
 }
+static int cmp_item_name(const void *a, const void *b) { return strcasecmp(((const jitem_t *)a)->name, ((const jitem_t *)b)->name); }
+static int add_genres_nv(jitem_t *v, int max, const char *arr)        /* « value » : le nom ; rendus par ordre alphabetique */
+{
+    int n = 0;
+    for (const char *o = arr ? js_first(arr) : NULL; o && n < max; o = js_next(o)) {
+        jitem_t *it = &v[n];
+        memset(it, 0, sizeof *it);
+        if (!js_str(o, "value", it->name, sizeof it->name) || !it->name[0]) continue;
+        long na = js_int(o, "albumCount", 0);
+        if (na > 0) snprintf(it->sub, sizeof it->sub, "%s", trc(na, "%d album", "%d albums"));
+        n++;
+    }
+    qsort(v, (size_t)n, sizeof *v, cmp_item_name);
+    return n;
+}
 typedef struct { int kind, offset; const char *method, *key, *list; } nvq_t;
 static const char *nv_arr(const char *resp, const char *key, const char *list)
 {
@@ -380,14 +395,15 @@ static int parse_nv(int kind, int offset, const char *doc, jitem_t **items, int 
     if (kind == JQ_NV_ARTISTS) {                     /* rangés par initiale */
         const char *idx = nv_arr(resp, "artists", "index");
         for (const char *i = idx ? js_first(idx) : NULL; i; i = js_next(i)) m = add_items_nv(v, m, NV_ITEMS_MAX, js_find(i, "artist"), 'r', &got);
-    } else if (kind == JQ_NV_ARTIST) m = add_items_nv(v, 0, NV_ITEMS_MAX, nv_arr(resp, "artist", "album"), 'a', &got);
+    } else if (kind == JQ_NV_GENRES) got = m = add_genres_nv(v, NV_ITEMS_MAX, nv_arr(resp, "genres", "genre"));
+    else if (kind == JQ_NV_ARTIST) m = add_items_nv(v, 0, NV_ITEMS_MAX, nv_arr(resp, "artist", "album"), 'a', &got);
     else if (kind == JQ_NV_PLAYLISTS) m = add_items_nv(v, 0, NV_ITEMS_MAX, nv_arr(resp, "playlists", "playlist"), 'p', &got);
     else m = add_items_nv(v, 0, NV_ITEMS_MAX, nv_arr(resp, "albumList2", "album"), 'a', &got);
     jitem_t *s = m ? realloc(v, sizeof *v * (size_t)m) : NULL;
     *items = s ? s : v;
     *n = m;
     *raw = got;
-    *more = (kind == JQ_NV_ALBUMS || kind == JQ_NV_NEW || kind == JQ_NV_PLAYED) && got == NV_ALB_BATCH && offset + got < NV_ITEMS_MAX;
+    *more = (kind == JQ_NV_ALBUMS || kind == JQ_NV_NEW || kind == JQ_NV_PLAYED || kind == JQ_NV_GENRE) && got == NV_ALB_BATCH && offset + got < NV_ITEMS_MAX;
     return 0;
 }
 static void make_url_nv(int kind, const char *tag, int offset, char *u, size_t n)
@@ -402,6 +418,11 @@ static void make_url_nv(int kind, const char *tag, int offset, char *u, size_t n
     case JQ_NV_PLAYLISTS: method = "getPlaylists"; break;
     case JQ_NV_PLAYLIST: method = "getPlaylist"; break;
     case JQ_NV_STARRED: method = "getStarred2"; break;
+    case JQ_NV_GENRES: method = "getGenres"; break;
+    case JQ_NV_GENRE:
+        nv_encode(q, sizeof q, tag);
+        snprintf(p, sizeof p, "type=byGenre&genre=%s&size=%d&offset=%d", q, NV_ALB_BATCH, offset);
+        break;
     case JQ_NV_SEARCH:
         method = "search3";
         nv_encode(q, sizeof q, tag);
