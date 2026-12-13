@@ -23,6 +23,7 @@ typedef struct { int state; char ssid[40]; char ip[20]; int rssi; } wstat_t;
 typedef struct { char ssid[40]; int rssi; int secure; int netid; int cur; int unsup; } wnet_t;   /* unsup : 1 = WPA3 seul, 2 = entreprise (EAP) : non pris en charge */   /* netid -1 = non enregistre ; rssi 0 = hors de portee */
 void wifi_status(wstat_t *s);
 int  wifi_set(int on);                        /* execute /sbin/wifi_on.sh ou wifi_off.sh en arriere-plan ; 0 ok */
+void wifi_dhcp_forget(void);                  /* essai : redemande l'adresse a la prochaine lecture de l'etat */
 int  wifi_scan(void);                         /* demande un balayage ; 0 ok */
 int  wifi_list(wnet_t *v, int max);           /* resultats du balayage + reseaux enregistres, tries ; renvoie le nombre */
 int  wifi_connect_known(int netid);           /* priorite maximale + activation + reconnexion ; 0 ok */

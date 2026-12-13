@@ -5,4 +5,5 @@
 void     reach_ask(const char *trkpath);          /* « nv:… » ou « dl:… » ; ne bloque pas */
 int      reach_state(const char *trkpath);        /* 1 repond, 0 ne repond pas, -1 pas (encore) su */
 unsigned reach_rev(void);                         /* change a chaque reponse recue */
+void reach_reset(void);                  /* le chemin vers les serveurs a change (WireGuard) */
 #endif

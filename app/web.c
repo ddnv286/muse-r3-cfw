@@ -126,9 +126,21 @@ void web_close(web_t *w)
     free(w);
 }
 
+int (*web_route)(const char *host, const char *port, int timeout_ms, const volatile int *stop);
+
 /* connexion avec delai borne (le delai par defaut du noyau depasse la minute) */
 static int tcp_connect(const char *host, const char *port, webcancel_t *c)
 {
+    if (web_route) {
+        int w = web_route(host, port, IO_TIMEOUT_S * 1000, c ? &c->stop : NULL);
+        if (w >= 0) {
+            struct timeval tv = {IO_TIMEOUT_S, 0};
+            setsockopt(w, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+            setsockopt(w, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
+            cancel_set(c, w);
+        } else if (w != WEB_DIRECT) L("web : serveur injoignable par le tunnel");
+        if (w != WEB_DIRECT) return w;
+    }
     struct addrinfo h = {.ai_family = AF_INET, .ai_socktype = SOCK_STREAM}, *ai = NULL;
     int e = getaddrinfo(host, port, &h, &ai);
     if (e) { L("web : %s introuvable (%s)", host, gai_strerror(e)); return -1; }

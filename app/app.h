@@ -12,7 +12,7 @@
 #define TH_PX      52                    /* miniature de liste : 52x52 RGB565 (5,4 Ko), reduite a 40 a l'affichage si besoin */
 #define MAX_THUMBS 400
 /* numero de version de hibyui : MAJEUR.MINEUR.CORRECTIF ; mineur = lot de fonctions, correctif = retouches. Voir SYNTHESE.md */
-#define HIBYUI_VERSION "3.8.4"
+#define HIBYUI_VERSION "3.9.0"
 #define COVER_PX   248                   /* pochette en cache : 248x248 RGB565 (123 Ko) */
 
 void L(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
@@ -253,6 +253,7 @@ typedef struct {
     int tz, ntp_auto, bl;                           /* fuseau (index), synchro NTP auto, retroeclairage (-1 = defaut) */
     int wf_slp;                                     /* couper le Wi-Fi en veille profonde */
     int bt_low;                                     /* debit Bluetooth reduit (experimental) */
+    int wg;                                         /* tunnel WireGuard vers Navidrome */
     int btcodec;                                    /* codec Bluetooth impose (BTC_*) */
     int resume;                                     /* relancer la derniere source au demarrage */
     int rq, nbuf, covmax;                           /* radio : qualite (0 Max, 1 Haute, 2 Economie), tampon (s), cache de pochettes (Mo) */

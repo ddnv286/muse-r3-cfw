@@ -216,6 +216,29 @@ void wifi_status(wstat_t *s)
         s->state = WF_CONN;
     else s->state = WF_DISC;
 }
+/* wifi_on.sh ne demande une adresse qu'une fois (udhcpc -q) : en changeant de reseau sans couper le Wi-Fi,
+ * l'appareil gardait l'adresse, la passerelle et le DNS de l'ancien, donc plus aucune connexion (§92). */
+static pid_t dhcp_pid;
+static char lease_ssid[40];            /* reseau pour lequel l'adresse a ete demandee */
+static double away_t;                  /* depuis quand on n'est plus associe */
+static void dhcp_renew(void)
+{
+    static char *a[] = {"/bin/sh", "-c", "killall udhcpc 2>/dev/null; exec /sbin/udhcpc -i " IFACE " -q "
+                        "-x hostname:$(cat /usr/resource/hostname 2>/dev/null || echo HiBy_Music)", NULL};
+    if (dhcp_pid > 0) { kill(dhcp_pid, SIGKILL); waitpid(dhcp_pid, NULL, 0); }
+    dhcp_pid = spawn(a);
+    if (dhcp_pid < 0) dhcp_pid = 0;
+}
+static void dhcp_follow(const wstat_t *w, double now)
+{
+    if (w->state != WF_ON) { if (!away_t) away_t = now; return; }
+    int renew = lease_ssid[0] ? strcmp(lease_ssid, w->ssid) || (away_t && now - away_t > 15.0) : !w->ip[0];
+    away_t = 0;
+    snprintf(lease_ssid, sizeof lease_ssid, "%s", w->ssid);
+    if (renew) { L("wifi : nouvelle demande d'adresse"); dhcp_renew(); }
+}
+void wifi_dhcp_forget(void) { snprintf(lease_ssid, sizeof lease_ssid, "?"); }     /* essai : redemande l'adresse */
+
 static int slp_opt, slp_cut, slp_dry;
 int wifi_set(int on)
 {
@@ -225,6 +248,7 @@ int wifi_set(int on)
     wf_pid = spawn(on ? a_on : a_off);
     if (wf_pid < 0) { wf_pid = 0; return -1; }
     wf_want = on;
+    lease_ssid[0] = 0; away_t = 0;        /* le script s'occupe de l'adresse */
     L("wifi : %s", on ? "allumage (wifi_on.sh)" : "extinction (wifi_off.sh)");
     return 0;
 }
@@ -412,6 +436,7 @@ int net_tick(int screen_on)
     int ch = 0, st;
     double now = mono();
     if (reap(&wf_pid, &st)) { L("wifi : script termine (%s)", wf_want ? "allume" : "eteint"); ws_t = 0; }
+    if (reap(&dhcp_pid, &st)) { L("wifi : adresse demandee, termine"); ws_t = 0; }
     if (reap(&rtc_pid, &st)) L("horloge : RTC ecrite (rc=%d)", WIFEXITED(st) ? WEXITSTATUS(st) : -1);
     if (ntp_pid > 0) {
         if (reap(&ntp_pid, &st)) {
@@ -434,6 +459,7 @@ int net_tick(int screen_on)
         wifi_status(&w);
         if (w.state != g_ws.state || strcmp(w.ssid, g_ws.ssid) || strcmp(w.ip, g_ws.ip) || abs(w.rssi - g_ws.rssi) >= 4) ch = 1;
         g_ws = w;
+        dhcp_follow(&w, now);
         int ip = w.state == WF_ON && w.ip[0];           /* associe ne suffit pas : l'adresse arrive apres */
         if (ip && !had_ip && auto_ntp && (!g_synced || time(NULL) - g_synced > 6 * 3600)) { ntp_due = now + 3.0; ntp_tries = 0; }
         had_ip = ip;

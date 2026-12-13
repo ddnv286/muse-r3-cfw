@@ -72,6 +72,7 @@ From the project's own logs, 6 to 11 December 2026:
 - **[Jamendo](https://www.jamendo.com/)**: stream and download (where the artist allows it), with your own free API key
 - **[Audius](https://audius.co/)**: streaming
 - **DLNA** servers on your Wi-Fi *(only tested against a simulated server so far)*
+- **WireGuard** to reach your Navidrome server from any Wi-Fi: your own profile on the SD card, one switch in the Wi-Fi screen
 
 ### Device
 - Wi-Fi and Bluetooth setup on the device, automatic headset reconnection
@@ -100,6 +101,7 @@ Please read these before flashing.
 - Wired remote: volume + and − do not work (disabled in the stock kernel).
 - Bluetooth: aptX HD and aptX Low Latency are not available (the stock Bluetooth stack cannot send them). The codec menu has been verified with two headsets.
 - Wi-Fi: 2.4 GHz only; no WPA3, no hidden networks, no channels 12 or 13.
+- WireGuard is **not a system-wide VPN** (the stock kernel cannot do that): only the connection to your Navidrome server goes through the tunnel; radios and everything else go out directly. IPv4, one peer. Tested with one server (wg-easy).
 - Not verified yet: Bluetooth with a car, headset reconnection after deep sleep, DLNA with a real server, native DSD with real-world files (test signals only).
 - The boot fallbacks (holding **Previous**, `hiby_stock` file, three crashes) are tested with a simulation script, not on a real boot.
 - DSD512 shows a slight noise at high volume.
@@ -185,6 +187,13 @@ Its SHA-256 is below. Any other file is refused.
 - **Station logos**: Radio France, KEXP and NTS logos are not included. Put your own images in `radio_logos/<id>.png` (or `.jpg`) on the SD card; the ids are in [`app/radio.c`](app/radio.c).
 - **Jamendo** needs a free `client_id` from [devportal.jamendo.com](https://devportal.jamendo.com): Settings → Online.
 - **Navidrome**: enter your server address and account in Settings → Online. They are stored in clear text on the device.
+- **WireGuard** (to reach Navidrome away from home):
+  1. On your WireGuard server, create a profile **for the player only** and download its `.conf` file.
+  2. Copy it to the **root** of the SD card, named `wireguard.conf`.
+  3. Keep the server address in Tierce CF's Navidrome settings as it is on your home network (for example `http://192.168.1.10:4533`): the tunnel takes you there.
+  4. Turn on **WireGuard** in the Wi-Fi screen. The line under it says whether the server answers.
+
+  The profile holds a private key and is stored in clear text on the card: if you lose the card, revoke that profile. If your home has no fixed public address, use a dynamic DNS name as the `Endpoint`, or the profile stops working the day the address changes.
 
 ## For developers
 

@@ -765,3 +765,12 @@ APPAREIL|DEVICE|GERÄT|APARATO|DISPOSITIVO|APPARAAT|设备|本体
 FIRMWARE|FIRMWARE|FIRMWARE|FIRMWARE|FIRMWARE|FIRMWARE|固件|ファームウェア
 CONNEXIONS|CONNECTIONS|VERBINDUNGEN|CONEXIONES|CONNESSIONI|VERBINDINGEN|连接|接続
 CERTIFICATION|CERTIFICATION|ZULASSUNG|CERTIFICACIÓN|CERTIFICAZIONE|CERTIFICERING|认证|認証
+Pas de wireguard.conf sur la carte|No wireguard.conf on the card|Keine wireguard.conf auf der Karte|Sin wireguard.conf en la tarjeta|Manca wireguard.conf sulla scheda|Geen wireguard.conf op de kaart|卡上没有 wireguard.conf|カードに wireguard.conf がありません
+wireguard.conf illisible|wireguard.conf unreadable|wireguard.conf unlesbar|wireguard.conf ilegible|wireguard.conf illeggibile|wireguard.conf onleesbaar|无法读取 wireguard.conf|wireguard.conf を読めません
+Navidrome hors de chez soi|Navidrome away from home|Navidrome von unterwegs|Navidrome fuera de casa|Navidrome fuori casa|Navidrome buitenshuis|在外访问 Navidrome|外出先で Navidrome
+Tunnel établi|Tunnel up|Tunnel aufgebaut|Túnel establecido|Tunnel attivo|Tunnel actief|隧道已建立|トンネル接続済み
+En attente du serveur…|Waiting for the server…|Warte auf den Server…|Esperando al servidor…|In attesa del server…|Wachten op de server…|正在等待服务器…|サーバーを待っています…
+Activé pour Navidrome|On, for Navidrome|An, für Navidrome|Activado para Navidrome|Attivo per Navidrome|Aan, voor Navidrome|已为 Navidrome 开启|Navidrome 用に有効
+Le serveur VPN ne répond pas|The VPN server does not answer|Der VPN-Server antwortet nicht|El servidor VPN no responde|Il server VPN non risponde|De VPN-server antwoordt niet|VPN 服务器无响应|VPN サーバーが応答しません
+Le serveur VPN refuse la clé|The VPN server rejects the key|Der VPN-Server lehnt den Schlüssel ab|El servidor VPN rechaza la clave|Il server VPN rifiuta la chiave|De VPN-server weigert de sleutel|VPN 服务器拒绝密钥|VPN サーバーが鍵を拒否しました
+VPN joint, Navidrome muet|VPN up, Navidrome silent|VPN steht, Navidrome stumm|VPN activa, Navidrome mudo|VPN attiva, Navidrome muto|VPN actief, Navidrome stil|VPN 已连接，Navidrome 无响应|VPN 接続済み、Navidrome 応答なし

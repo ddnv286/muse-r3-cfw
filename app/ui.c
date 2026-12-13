@@ -21,6 +21,8 @@
 #include "subsonic.h"
 #include "reach.h"
 #include "i18n.h"
+#include "wg.h"
+#include "wgapp.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -69,7 +71,7 @@ enum {
     A_PREV, A_PLAY, A_NEXT, A_SHUF, A_REP, A_TO_HOME, A_TO_NP, A_NAV_LIB, A_NAV_SEARCH, A_NAV_SET, A_BACK,
     A_AZ, A_THE, A_CAP_M, A_CAP_P, A_SL_M, A_SL_P, A_RESCAN, A_THEME_OPEN, A_SET_BACK, A_USB_STORAGE, A_USB_IGNORE, A_USB_DAC, A_DAC_QUIT, A_RG_OPEN, A_EQ_OPEN, A_EQ_TOG, A_EQ_RESET, A_FLT_OPEN, A_FLT0, A_FLT1, A_FLT2, A_OUT_OPEN, A_OUT0, A_OUT1, A_OUT2,
     A_SR_FIELD, A_SR_CLEAR, A_PLAYALL, A_ED_DONE, A_ED_MENU, A_PL_NEW, A_PL_MENU, A_NM_OK, A_NM_CANCEL,
-    A_WF_OPEN, A_WF_TOG, A_WPW_OK, A_WPW_CANCEL, A_CLK_OPEN, A_CLK_BACK, A_TZ_OPEN, A_NTP_AUTO, A_NTP_NOW, A_MAN_OPEN, A_MAN_OK, A_BT, A_BT_TOG, A_BT_SCAN, A_WF_SLP, A_BT_LOW, A_ABOUT, A_FW_UPD, A_FW_HIBY,
+    A_WF_OPEN, A_WF_TOG, A_WPW_OK, A_WPW_CANCEL, A_CLK_OPEN, A_CLK_BACK, A_TZ_OPEN, A_NTP_AUTO, A_NTP_NOW, A_MAN_OPEN, A_MAN_OK, A_BT, A_BT_TOG, A_BT_SCAN, A_WF_SLP, A_BT_LOW, A_WG_TOG, A_ABOUT, A_FW_UPD, A_FW_HIBY,
     A_NAV_RADIO, A_RAD_BACK, A_RAD_GRP0, A_RAD_GRP1, A_RAD_GRP2, A_RAD_GRP3, A_RAD_LEAVE,
     A_RAD_EXPLORE, A_RAD_LIKED, A_RB_FLAC, A_RB_KBPS, A_NP_LIST, A_LIKE, A_TIMER, A_EQ_MAGIC, A_NP_BACK, A_RESUME, A_JM_DL, A_JM_SORT, A_NP_DL,
     A_RQ_OPEN, A_RSHOW_OPEN, A_RSHOW0, A_RSHOW1, A_RSHOW2, A_RSHOW3, A_RSHOW4, A_LANG_OPEN, A_NB_M, A_NB_P, A_CC_M, A_CC_P, A_CC_CLEAR, A_DL_DIR, A_BT_CODEC,
@@ -4514,6 +4516,20 @@ static void build_eq(void)
 #define WF_MAX 14
 static wnet_t wf_net[WF_MAX];
 static int wf_n;
+static lv_obj_t *wg_trk, *wg_knob, *wg_sub;
+static void wg_row_refresh(void)
+{
+    int ws = wg_state();
+    tg_set(wg_trk, wg_knob, wgapp_on());
+    set_txt(wg_sub, wgapp_error() == -1 ? tr("Pas de wireguard.conf sur la carte")
+        : wgapp_error() ? tr("wireguard.conf illisible")
+        : !wgapp_on() ? tr("Navidrome hors de chez soi")
+        : wg_why() == WG_SILENT ? tr("Le serveur VPN ne répond pas")
+        : wg_why() == WG_REFUSED ? tr("Le serveur VPN refuse la clé")
+        : wg_why() == WG_UP_MUTE ? tr("VPN joint, Navidrome muet")
+        : ws == WG_UP ? tr("Tunnel établi")
+        : ws == WG_WAIT ? tr("En attente du serveur…") : tr("Activé pour Navidrome"));
+}
 static lv_obj_t *wf_stat1, *wf_stat2, *wf_trk, *wf_knob, *wf_box, *wf_row[WF_MAX], *wf_rt[WF_MAX], *wf_rs[WF_MAX], *wf_bar[WF_MAX][4], *wf_sbar[4], *wf_msg, *wf_hdr;
 static uint32_t wf_scan_t, wf_pend_t;
 static int wf_scanning;
@@ -5053,6 +5069,14 @@ static int m5_act(int id)
         if (clk_set_manual(man_v[2], man_v[1], man_v[0], man_v[3], man_v[4]) == 0) { ui_toast(tr("Heure réglée")); app_save_req(); go(scr_clk); } else ui_toast(tr("Réglage impossible"));
         return 1;
     case A_WF_SLP: net_set_sleep_off(!net_get_sleep_off()); app_save_req(); return 1;
+    case A_WG_TOG: {
+        int e = wgapp_set(!wgapp_on());
+        if (e) ui_toast(e == -1 ? tr("Pas de wireguard.conf sur la carte") : tr("wireguard.conf illisible"));
+        reach_reset();
+        app_save_req();
+        wg_row_refresh();
+        return 1;
+    }
     case A_BT_LOW:
         if (!btlow_available(BTLOW_SRC)) ui_toast(tr("Indisponible avec ce firmware"));
         else { audio_set_bt_low(!audio_get_bt_low()); app_save_req(); }
@@ -5070,7 +5094,7 @@ void ui_net_event(void)
 {
     sb_clock_refresh();
     lv_obj_t *a = lv_screen_active();
-    if (a == scr_wf) wf_status_refresh();
+    if (a == scr_wf) { wf_status_refresh(); wg_row_refresh(); }
     if (a == scr_set) settings_refresh();
     if (a == scr_clk) clk_screen_refresh();
     int ns = ntp_state();
@@ -5088,7 +5112,7 @@ static void m5_tick(void)                 /* toutes les 250 ms */
     time_t t = time(NULL);
     if (t / 60 != last_min) { last_min = (int)(t / 60); sb_clock_refresh(); if (lv_screen_active() == scr_clk) clk_screen_refresh(); }
     lv_obj_t *a = lv_screen_active();
-    if (a == scr_wf) wf_tick();
+    if (a == scr_wf) { wf_tick(); wg_row_refresh(); }
     if (a == scr_bt) bt_ui_tick();
 }
 static void build_wifi(void)
@@ -5105,15 +5129,21 @@ static void build_wifi(void)
     wf_stat1 = lbl(c, f16, T_TX, 14, 10, 270, LEFT);
     wf_stat2 = lbl(c, f13, T_TX2, 14, 36, 250, LEFT);
     for (int k = 0; k < 4; k++) wf_sbar[k] = fbox(c, 292 + k * 10, 50 - (8 + k * 6), 7, 8 + k * 6, F_SEP, 1);
-    wf_hdr = lbt(scr_wf, f13, T_TX2, 20, 158, 300, LEFT, tr("RÉSEAUX"));
-    wf_msg = lbl(scr_wf, f16, T_TX2, 20, 190, 320, CENTER);
+    lv_obj_t *wc = card(scr_wf, 152, 56);
+    lv_obj_t *wr = tap(wc, 0, 0, 336, 56, -1, 14, A_WG_TOG);
+    lbt(wr, f16, T_TX, 14, 7, 250, LEFT, "WireGuard");
+    wg_sub = lbl(wr, f13, T_TX2, 14, 31, 256, LEFT);
+    wg_trk = fbox(wr, 278, 15, 46, 26, F_SFHI, 13);
+    wg_knob = fbox(wr, 280, 17, 22, 22, F_TX2, 11);
+    wf_hdr = lbt(scr_wf, f13, T_TX2, 20, 222, 300, LEFT, tr("RÉSEAUX"));
+    wf_msg = lbl(scr_wf, f16, T_TX2, 20, 254, 320, CENTER);
     set_txt(wf_msg, tr("Activez le Wi-Fi pour voir les réseaux."));
     lv_label_set_long_mode(wf_msg, LV_LABEL_LONG_WRAP);
     lv_obj_set_height(wf_msg, 60);
     lv_obj_t *sc = lv_obj_create(scr_wf);
     lv_obj_remove_style_all(sc);
-    lv_obj_set_pos(sc, 0, 176);
-    lv_obj_set_size(sc, SW, SH - 176);
+    lv_obj_set_pos(sc, 0, 240);
+    lv_obj_set_size(sc, SW, SH - 240);
     lv_obj_add_flag(sc, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_EVENT_BUBBLE);
     lv_obj_set_scroll_dir(sc, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(sc, LV_SCROLLBAR_MODE_OFF);
@@ -5228,7 +5258,7 @@ static void build_manual(void)
 
 static void m5_enter(lv_obj_t *scr)
 {
-    if (scr == scr_wf) wf_status_refresh();
+    if (scr == scr_wf) { wf_status_refresh(); wg_row_refresh(); }
     if (scr == scr_clk) clk_screen_refresh();
     if (scr == scr_tz) tz_refresh();
     if (scr == scr_bt) bt_enter();

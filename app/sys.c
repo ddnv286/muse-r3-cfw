@@ -238,9 +238,9 @@ int state_save(const pstate_t *s)
     char tmp[] = STATE_FILE ".tmp";
     FILE *f = fopen(tmp, "w");
     if (!f) return -1;
-    fprintf(f, "HBSTATE 1\nqpos=%d\npos_ms=%u\natt=%d\ncap=%d\ntab=%d\nshuffle=%d\nrepeat=%d\nsleep_min=%d\nqn=%d\nsig=%08x\ntheme=%d\nthe=%d\nrg=%d\neq_on=%d\neq_pre=%d\neq_c=%d,%d,%d,%d,%d,%d\neq_magic=%d\neqm=%d,%d\ntz=%d\nntp_auto=%d\nwf_slp=%d\nbt_low=%d\nbtcodec=%d\nresume=%d\nrq=%d\nnbuf=%d\ncovmax=%d\ndfilter=%d\nrhide=%d\nlang=%d\ndldir=%s\nbl=%d\nt_known=%ld\ncur=%s\n",
+    fprintf(f, "HBSTATE 1\nqpos=%d\npos_ms=%u\natt=%d\ncap=%d\ntab=%d\nshuffle=%d\nrepeat=%d\nsleep_min=%d\nqn=%d\nsig=%08x\ntheme=%d\nthe=%d\nrg=%d\neq_on=%d\neq_pre=%d\neq_c=%d,%d,%d,%d,%d,%d\neq_magic=%d\neqm=%d,%d\ntz=%d\nntp_auto=%d\nwf_slp=%d\nbt_low=%d\nwg=%d\nbtcodec=%d\nresume=%d\nrq=%d\nnbuf=%d\ncovmax=%d\ndfilter=%d\nrhide=%d\nlang=%d\ndldir=%s\nbl=%d\nt_known=%ld\ncur=%s\n",
             s->qpos, s->pos_ms, s->att, s->cap, s->tab, s->shuffle, s->repeat, s->sleep_min, s->qn, s->sig, s->theme, s->skip_the, s->rg_mode, s->eq_on, s->eq_pre,
-            s->eq_c[0], s->eq_c[1], s->eq_c[2], s->eq_c[3], s->eq_c[4], s->eq_c[5], s->eq_magic, s->eqm_on, s->eqm_pre, s->tz, s->ntp_auto, s->wf_slp, s->bt_low, s->btcodec, s->resume, s->rq, s->nbuf, s->covmax, s->dfilter, s->rhide, s->lang, s->dldir, s->bl, s->t_known, s->cur);
+            s->eq_c[0], s->eq_c[1], s->eq_c[2], s->eq_c[3], s->eq_c[4], s->eq_c[5], s->eq_magic, s->eqm_on, s->eqm_pre, s->tz, s->ntp_auto, s->wf_slp, s->bt_low, s->wg, s->btcodec, s->resume, s->rq, s->nbuf, s->covmax, s->dfilter, s->rhide, s->lang, s->dldir, s->bl, s->t_known, s->cur);
     fflush(f);
     fsync(fileno(f));
     int e = ferror(f);
@@ -285,6 +285,7 @@ int state_load(pstate_t *s)
         else if (!strcmp(l, "ntp_auto")) s->ntp_auto = atoi(v);
         else if (!strcmp(l, "wf_slp")) s->wf_slp = atoi(v);
         else if (!strcmp(l, "bt_low")) s->bt_low = atoi(v);
+        else if (!strcmp(l, "wg")) s->wg = atoi(v);
         else if (!strcmp(l, "btcodec")) s->btcodec = atoi(v);
         else if (!strcmp(l, "resume")) s->resume = atoi(v);
         else if (!strcmp(l, "rq")) s->rq = atoi(v);

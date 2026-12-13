@@ -1,6 +1,6 @@
 #!/bin/sh
-# Telecharge, verifie et construit les bibliotheques dans deps/ (LVGL, FFmpeg, Mbed TLS). Relancable.
-# Downloads, checks and builds the libraries into deps/.
+# Telecharge, verifie et construit les bibliotheques dans deps/ (LVGL, FFmpeg, Mbed TLS, lwIP, wireguard-lwip).
+# Downloads, checks and builds the libraries into deps/.  "get_deps.sh wg": only the two WireGuard ones.
 set -eu
 cd "$(dirname "$0")/.."; ROOT=$PWD
 mkdir -p deps/dl
@@ -24,6 +24,17 @@ fetch() {   # fichier url sha256
 unpack() {  # fichier dossier
     rm -rf "$2"; mkdir -p "$2"; tar xf "deps/dl/$1" -C "$2" --strip-components=1
 }
+
+wg_libs() {   # compilees avec l'application (app/wg.mk) : rien a construire ici
+    fetch lwip.tar.gz https://github.com/lwip-tcpip/lwip/archive/0a0452b2c39bdd91e252aef045c115f88f6ca773.tar.gz \
+        72856d557f72911cf6826ef745c23c54822df83a474557823241164a1d1361aa
+    fetch wireguard-lwip.tar.gz https://github.com/smartalock/wireguard-lwip/archive/cfba91666590e86bd67842c71cedf9a423be823a.tar.gz \
+        cb44505fecf411390b09f2f8058244fa73442b6f57ec39c2cea3358e7c94c4ba
+    unpack lwip.tar.gz deps/lwip
+    unpack wireguard-lwip.tar.gz deps/wireguard-lwip
+    rm -rf deps/build/wgl deps/build/lwip
+}
+if [ "${1:-}" = wg ]; then wg_libs; exit 0; fi
 
 fetch lvgl-9.2.2.tar.gz https://github.com/lvgl/lvgl/archive/refs/tags/v9.2.2.tar.gz \
     129b4e00e06639fa79d7e8a6cab3c1ecce2445b1a246652ccd34f22e7b17ad6f
@@ -58,5 +69,8 @@ unpack mbedtls-3.6.6.tar.bz2 deps/mbedtls
 make -C deps/mbedtls/library -j"$J" static CC=mipsel-linux-gnu-gcc AR=mipsel-linux-gnu-ar \
   CFLAGS="-O2 -march=mips32r2 -mhard-float -ffunction-sections -fdata-sections -DMBEDTLS_SSL_OUT_CONTENT_LEN=4096 -DMBEDTLS_PLATFORM_DEV_RANDOM='\"/dev/urandom\"'" >deps/mbedtls.log 2>&1 \
   || { tail -20 deps/mbedtls.log; exit 1; }
+
+echo "== WireGuard"
+wg_libs
 
 echo "done. Now: make -C app -j$J"

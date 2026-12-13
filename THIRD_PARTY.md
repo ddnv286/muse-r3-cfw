@@ -5,6 +5,8 @@
 | [LVGL](https://lvgl.io/) (with Montserrat and Font Awesome symbols) | 9.2.2, one local patch | user interface | MIT (Montserrat: OFL 1.1) | downloaded |
 | [FFmpeg](https://ffmpeg.org/) | 6.1.1, LGPL build | extra audio formats | LGPL 2.1 or later | downloaded |
 | [Mbed TLS](https://github.com/Mbed-TLS/mbedtls) | 3.6.6 | HTTPS | Apache 2.0 or GPL 2.0 or later | downloaded |
+| [lwIP](https://savannah.nongnu.org/projects/lwip/) | 2.2.0 | TCP/IP stack inside the app, for the VPN | BSD 3-Clause | downloaded |
+| [wireguard-lwip](https://github.com/smartalock/wireguard-lwip) | commit cfba916 | WireGuard protocol | BSD 3-Clause | downloaded |
 | [tinyalsa](https://github.com/tinyalsa/tinyalsa) | 2.0.0 | audio output | BSD 3-Clause | `third_party/tinyalsa` |
 | [dr_libs](https://github.com/mackron/dr_libs) | single headers | FLAC, MP3, WAV | public domain or MIT-0 | `third_party/dr_libs` |
 | [stb_image](https://github.com/nothings/stb) | single header | images | public domain or MIT | `third_party/stb` |

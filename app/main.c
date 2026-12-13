@@ -28,6 +28,8 @@
 #include "splash.h"
 #include "themes.h"
 #include "i18n.h"
+#include "reach.h"
+#include "wgapp.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -334,6 +336,7 @@ static void persist(int force)
     p.tz = clk_get_tz(); p.ntp_auto = net_get_auto_ntp(); p.bl = opt_bl;
     p.wf_slp = net_get_sleep_off();
     p.bt_low = audio_get_bt_low();
+    p.wg = wgapp_on();
     p.btcodec = audio_get_bt_codec();
     p.dfilter = audio_get_filter();
     p.rhide = (int)radio_hidden();
@@ -803,11 +806,13 @@ static void ctl_exec(char *line)
     else if (!strcmp(line, "btpower") && arg) L("ctl: btpower -> %d", bt_power(atoi(arg)));
     else if (!strcmp(line, "btfake")) { char *nm = arg ? strchr(arg, '|') : NULL; if (nm) *nm++ = 0; bt_debug_fake(arg, nm); }
     else if (!strcmp(line, "sleepdry")) net_sleep_dry_run();
+    else if (!strcmp(line, "dhcp")) wifi_dhcp_forget();
     else if (!strcmp(line, "powermenu")) { wake(); ui_power_menu(); }
     else if (!strcmp(line, "dropcache")) cache_flush("ctl");
     else if (!strcmp(line, "btscan")) L("ctl: btscan -> %d", bt_scan());
     else if (!strcmp(line, "btconn") && arg) L("ctl: btconn -> %d", bt_connect(arg, 0));
     else if (!strcmp(line, "btlow") && arg) { audio_set_bt_low(atoi(arg)); app_save_req(); }
+    else if (!strcmp(line, "wg") && arg) { L("ctl: wg -> %d", wgapp_set(atoi(arg))); reach_reset(); app_save_req(); }
     else if (!strcmp(line, "btcaps") && arg) btcaps_fake(atoi(arg));                                       /* test : masque des codecs du casque factice */
     else if (!strcmp(line, "filter") && arg) { audio_set_filter(atoi(arg)); app_save_req(); }              /* essai : 0 net, 1 doux, 2 phase min. */
     else if (!strcmp(line, "btcodec") && arg) { audio_set_bt_codec(atoi(arg)); app_save_req(); }          /* test : 0 auto, 1 SBC, 2 AAC, 3 aptX, 4 LDAC */
@@ -1004,6 +1009,7 @@ int main(int argc, char **argv)
     /* audio */
     if (audio_init(opt_start, opt_cap, opt_rt)) { L("audio_init a echoue"); bl_write(bl_orig); return 1; }
     audio_set_bt_low(ps.valid ? ps.bt_low : 0);
+    wgapp_init(ps.valid ? ps.wg : 0);
     audio_set_bt_codec(ps.valid ? ps.btcodec : 0);
     audio_set_filter(ps.valid ? ps.dfilter : 1);
 

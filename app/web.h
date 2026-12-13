@@ -17,6 +17,10 @@ typedef struct { volatile int stop; int fd; } webcancel_t;
 void   web_cancel_init(webcancel_t *c);
 void   web_abort(webcancel_t *c);
 
+/* aiguillage facultatif des connexions (tunnel WireGuard) : descripteur, -1 echec, WEB_DIRECT pour une connexion ordinaire */
+#define WEB_DIRECT (-2)
+extern int (*web_route)(const char *host, const char *port, int timeout_ms, const volatile int *stop);
+
 web_t *web_open(const char *url, long long from, int icy, webresp_t *r, webcancel_t *c);   /* suit les redirections ; NULL si echec */
 const char *web_url(const web_t *w);                        /* adresse finale, apres redirections (peut etre "") */
 int    web_read(web_t *w, void *buf, int n);                /* >0 octets, 0 fin, <0 erreur ou delai depasse */

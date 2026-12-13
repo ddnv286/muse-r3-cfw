@@ -58,6 +58,11 @@ static int connects(const char *host, const char *port)
 {
     struct addrinfo hint = {0}, *res = NULL;
     hint.ai_socktype = SOCK_STREAM;
+    if (web_route) {
+        int w = web_route(host, port, CONNECT_MS, NULL);
+        if (w >= 0) { close(w); return 1; }
+        if (w != WEB_DIRECT) return 0;
+    }
     if (getaddrinfo(host, port, &hint, &res)) return 0;
     int ok = 0;
     for (struct addrinfo *a = res; a && !ok; a = a->ai_next) {
@@ -116,6 +121,13 @@ void reach_ask(const char *path)
         if (pthread_create(&t, &at, probe, s)) s->busy = 0;
         pthread_attr_destroy(&at);
     }
+    pthread_mutex_unlock(&mx);
+}
+void reach_reset(void)
+{
+    pthread_mutex_lock(&mx);
+    for (int i = 0; i < SLOTS; i++) sl[i].at = 0;
+    rev++;
     pthread_mutex_unlock(&mx);
 }
 int reach_state(const char *path)

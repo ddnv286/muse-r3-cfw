@@ -77,6 +77,9 @@ if [ ! -f deps/.done ]; then
     ./scripts/get_deps.sh
     touch deps/.done
 fi
+if [ ! -d deps/wireguard-lwip ]; then      # added in 3.9.0
+    ./scripts/get_deps.sh wg
+fi
 if [ ! -x .venv/bin/ubireader_extract_files ]; then
     say "Installing the firmware reading tool (ubi_reader)"
     rm -rf .venv
