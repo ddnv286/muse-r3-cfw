@@ -1249,6 +1249,26 @@ static void toast_n(int how, int n)
              : trc(n, "%d titre ajouté à la file", "%d titres ajoutés à la file"));
 }
 
+#if __has_include("codec_logos.h")                 /* logos officiels : marques, absents du depot public */
+#include "codec_logos.h"
+#define N_LOGO ((int)(sizeof CODEC_LOGO / sizeof CODEC_LOGO[0]))
+static const lv_image_dsc_t *logo_dsc(int k)
+{
+    static lv_image_dsc_t d[N_LOGO];
+    if (k < 0 || k >= N_LOGO || !CODEC_LOGO[k].d) return NULL;
+    if (!d[k].data) {
+        d[k].header.magic = LV_IMAGE_HEADER_MAGIC;
+        d[k].header.cf = LV_COLOR_FORMAT_A8;
+        d[k].header.w = CODEC_LOGO[k].w; d[k].header.h = CODEC_LOGO[k].h; d[k].header.stride = CODEC_LOGO[k].w;
+        d[k].data_size = CODEC_LOGO[k].w * CODEC_LOGO[k].h;
+        d[k].data = CODEC_LOGO[k].d;
+    }
+    return &d[k];
+}
+#else
+static const lv_image_dsc_t *logo_dsc(int k) { (void)k; return NULL; }
+#endif
+
 /* ---- cases de la feuille d'actions : 6 gros boutons (3 x 2), icone au-dessus du libelle (design B4) */
 typedef struct { lv_obj_t *b, *ic, *ib, *lb; int id; } cell_t;
 static void cells_build(lv_obj_t *p, int y, cell_t *c, lv_event_cb_t cb)
@@ -1275,9 +1295,28 @@ static void cells_set(cell_t *c, const gc_t *it, int n)
         set_txt(c[k].lb, it[k].label);
         int role = it[k].off ? T_TX2 : it[k].danger ? T_ERR : T_TX;
         lv_obj_clean(c[k].ib);
-        if (it[k].icon[0] == 1) { set_txt(c[k].ic, ""); icon_at(c[k].ib, it[k].icon[1], 54, 17, role); }
-        else set_txt(c[k].ic, it[k].icon);
         theme_text(c[k].ic, role); theme_text(c[k].lb, role);
+        /* icone {2, 'A' + codec, '*' si choisi} : case de codec, logo ou nom centre, contour d'accent sur le choix */
+        int cod = it[k].icon[0] == 2, sel = cod && it[k].icon[2] == '*';
+        const lv_image_dsc_t *logo = cod ? logo_dsc(it[k].icon[1] - 'A') : NULL;
+        lv_obj_set_height(c[k].ib, logo ? 56 : 34);
+        lv_obj_set_y(c[k].lb, cod ? 20 : 34);
+        lv_obj_set_style_border_width(c[k].b, sel ? 2 : 0, 0);
+        lv_obj_set_style_border_color(c[k].b, lv_color_hex(theme_cur()->accent), 0);
+        if (cod) {
+            set_txt(c[k].ic, "");
+            if (logo) {
+                set_txt(c[k].lb, "");
+                lv_obj_t *im = lv_image_create(c[k].ib);
+                lv_image_set_src(im, logo);
+                lv_obj_set_style_image_recolor(im, lv_obj_get_style_text_color(c[k].lb, LV_PART_MAIN), 0);
+                lv_obj_set_style_image_recolor_opa(im, LV_OPA_COVER, 0);
+                lv_obj_set_style_image_opa(im, it[k].off ? LV_OPA_40 : LV_OPA_COVER, 0);
+                lv_obj_center(im);
+            }
+        }
+        else if (it[k].icon[0] == 1) { set_txt(c[k].ic, ""); icon_at(c[k].ib, it[k].icon[1], 54, 17, role); }
+        else set_txt(c[k].ic, it[k].icon);
         if (it[k].off) lv_obj_clear_flag(c[k].b, LV_OBJ_FLAG_CLICKABLE); else lv_obj_add_flag(c[k].b, LV_OBJ_FLAG_CLICKABLE);
     }
 }
@@ -4776,7 +4815,14 @@ static void bt_status_refresh(void)
     if (on) { lv_obj_clear_flag(bt_hdr, LV_OBJ_FLAG_HIDDEN); lv_obj_clear_flag(bt_scanb, LV_OBJ_FLAG_HIDDEN); lv_obj_clear_flag(bt_box, LV_OBJ_FLAG_HIDDEN); }
     else { lv_obj_add_flag(bt_hdr, LV_OBJ_FLAG_HIDDEN); lv_obj_add_flag(bt_scanb, LV_OBJ_FLAG_HIDDEN); lv_obj_add_flag(bt_box, LV_OBJ_FLAG_HIDDEN); }
     bt_layout(on && s->cur_mac[0]);
-    set_txt(bt_codval, tr(BTC_LABEL[audio_get_bt_codec()]));
+    int cod = audio_get_bt_codec(), act = 0;
+    unsigned cmask = 0;
+    if (!s->cur_mac[0] || !btcaps_get(s->cur_mac, &cmask, &act) || act >= BTC_N) act = 0;
+    char cv[64], ca[32];
+    if (act && !cod) snprintf(cv, sizeof cv, "%s · %s", tr(BTC_LABEL[cod]), BTC_LABEL[act]);     /* « Automatique · AAC » */
+    else if (act && act != cod) { snprintf(ca, sizeof ca, tr("actif : %s"), BTC_LABEL[act]); snprintf(cv, sizeof cv, "%s · %s", tr(BTC_LABEL[cod]), ca); }
+    else snprintf(cv, sizeof cv, "%s", tr(BTC_LABEL[cod]));
+    set_txt(bt_codval, cv);
     set_txt(bt_scanl, bt_scanning() ? tr("Recherche…") : tr("Rechercher"));
     theme_text(bt_scanl, bt_scanning() ? T_TX2 : T_ACC);
 }
@@ -4792,19 +4838,22 @@ static void codec_sheet(void)
 {
     const bstat_t *bs = bt_status();
     unsigned mask = 0;
-    int known = bs->cur_mac[0] && btcaps_get(bs->cur_mac, &mask);
+    int act = 0;
+    int known = bs->cur_mac[0] && btcaps_get(bs->cur_mac, &mask, &act);
     int cur_c = audio_get_bt_codec();
     gc_t it[BTC_N];
     char sub[120];
-    for (int i = 0; i < BTC_N; i++) {
-        it[i].icon = i == cur_c ? LV_SYMBOL_OK : " ";
+    static char ic[BTC_N][4];
+    for (int i = 0; i < BTC_N; i++) {                                   /* ordre de BTC_x : du moins au plus qualitatif */
+        ic[i][0] = 2; ic[i][1] = 'A' + i; ic[i][2] = i == cur_c ? '*' : ' ';
+        it[i].icon = ic[i];
         it[i].label = tr(BTC_LABEL[i]);
         it[i].id = S_BC_0 + i;
         it[i].danger = 0;
-        it[i].off = known && i > 0 && i != cur_c && !(mask >> i & 1);        /* le casque ne l'annonce pas */
+        it[i].off = known && i > 0 && i != cur_c && !(mask >> i & 1) && !(mask & BTCAPS_OTHER && i >= BTC_APTX);   /* le casque ne l'annonce pas */
     }
     if (known) {
-        int n = snprintf(sub, sizeof sub, tr("Annoncés par le casque :"));
+        int n = snprintf(sub, sizeof sub, tr("Casque :"));
         for (int i = 1; i < BTC_N; i++) if (mask >> i & 1) n += snprintf(sub + n, sizeof sub - n, "%s %s", i > 1 ? " ·" : "", tr(BTC_LABEL[i]));
     } else snprintf(sub, sizeof sub, tr("Codecs du casque non lus : tous proposés"));
     cx_clear();
@@ -4827,7 +4876,8 @@ static void bt_ui_tick(void)
     uint32_t now = lv_tick_get();
     const bstat_t *s = bt_status();
     if (s->state == BTS_ON && bt_autoscan && !s->job && !s->cur_mac[0]) { bt_autoscan = 0; bt_scan(); bt_status_refresh(); }
-    if (now - bt_poll_t > 5000 && !s->job) { bt_poll_t = now; bt_refresh(); }
+    if (now - bt_poll_t > 5000 && !s->job) { bt_poll_t = now; bt_refresh(); btcaps_refresh(); }
+    if (btcaps_changed()) bt_status_refresh();
 }
 static void bt_toggle(void)
 {
@@ -4901,6 +4951,7 @@ void ui_bt_event(void)
         if (s->last_job == BTJ_POWER && !s->last_ok && s->state != BTS_ON) { /* extinction normale ou allumage rate */ }
     }
     if (s->cur_mac[0]) lv_obj_clear_flag(sb_bt, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(sb_bt, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_width(sb_mid, s->cur_mac[0] ? SW - 208 : SW - 184);     /* le titre s'arrete avant l'icone Bluetooth */
     lv_obj_t *a = lv_screen_active();
     if (a == scr_bt) { bt_status_refresh(); bt_rows(); }
     if (a == scr_set) settings_refresh();

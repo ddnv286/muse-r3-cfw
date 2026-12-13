@@ -1,6 +1,6 @@
 /* i18n_data.h : GENERE par tools/gen_i18n.py depuis i18n/strings.txt : ne pas editer. */
 typedef struct { const char *k, *v[7]; } i18n_row_t;      /* v : en, de, es, it, nl, zh, ja */
-#define I18N_N 756
+#define I18N_N 757
 static const i18n_row_t I18N[I18N_N] = {
   {"  ›  Genres", {"  ›  Genres", "  ›  Genres", "  ›  Géneros", "  ›  Generi", "  ›  Genres", "  ›  流派", "  ›  ジャンル"}},
   {"  ›  Pays", {"  ›  Countries", "  ›  Länder", "  ›  Países", "  ›  Paesi", "  ›  Landen", "  ›  国家", "  ›  国"}},
@@ -130,7 +130,6 @@ static const i18n_row_t I18N[I18N_N] = {
   {"Analyse de la carte…", {"Scanning the card…", "Karte wird gescannt…", "Analizando la tarjeta…", "Analisi della scheda…", "Kaart scannen…", "正在扫描存储卡…", "カードを読込中…"}},
   {"Analyse déjà en cours", {"Scan already running", "Scan läuft bereits", "Ya se está analizando", "Analisi già in corso", "Er wordt al gescand", "正在扫描中", "すでに読込中です"}},
   {"Analyse en cours : %d fichiers", {"Scanning: %d files", "Scan läuft: %d Dateien", "Analizando: %d archivos", "Analisi: %d file", "Scannen: %d bestanden", "扫描中：%d 个文件", "読込中：%dファイル"}},
-  {"Annoncés par le casque :", {"Announced by the headset:", "Vom Kopfhörer gemeldet:", "Anunciados por el auricular:", "Dichiarati dalle cuffie:", "Gemeld door de koptelefoon:", "耳机声明支持：", "ヘッドホン対応："}},
   {"Annuler", {"Cancel", "Abbrechen", "Cancelar", "Annulla", "Annuleren", "取消", "キャンセル"}},
   {"Année", {"Year", "Jahr", "Año", "Anno", "Jaar", "年", "年"}},
   {"Années 80", {"80s", "80er", "Años 80", "Anni 80", "Jaren 80", "80 年代", "80年代"}},
@@ -208,6 +207,7 @@ static const i18n_row_t I18N[I18N_N] = {
   {"Carte SD rétablie, analyse…", {"SD card back, scanning…", "SD-Karte zurück, Scan…", "Tarjeta SD de vuelta, analizando…", "Scheda SD tornata, analisi…", "SD-kaart terug, scannen…", "SD 卡已恢复，扫描中…", "SDカード復帰、読込中…"}},
   {"Carte microSD", {"microSD card", "microSD-Karte", "Tarjeta microSD", "Scheda microSD", "microSD-kaart", "microSD 卡", "microSDカード"}},
   {"Casque", {"Headphones", "Kopfhörer", "Auriculares", "Cuffie", "Koptelefoon", "耳机", "ヘッドホン"}},
+  {"Casque :", {"Headset:", "Gerät:", "Casco:", "Cuffie:", "Headset:", "耳机：", "対応："}},
   {"Casque branché : retour au casque", {"Headphones in: back to headphones", "Kopfhörer drin: zurück zum Kopfhörer", "Auriculares conectados: modo auriculares", "Cuffie inserite: torna alle cuffie", "Koptelefoon erin: terug naar koptelefoon", "已插入耳机：切回耳机", "ヘッドホン接続：ヘッドホンに戻ります"}},
   {"Ce fichier n'est pas pour le R3", {"This file is not for the R3", "Datei ist nicht für den R3", "Este archivo no es para el R3", "Il file non è per l'R3", "Dit bestand is niet voor de R3", "此文件不适用于 R3", "R3用のファイルではありません"}},
   {"Ce mois", {"This month", "Diesen Monat", "Este mes", "Questo mese", "Deze maand", "本月", "今月"}},
@@ -696,6 +696,7 @@ static const i18n_row_t I18N[I18N_N] = {
   {"WPA3 non pris en charge", {"WPA3 not supported", "WPA3 nicht unterstützt", "WPA3 no compatible", "WPA3 non supportato", "WPA3 niet ondersteund", "不支持 WPA3", "WPA3非対応"}},
   {"WPA3 non pris en charge par cet appareil", {"This device does not support WPA3", "WPA3 wird nicht unterstützt", "Este aparato no admite WPA3", "Questo apparecchio non supporta WPA3", "Dit apparaat kent geen WPA3", "本机不支持 WPA3", "この機器はWPA3非対応です"}},
   {"Wi-Fi désactivé", {"Wi-Fi off", "WLAN aus", "Wi-Fi desactivado", "Wi-Fi disattivato", "Wifi uit", "Wi-Fi 已关闭", "Wi-Fiはオフです"}},
+  {"actif : %s", {"active: %s", "aktiv: %s", "activo: %s", "attivo: %s", "actief: %s", "当前：%s", "使用中：%s"}},
   {"août", {"August", "August", "agosto", "agosto", "augustus", "8月", "8月"}},
   {"avril", {"April", "April", "abril", "aprile", "april", "4月", "4月"}},
   {"carte pleine", {"card full", "Karte voll", "tarjeta llena", "scheda piena", "kaart vol", "存储卡已满", "カードがいっぱい"}},

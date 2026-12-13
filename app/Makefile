@@ -75,4 +75,4 @@ $(OUT)/main.o: splash.h
 i18n_data.h: i18n/strings.txt tools/gen_i18n.py $(wildcard *.c *.inc) themes.h
 	python3 -I tools/gen_i18n.py
 $(OUT)/i18n.o: i18n_data.h
-$(OUT)/ui.o: icons.h ui_jm.inc ui_nw.inc ui_thm.inc ui_src.inc ui_fav.inc $(OUT)/version.h
+$(OUT)/ui.o: icons.h $(wildcard codec_logos.h) ui_jm.inc ui_nw.inc ui_thm.inc ui_src.inc ui_fav.inc $(OUT)/version.h

@@ -58,6 +58,7 @@ From the project's own logs, 6 to 11 December 2026:
 - ReplayGain, 6-band equalizer with presets, and an optional "magic" mode that picks a preset from the genre
 - Outputs: headphones (3.5 mm and 2.5 mm balanced), line out, coaxial (S/PDIF), Bluetooth
 - DAC digital filter choice, and an adjustable **volume limit** to protect your ears
+- **Bluetooth codec menu** (SBC, AAC, aptX, LDAC): shows what your headset supports and which codec is in use, or lets you force one
 - **USB DAC** mode (tested with Windows 10, 44.1 to 384 kHz) and USB mass storage
 
 ### Library
@@ -97,7 +98,7 @@ Please read these before flashing.
 - Tested on a **single unit**.
 - Translations were written by the AI and have not been reviewed by native speakers.
 - Wired remote: volume + and − do not work (disabled in the stock kernel).
-- Bluetooth: the codec menu cannot read what your headset supports, and the codec actually in use is not verified.
+- Bluetooth: aptX HD and aptX Low Latency are not available (the stock Bluetooth stack cannot send them). The codec menu has been verified with two headsets.
 - Wi-Fi: 2.4 GHz only; no WPA3, no hidden networks, no channels 12 or 13.
 - Not verified yet: Bluetooth with a car, headset reconnection after deep sleep, DLNA with a real server, native DSD with real-world files (test signals only).
 - The boot fallbacks (holding **Previous**, `hiby_stock` file, three crashes) are tested with a simulation script, not on a real boot.

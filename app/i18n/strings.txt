@@ -335,6 +335,7 @@ Activez le Bluetooth pour voir les appareils.|Turn Bluetooth on to see devices.|
 Recherche en cours…|Searching…|Suche läuft…|Buscando…|Ricerca in corso…|Bezig met zoeken…|正在搜索…|検索中…
 Aucun casque trouvé. Mettez-le en mode association, puis touchez « Rechercher ».|No headset found. Put it in pairing mode, then tap \"Search\".|Kein Kopfhörer gefunden. In den Kopplungsmodus versetzen und »Suchen« tippen.|No se encontró ningún auricular. Ponlo en modo vinculación y toca «Buscar».|Nessuna cuffia trovata. Mettila in associazione e tocca «Cerca».|Geen koptelefoon gevonden. Zet hem in koppelstand en tik op \"Zoeken\".|未找到耳机。请让耳机进入配对模式，然后点按“搜索”。|ヘッドホンが見つかりません。ペアリングモードにして「検索」をタップ。
 Automatique|Automatic|Automatisch|Automático|Automatico|Automatisch|自动|自動
+actif : %s|active: %s|aktiv: %s|activo: %s|attivo: %s|actief: %s|当前：%s|使用中：%s
 Bluetooth indisponible|Bluetooth unavailable|Bluetooth nicht verfügbar|Bluetooth no disponible|Bluetooth non disponibile|Bluetooth niet beschikbaar|蓝牙不可用|Bluetooth利用不可
 Bluetooth désactivé|Bluetooth off|Bluetooth aus|Bluetooth desactivado|Bluetooth disattivato|Bluetooth uit|蓝牙已关闭|Bluetoothはオフ
 Le son sort par le Bluetooth|Sound goes out over Bluetooth|Ton läuft über Bluetooth|El sonido sale por Bluetooth|L'audio esce in Bluetooth|Geluid gaat via Bluetooth|声音经蓝牙输出|Bluetoothで再生中
@@ -344,7 +345,7 @@ Connexion en cours…|Connecting…|Wird verbunden…|Conectando…|Connessione 
 Déconnexion…|Disconnecting…|Wird getrennt…|Desconectando…|Disconnessione…|Verbinding verbreken…|正在断开…|切断中…
 Suppression…|Removing…|Wird entfernt…|Eliminando…|Rimozione…|Verwijderen…|正在删除…|削除中…
 Recherche…|Searching…|Suche…|Buscando…|Ricerca…|Zoeken…|搜索中…|検索中…
-Annoncés par le casque :|Announced by the headset:|Vom Kopfhörer gemeldet:|Anunciados por el auricular:|Dichiarati dalle cuffie:|Gemeld door de koptelefoon:|耳机声明支持：|ヘッドホン対応：
+Casque :|Headset:|Gerät:|Casco:|Cuffie:|Headset:|耳机：|対応：
 Codecs du casque non lus : tous proposés|Headset codecs not read: all offered|Codecs nicht gelesen: alle angeboten|Códecs no leídos: se ofrecen todos|Codec non letti: mostrati tutti|Codecs niet gelezen: alles aangeboden|未读到耳机编码：全部列出|対応不明：すべて表示
 Codec Bluetooth|Bluetooth codec|Bluetooth-Codec|Códec Bluetooth|Codec Bluetooth|Bluetooth-codec|蓝牙编码|Bluetoothコーデック
 Codec imposé|Codec forced|Codec fest gewählt|Códec forzado|Codec imposto|Codec vastgezet|已指定编码|コーデック固定
