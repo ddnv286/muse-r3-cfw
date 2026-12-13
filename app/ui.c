@@ -1192,7 +1192,7 @@ static void q_refresh(int reset_scroll)
 }
 
 /* ====================================================================== jalon 3 : actions, feuille d'actions, playlists */
-enum { S_PLAY = 1, S_NEXT, S_END, S_TOPL, S_UP, S_DN, S_RM, S_EDIT, S_REN, S_DEL, S_DELOK, S_SAVEQ, S_CLEARQ, S_WF_CONN, S_WF_FORGET, S_WF_FORGETOK, S_BT_CONN, S_BT_DISC, S_BT_FORGET, S_BT_FORGETOK, S_PWROFF, S_REBOOT, S_FW_GO, S_HIBY_GO, S_R_PLAY, S_R_UP, S_R_DN, S_R_PIN, S_R_UNPIN, S_L_PLAY, S_L_ADD, S_L_DEL, S_T15, S_T30, S_T45, S_T60, S_TOFF, S_JM_DL, S_JA_PLAY, S_JA_NEXT, S_JA_END, S_JA_DL, S_JM_DLSTOP, S_Q_MAX, S_Q_HIGH, S_Q_ECO, S_CC_CLEAR, S_BC_0, S_BC_1, S_BC_2, S_BC_3, S_BC_4, S_SORT0, S_SORT1, S_SORT2, S_SORT3, S_SORT4, S_SORT5, S_TH_BLANK, S_TH_DUP, S_TH_DROP, S_TH_DELOK, S_JA_PL, S_PLRM, S_LINE_GO, S_COAX_GO };
+enum { S_PLAY = 1, S_NEXT, S_END, S_TOPL, S_UP, S_DN, S_RM, S_EDIT, S_REN, S_DEL, S_DELOK, S_SAVEQ, S_CLEARQ, S_WF_CONN, S_WF_FORGET, S_WF_FORGETOK, S_BT_CONN, S_BT_DISC, S_BT_FORGET, S_BT_FORGETOK, S_PWROFF, S_REBOOT, S_FW_GO, S_HIBY_GO, S_R_PLAY, S_R_UP, S_R_DN, S_R_PIN, S_R_UNPIN, S_L_PLAY, S_L_ADD, S_L_DEL, S_T15, S_T30, S_T45, S_T60, S_TOFF, S_JM_DL, S_JA_PLAY, S_JA_NEXT, S_JA_END, S_JA_DL, S_JM_DLSTOP, S_Q_MAX, S_Q_HIGH, S_Q_ECO, S_CC_CLEAR, S_BC_0, S_BC_1, S_BC_2, S_BC_3, S_BC_4, S_BC_5, S_SORT0, S_SORT1, S_SORT2, S_SORT3, S_SORT4, S_SORT5, S_TH_BLANK, S_TH_DUP, S_TH_DROP, S_TH_DELOK, S_JA_PL, S_PLRM, S_LINE_GO, S_COAX_GO };
 enum { NM_NEW, NM_RENAME, NM_DLDIR, NM_THEME, NM_NVURL, NM_NVUSER, NM_NVPASS, NM_JMKEY };
 static void thm_sheet_act(int id);
 static void ted_set_name(const char *s);
@@ -1298,21 +1298,22 @@ static void cells_set(cell_t *c, const gc_t *it, int n)
         theme_text(c[k].ic, role); theme_text(c[k].lb, role);
         /* icone {2, 'A' + codec, '*' si choisi} : case de codec, logo ou nom centre, contour d'accent sur le choix */
         int cod = it[k].icon[0] == 2, sel = cod && it[k].icon[2] == '*';
-        const lv_image_dsc_t *logo = cod ? logo_dsc(it[k].icon[1] - 'A') : NULL;
+        int ldachq = cod && it[k].icon[1] - 'A' == BTC_LDACHQ;
+        const lv_image_dsc_t *logo = cod ? logo_dsc(ldachq ? BTC_LDAC : it[k].icon[1] - 'A') : NULL;
         lv_obj_set_height(c[k].ib, logo ? 56 : 34);
-        lv_obj_set_y(c[k].lb, cod ? 20 : 34);
+        lv_obj_set_y(c[k].lb, cod && !(ldachq && logo) ? 20 : 34);
         lv_obj_set_style_border_width(c[k].b, sel ? 2 : 0, 0);
         lv_obj_set_style_border_color(c[k].b, lv_color_hex(theme_cur()->accent), 0);
         if (cod) {
             set_txt(c[k].ic, "");
             if (logo) {
-                set_txt(c[k].lb, "");
+                set_txt(c[k].lb, ldachq ? "Max" : "");
                 lv_obj_t *im = lv_image_create(c[k].ib);
                 lv_image_set_src(im, logo);
                 lv_obj_set_style_image_recolor(im, lv_obj_get_style_text_color(c[k].lb, LV_PART_MAIN), 0);
                 lv_obj_set_style_image_recolor_opa(im, LV_OPA_COVER, 0);
                 lv_obj_set_style_image_opa(im, it[k].off ? LV_OPA_40 : LV_OPA_COVER, 0);
-                lv_obj_center(im);
+                if (ldachq) lv_obj_align(im, LV_ALIGN_TOP_MID, 0, 6); else lv_obj_center(im);
             }
         }
         else if (it[k].icon[0] == 1) { set_txt(c[k].ic, ""); icon_at(c[k].ib, it[k].icon[1], 54, 17, role); }
@@ -2075,7 +2076,7 @@ static void sheet_act(int id)
     case S_SORT0: case S_SORT1: case S_SORT2: case S_SORT3: case S_SORT4: case S_SORT5: jm_sort_pick(id - S_SORT0); break;
     case S_JM_DL: case S_JA_PLAY: case S_JA_NEXT: case S_JA_END: case S_JA_DL: case S_JA_PL: jm_sheet_act(id); break;
     case S_JM_DLSTOP: dl_cancel(); ui_toast(tr("Téléchargement arrêté")); break;
-    case S_BC_0: case S_BC_1: case S_BC_2: case S_BC_3: case S_BC_4: codec_set(id - S_BC_0); break;
+    case S_BC_0: case S_BC_1: case S_BC_2: case S_BC_3: case S_BC_4: case S_BC_5: codec_set(id - S_BC_0); break;
     case S_Q_MAX: case S_Q_HIGH: case S_Q_ECO: quality_set(id == S_Q_MAX ? 0 : id == S_Q_HIGH ? 1 : 2); break;
     case S_R_PLAY: station_play(r_sel); break;
     case S_R_UP: case S_R_DN: radio_fav_move(r_sel, id == S_R_UP ? -1 : 1); favs_changed(); station_sheet(r_sel); break;
@@ -4785,7 +4786,7 @@ static void bt_rows(void)
     else if (!bt_n) { set_txt(bt_msg, bt_scanning() ? tr("Recherche en cours…") : tr("Aucun casque trouvé. Mettez-le en mode association, puis touchez « Rechercher ».")); lv_obj_clear_flag(bt_msg, LV_OBJ_FLAG_HIDDEN); }
     else lv_obj_add_flag(bt_msg, LV_OBJ_FLAG_HIDDEN);
 }
-static const char *const BTC_LABEL[BTC_N] = {N_("Automatique"), "SBC", "AAC", "aptX", "LDAC"};
+static const char *const BTC_LABEL[BTC_N] = {N_("Automatique"), "SBC", "AAC", "aptX", "LDAC", "LDAC Max"};
 static void bt_layout(int conn)                        /* la ligne « Codec » s'intercale sous l'etat quand un casque est connecte */
 {
     int dy = conn ? 56 : 0;
@@ -4796,6 +4797,7 @@ static void bt_layout(int conn)                        /* la ligne « Codec » s
     lv_obj_set_height(bt_list_sc, SH - 182 - dy);
     if (conn) lv_obj_clear_flag(bt_codrow, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(bt_codrow, LV_OBJ_FLAG_HIDDEN);
 }
+static int btc_base(int c) { return c == BTC_LDACHQ ? BTC_LDAC : c; }     /* le codec de la liaison, quel que soit le debit */
 static void bt_status_refresh(void)
 {
     const bstat_t *s = bt_status();
@@ -4820,7 +4822,7 @@ static void bt_status_refresh(void)
     if (!s->cur_mac[0] || !btcaps_get(s->cur_mac, &cmask, &act) || act >= BTC_N) act = 0;
     char cv[64], ca[32];
     if (act && !cod) snprintf(cv, sizeof cv, "%s · %s", tr(BTC_LABEL[cod]), BTC_LABEL[act]);     /* « Automatique · AAC » */
-    else if (act && act != cod) { snprintf(ca, sizeof ca, tr("actif : %s"), BTC_LABEL[act]); snprintf(cv, sizeof cv, "%s · %s", tr(BTC_LABEL[cod]), ca); }
+    else if (act && act != btc_base(cod)) { snprintf(ca, sizeof ca, tr("actif : %s"), BTC_LABEL[act]); snprintf(cv, sizeof cv, "%s · %s", tr(BTC_LABEL[cod]), ca); }
     else snprintf(cv, sizeof cv, "%s", tr(BTC_LABEL[cod]));
     set_txt(bt_codval, cv);
     set_txt(bt_scanl, bt_scanning() ? tr("Recherche…") : tr("Rechercher"));
@@ -4850,7 +4852,7 @@ static void codec_sheet(void)
         it[i].label = tr(BTC_LABEL[i]);
         it[i].id = S_BC_0 + i;
         it[i].danger = 0;
-        it[i].off = known && i > 0 && i != cur_c && !(mask >> i & 1) && !(mask & BTCAPS_OTHER && i >= BTC_APTX);   /* le casque ne l'annonce pas */
+        it[i].off = known && i > 0 && i != cur_c && !(mask >> btc_base(i) & 1) && !(mask & BTCAPS_OTHER && i >= BTC_APTX);   /* le casque ne l'annonce pas */
     }
     if (known) {
         int n = snprintf(sub, sizeof sub, tr("Casque :"));

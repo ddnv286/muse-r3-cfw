@@ -12,7 +12,7 @@
 #define TH_PX      52                    /* miniature de liste : 52x52 RGB565 (5,4 Ko), reduite a 40 a l'affichage si besoin */
 #define MAX_THUMBS 400
 /* numero de version de hibyui : MAJEUR.MINEUR.CORRECTIF ; mineur = lot de fonctions, correctif = retouches. Voir SYNTHESE.md */
-#define HIBYUI_VERSION "3.8.2"
+#define HIBYUI_VERSION "3.8.3"
 #define COVER_PX   248                   /* pochette en cache : 248x248 RGB565 (123 Ko) */
 
 void L(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
@@ -203,7 +203,7 @@ void audio_set_cap(int cap);                     /* reglage explicite du plafond
 void audio_set_bt_low(int on);                   /* experimental : debit AAC reduit en Bluetooth */
 int  audio_get_bt_low(void);
 /* codec Bluetooth impose au module (copie de celui du firmware lisant /tmp/hibyui_home/bt.conf, RAPPORT §37) */
-enum { BTC_AUTO, BTC_SBC, BTC_AAC, BTC_APTX, BTC_LDAC, BTC_N };
+enum { BTC_AUTO, BTC_SBC, BTC_AAC, BTC_APTX, BTC_LDAC, BTC_LDACHQ, BTC_N };    /* LDACHQ : LDAC bloque au debit maximal */
 void audio_set_bt_codec(int c);
 int  audio_get_bt_codec(void);
 int  audio_out_port(void);                    /* « Output Port Switch » voulu d'apres la prise branchee : 2 (3,5 mm) ou 3 (2,5 mm) */

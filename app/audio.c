@@ -473,7 +473,7 @@ static int bt_mac_valid(const char *m)
 }
 const char *audio_bt_codec_name(int c)           /* nom attendu par le module et par /usr/bin/bt_codec ; NULL pour « automatique » */
 {
-    static const char *const n[] = {NULL, "SBC", "AAC", "APTX", "LDAC_ABR"};
+    static const char *const n[] = {NULL, "SBC", "AAC", "APTX", "LDAC_ABR", "LDAC_HQ"};
     return c > 0 && c < BTC_N ? n[c] : NULL;
 }
 /* copie de /etc/bluetooth/audio.conf dans /tmp avec DefaultCodec= (a la suite de MPEG12Sources=, comme le fait /usr/bin/bt_codec) */
