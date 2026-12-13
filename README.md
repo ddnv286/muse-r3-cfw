@@ -58,7 +58,7 @@ From the project's own logs, 6 to 11 December 2026:
 - ReplayGain, 6-band equalizer with presets, and an optional "magic" mode that picks a preset from the genre
 - Outputs: headphones (3.5 mm and 2.5 mm balanced), line out, coaxial (S/PDIF), Bluetooth
 - DAC digital filter choice, and an adjustable **volume limit** to protect your ears
-- **Bluetooth codec menu** (SBC, AAC, aptX, LDAC, and LDAC at its maximum bitrate): shows what your headset supports and which codec is in use, or lets you force one
+- **Bluetooth codec menu** (SBC, AAC, aptX, LDAC, and LDAC at its maximum bitrate): shows what your headset supports and which codec is in use with its approximate bitrate, or lets you force one
 - **USB DAC** mode (tested with Windows 10, 44.1 to 384 kHz) and USB mass storage
 
 ### Library

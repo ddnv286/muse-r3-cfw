@@ -346,7 +346,13 @@ Connexion en cours…|Connecting…|Wird verbunden…|Conectando…|Connessione 
 Déconnexion…|Disconnecting…|Wird getrennt…|Desconectando…|Disconnessione…|Verbinding verbreken…|正在断开…|切断中…
 Suppression…|Removing…|Wird entfernt…|Eliminando…|Rimozione…|Verwijderen…|正在删除…|削除中…
 Recherche…|Searching…|Suche…|Buscando…|Ricerca…|Zoeken…|搜索中…|検索中…
-Casque :|Headset:|Gerät:|Casco:|Cuffie:|Headset:|耳机：|対応：
+SBC : universel, basique · ~330 kbit/s|SBC: universal, basic · ~330 kbit/s|SBC: überall, einfach · ~330 kbit/s|SBC: universal, básico · ~330 kbit/s|SBC: universale, base · ~330 kbit/s|SBC: universeel, simpel · ~330 kbit/s|SBC：通用、基础 · ~330 kbit/s|SBC：汎用・基本 · ~330 kbit/s
+AAC : bon à petit débit · ~310 kbit/s|AAC: good at low bitrates · ~310 kbit/s|AAC: gut bei wenig Daten · ~310 kbit/s|AAC: bueno con poco bitrate · ~310 kbit/s|AAC: buono a basso bitrate · ~310 kbit/s|AAC: goed bij lage bitrate · ~310 kbit/s|AAC：低码率表现好 · ~310 kbit/s|AAC：低ビットレートに強い · ~310 kbit/s
+aptX : débit constant · ~350 kbit/s|aptX: constant bitrate · ~350 kbit/s|aptX: konstante Bitrate · ~350 kbit/s|aptX: bitrate constante · ~350 kbit/s|aptX: bitrate costante · ~350 kbit/s|aptX: constante bitrate · ~350 kbit/s|aptX：码率恒定 · ~350 kbit/s|aptX：固定ビットレート · ~350 kbit/s
+LDAC : débit adaptatif · ~310 kbit/s|LDAC: adaptive bitrate · ~310 kbit/s|LDAC: variable Bitrate · ~310 kbit/s|LDAC: bitrate adaptable · ~310 kbit/s|LDAC: bitrate adattivo · ~310 kbit/s|LDAC: variabele bitrate · ~310 kbit/s|LDAC：自适应码率 · ~310 kbit/s|LDAC：可変ビットレート · ~310 kbit/s
+LDAC Max : le plus fidèle · ~940 kbit/s|LDAC Max: most faithful · ~940 kbit/s|LDAC Max: höchste Treue · ~940 kbit/s|LDAC Max: el más fiel · ~940 kbit/s|LDAC Max: il più fedele · ~940 kbit/s|LDAC Max: het trouwst · ~940 kbit/s|LDAC Max：最高保真 · ~940 kbit/s|LDAC Max：最も忠実 · ~940 kbit/s
+AAC : débit réduit · ~200 kbit/s|AAC: reduced bitrate · ~200 kbit/s|AAC: reduzierte Bitrate · ~200 kbit/s|AAC: bitrate reducido · ~200 kbit/s|AAC: bitrate ridotto · ~200 kbit/s|AAC: lagere bitrate · ~200 kbit/s|AAC：降低码率 · ~200 kbit/s|AAC：ビットレート抑制 · ~200 kbit/s
+Automatique : le meilleur disponible|Automatic: the best available|Automatisch: das Beste verfügbare|Automático: el mejor disponible|Automatico: il migliore disponibile|Automatisch: de beste beschikbare|自动：选用最佳编码|自動：最適なものを選択
 Codecs du casque non lus : tous proposés|Headset codecs not read: all offered|Codecs nicht gelesen: alle angeboten|Códecs no leídos: se ofrecen todos|Codec non letti: mostrati tutti|Codecs niet gelezen: alles aangeboden|未读到耳机编码：全部列出|対応不明：すべて表示
 Codec Bluetooth|Bluetooth codec|Bluetooth-Codec|Códec Bluetooth|Codec Bluetooth|Bluetooth-codec|蓝牙编码|Bluetoothコーデック
 Codec imposé|Codec forced|Codec fest gewählt|Códec forzado|Codec imposto|Codec vastgezet|已指定编码|コーデック固定

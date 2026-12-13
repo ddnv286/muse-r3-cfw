@@ -4854,10 +4854,17 @@ static void codec_sheet(void)
         it[i].danger = 0;
         it[i].off = known && i > 0 && i != cur_c && !(mask >> btc_base(i) & 1) && !(mask & BTCAPS_OTHER && i >= BTC_APTX);   /* le casque ne l'annonce pas */
     }
-    if (known) {
-        int n = snprintf(sub, sizeof sub, tr("Casque :"));
-        for (int i = 1; i < BTC_N; i++) if (mask >> i & 1) n += snprintf(sub + n, sizeof sub - n, "%s %s", i > 1 ? " ·" : "", tr(BTC_LABEL[i]));
-    } else snprintf(sub, sizeof sub, tr("Codecs du casque non lus : tous proposés"));
+    /* une ligne sur le codec en service (a defaut, celui choisi) ; debits mesures a l'emission (RAPPORT §89, §90) */
+    static const char *const INFO[BTC_N] = {NULL,
+        N_("SBC : universel, basique · ~330 kbit/s"), N_("AAC : bon à petit débit · ~310 kbit/s"),
+        N_("aptX : débit constant · ~350 kbit/s"), N_("LDAC : débit adaptatif · ~310 kbit/s"),
+        N_("LDAC Max : le plus fidèle · ~940 kbit/s")};
+    int c = cur_c;
+    if (known && act > 0 && act < BTC_N && !(cur_c == BTC_LDACHQ && act == BTC_LDAC)) c = act;
+    const char *info = c == BTC_AAC && audio_get_bt_low() ? N_("AAC : débit réduit · ~200 kbit/s")
+        : c != BTC_AUTO ? INFO[c]
+        : known ? N_("Automatique : le meilleur disponible") : N_("Codecs du casque non lus : tous proposés");
+    snprintf(sub, sizeof sub, "%s", tr(info));
     cx_clear();
     sheet_open(tr("Codec Bluetooth"), sub, it, BTC_N);
 }

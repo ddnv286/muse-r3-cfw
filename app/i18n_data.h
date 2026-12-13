@@ -1,6 +1,6 @@
 /* i18n_data.h : GENERE par tools/gen_i18n.py depuis i18n/strings.txt : ne pas editer. */
 typedef struct { const char *k, *v[7]; } i18n_row_t;      /* v : en, de, es, it, nl, zh, ja */
-#define I18N_N 758
+#define I18N_N 764
 static const i18n_row_t I18N[I18N_N] = {
   {"  ›  Genres", {"  ›  Genres", "  ›  Genres", "  ›  Géneros", "  ›  Generi", "  ›  Genres", "  ›  流派", "  ›  ジャンル"}},
   {"  ›  Pays", {"  ›  Countries", "  ›  Länder", "  ›  Países", "  ›  Paesi", "  ›  Landen", "  ›  国家", "  ›  国"}},
@@ -82,6 +82,8 @@ static const i18n_row_t I18N[I18N_N] = {
   {"8 thèmes personnels au maximum", {"8 custom themes maximum", "Höchstens 8 eigene Themen", "Máximo 8 temas propios", "Massimo 8 temi personali", "Maximaal 8 eigen thema's", "最多 8 个自定义主题", "自作テーマは8個まで"}},
   {"802.11 b/g/n, 2,4 GHz", {"802.11 b/g/n, 2.4 GHz", "802.11 b/g/n, 2,4 GHz", "802.11 b/g/n, 2,4 GHz", "802.11 b/g/n, 2,4 GHz", "802.11 b/g/n, 2,4 GHz", "802.11 b/g/n，2.4 GHz", "802.11 b/g/n、2.4 GHz"}},
   {"AAC 196 kbit/s, contre les coupures", {"AAC 196 kbit/s, against dropouts", "AAC 196 kbit/s, gegen Aussetzer", "AAC 196 kbit/s, contra cortes", "AAC 196 kbit/s, contro i vuoti", "AAC 196 kbit/s, tegen haperingen", "AAC 196 kbit/s，减少断音", "AAC 196 kbit/s、音切れ対策"}},
+  {"AAC : bon à petit débit · ~310 kbit/s", {"AAC: good at low bitrates · ~310 kbit/s", "AAC: gut bei wenig Daten · ~310 kbit/s", "AAC: bueno con poco bitrate · ~310 kbit/s", "AAC: buono a basso bitrate · ~310 kbit/s", "AAC: goed bij lage bitrate · ~310 kbit/s", "AAC：低码率表现好 · ~310 kbit/s", "AAC：低ビットレートに強い · ~310 kbit/s"}},
+  {"AAC : débit réduit · ~200 kbit/s", {"AAC: reduced bitrate · ~200 kbit/s", "AAC: reduzierte Bitrate · ~200 kbit/s", "AAC: bitrate reducido · ~200 kbit/s", "AAC: bitrate ridotto · ~200 kbit/s", "AAC: lagere bitrate · ~200 kbit/s", "AAC：降低码率 · ~200 kbit/s", "AAC：ビットレート抑制 · ~200 kbit/s"}},
   {"AFFICHAGE", {"DISPLAY", "ANZEIGE", "PANTALLA", "SCHERMO", "WEERGAVE", "显示", "表示"}},
   {"APPAREIL", {"DEVICE", "GERÄT", "APARATO", "DISPOSITIVO", "APPARAAT", "设备", "本体"}},
   {"APPAREILS AUDIO", {"AUDIO DEVICES", "AUDIOGERÄTE", "APARATOS DE AUDIO", "DISPOSITIVI AUDIO", "AUDIOAPPARATEN", "音频设备", "オーディオ機器"}},
@@ -178,6 +180,7 @@ static const i18n_row_t I18N[I18N_N] = {
   {"Audius ne répond pas\nToucher pour réessayer", {"Audius does not answer\nTap to retry", "Audius antwortet nicht\nZum Wiederholen tippen", "Audius no responde\nToca para reintentar", "Audius non risponde\nTocca per riprovare", "Audius antwoordt niet\nTik om opnieuw te proberen", "Audius 无响应\n点按重试", "Audiusが応答しません\nタップで再試行"}},
   {"Australie", {"Australia", "Australien", "Australia", "Australia", "Australië", "澳大利亚", "オーストラリア"}},
   {"Automatique", {"Automatic", "Automatisch", "Automático", "Automatico", "Automatisch", "自动", "自動"}},
+  {"Automatique : le meilleur disponible", {"Automatic: the best available", "Automatisch: das Beste verfügbare", "Automático: el mejor disponible", "Automatico: il migliore disponibile", "Automatisch: de beste beschikbare", "自动：选用最佳编码", "自動：最適なものを選択"}},
   {"Autriche", {"Austria", "Österreich", "Austria", "Austria", "Oostenrijk", "奥地利", "オーストリア"}},
   {"Avant", {"Before", "Vor", "Antes", "Prima", "Voor", "之前", "前"}},
   {"BATTERIE", {"BATTERY", "AKKU", "BATERÍA", "BATTERIA", "ACCU", "电池", "バッテリー"}},
@@ -208,7 +211,6 @@ static const i18n_row_t I18N[I18N_N] = {
   {"Carte SD rétablie, analyse…", {"SD card back, scanning…", "SD-Karte zurück, Scan…", "Tarjeta SD de vuelta, analizando…", "Scheda SD tornata, analisi…", "SD-kaart terug, scannen…", "SD 卡已恢复，扫描中…", "SDカード復帰、読込中…"}},
   {"Carte microSD", {"microSD card", "microSD-Karte", "Tarjeta microSD", "Scheda microSD", "microSD-kaart", "microSD 卡", "microSDカード"}},
   {"Casque", {"Headphones", "Kopfhörer", "Auriculares", "Cuffie", "Koptelefoon", "耳机", "ヘッドホン"}},
-  {"Casque :", {"Headset:", "Gerät:", "Casco:", "Cuffie:", "Headset:", "耳机：", "対応："}},
   {"Casque branché : retour au casque", {"Headphones in: back to headphones", "Kopfhörer drin: zurück zum Kopfhörer", "Auriculares conectados: modo auriculares", "Cuffie inserite: torna alle cuffie", "Koptelefoon erin: terug naar koptelefoon", "已插入耳机：切回耳机", "ヘッドホン接続：ヘッドホンに戻ります"}},
   {"Ce fichier n'est pas pour le R3", {"This file is not for the R3", "Datei ist nicht für den R3", "Este archivo no es para el R3", "Il file non è per l'R3", "Dit bestand is niet voor de R3", "此文件不适用于 R3", "R3用のファイルではありません"}},
   {"Ce mois", {"This month", "Diesen Monat", "Este mes", "Questo mese", "Deze maand", "本月", "今月"}},
@@ -399,6 +401,8 @@ static const i18n_row_t I18N[I18N_N] = {
   {"L'artiste n'autorise pas le téléchargement", {"The artist does not allow downloads", "Der Interpret erlaubt keinen Download", "El artista no permite la descarga", "L'artista non consente il download", "De artiest staat downloaden niet toe", "艺术家不允许下载", "アーティストが保存を許可していません"}},
   {"L'association sera supprimée", {"The pairing will be removed", "Die Kopplung wird entfernt", "Se eliminará la vinculación", "L'associazione sarà rimossa", "De koppeling wordt verwijderd", "配对记录将被删除", "ペアリングを解除します"}},
   {"L'interface redémarre pour changer de langue.", {"The interface restarts to change language.", "Die Oberfläche startet für die neue Sprache neu.", "La interfaz se reinicia para cambiar de idioma.", "L'interfaccia si riavvia per cambiare lingua.", "De interface herstart om van taal te wisselen.", "更换语言时界面会重新启动。", "言語を変えると画面が再起動します。"}},
+  {"LDAC : débit adaptatif · ~310 kbit/s", {"LDAC: adaptive bitrate · ~310 kbit/s", "LDAC: variable Bitrate · ~310 kbit/s", "LDAC: bitrate adaptable · ~310 kbit/s", "LDAC: bitrate adattivo · ~310 kbit/s", "LDAC: variabele bitrate · ~310 kbit/s", "LDAC：自适应码率 · ~310 kbit/s", "LDAC：可変ビットレート · ~310 kbit/s"}},
+  {"LDAC Max : le plus fidèle · ~940 kbit/s", {"LDAC Max: most faithful · ~940 kbit/s", "LDAC Max: höchste Treue · ~940 kbit/s", "LDAC Max: el más fiel · ~940 kbit/s", "LDAC Max: il più fedele · ~940 kbit/s", "LDAC Max: het trouwst · ~940 kbit/s", "LDAC Max：最高保真 · ~940 kbit/s", "LDAC Max：最も忠実 · ~940 kbit/s"}},
   {"LECTURE", {"PLAYBACK", "WIEDERGABE", "REPRODUCCIÓN", "RIPRODUZIONE", "AFSPELEN", "播放", "再生"}},
   {"La carte SD est à l'ordinateur.\nLa lecture est désactivée.\n\nÉjectez le volume sur l'ordinateur,\npuis débranchez le câble.", {"The SD card belongs to the computer.\nPlayback is disabled.\n\nEject the volume on the computer,\nthen unplug the cable.", "Die SD-Karte gehört dem Computer.\nWiedergabe ist deaktiviert.\n\nLaufwerk am Computer auswerfen,\ndann Kabel abziehen.", "La tarjeta SD está en el ordenador.\nLa reproducción está desactivada.\n\nExpulsa el volumen en el ordenador\ny desconecta el cable.", "La scheda SD è del computer.\nLa riproduzione è disattivata.\n\nEspelli il volume sul computer,\npoi scollega il cavo.", "De SD-kaart is van de computer.\nAfspelen is uitgeschakeld.\n\nWerp het volume uit op de computer\nen koppel de kabel los.", "SD 卡正由电脑使用。\n播放已停用。\n\n请在电脑上弹出该卷，\n然后拔出线缆。", "SDカードはパソコンが使用中です。\n再生はできません。\n\nパソコンで取り出し操作をしてから\nケーブルを抜いてください。"}},
   {"La différence est subtile : essayez pendant un titre, le changement est immédiat. Sans effet en Bluetooth ni en coaxial.", {"The difference is subtle: try during a song, the change is immediate. No effect over Bluetooth or coaxial.", "Der Unterschied ist fein: beim Hören testen, wirkt sofort. Ohne Wirkung bei Bluetooth und Koaxial.", "La diferencia es sutil: pruébalo con una canción, el cambio es inmediato. Sin efecto en Bluetooth ni coaxial.", "La differenza è sottile: prova durante un brano, il cambio è immediato. Nessun effetto in Bluetooth o coassiale.", "Het verschil is subtiel: probeer tijdens een nummer, het werkt direct. Geen effect via Bluetooth of coax.", "差别很细微：播放时试听，立即生效。对蓝牙和同轴无效。", "違いはわずかです。曲を聴きながら試すと即時に反映。Bluetoothと同軸には効きません。"}},
@@ -591,6 +595,7 @@ static const i18n_row_t I18N[I18N_N] = {
   {"Réseau enregistré", {"Saved network", "Gespeichertes Netz", "Red guardada", "Rete salvata", "Opgeslagen netwerk", "已保存的网络", "保存済みネットワーク"}},
   {"Réseau oublié", {"Network forgotten", "Netz vergessen", "Red olvidada", "Rete dimenticata", "Netwerk vergeten", "已忘记网络", "ネットワークを削除しました"}},
   {"Réseaux d'entreprise non pris en charge", {"Enterprise networks not supported", "Firmennetze nicht unterstützt", "Redes empresariales no compatibles", "Reti aziendali non supportate", "Bedrijfsnetwerken niet ondersteund", "不支持企业网络", "企業向けネットワークは非対応"}},
+  {"SBC : universel, basique · ~330 kbit/s", {"SBC: universal, basic · ~330 kbit/s", "SBC: überall, einfach · ~330 kbit/s", "SBC: universal, básico · ~330 kbit/s", "SBC: universale, base · ~330 kbit/s", "SBC: universeel, simpel · ~330 kbit/s", "SBC：通用、基础 · ~330 kbit/s", "SBC：汎用・基本 · ~330 kbit/s"}},
   {"SON FILAIRE", {"WIRED SOUND", "KABELTON", "SONIDO POR CABLE", "AUDIO VIA CAVO", "GELUID VIA KABEL", "有线音频", "有線オーディオ"}},
   {"SYSTÈME", {"SYSTEM", "SYSTEM", "SISTEMA", "SISTEMA", "SYSTEEM", "系统", "システム"}},
   {"Sable", {"Sand", "Sand", "Arena", "Sabbia", "Zand", "沙色", "サンド"}},
@@ -699,6 +704,7 @@ static const i18n_row_t I18N[I18N_N] = {
   {"Wi-Fi désactivé", {"Wi-Fi off", "WLAN aus", "Wi-Fi desactivado", "Wi-Fi disattivato", "Wifi uit", "Wi-Fi 已关闭", "Wi-Fiはオフです"}},
   {"actif : %s", {"active: %s", "aktiv: %s", "activo: %s", "attivo: %s", "actief: %s", "当前：%s", "使用中：%s"}},
   {"août", {"August", "August", "agosto", "agosto", "augustus", "8月", "8月"}},
+  {"aptX : débit constant · ~350 kbit/s", {"aptX: constant bitrate · ~350 kbit/s", "aptX: konstante Bitrate · ~350 kbit/s", "aptX: bitrate constante · ~350 kbit/s", "aptX: bitrate costante · ~350 kbit/s", "aptX: constante bitrate · ~350 kbit/s", "aptX：码率恒定 · ~350 kbit/s", "aptX：固定ビットレート · ~350 kbit/s"}},
   {"avril", {"April", "April", "abril", "aprile", "april", "4月", "4月"}},
   {"carte pleine", {"card full", "Karte voll", "tarjeta llena", "scheda piena", "kaart vol", "存储卡已满", "カードがいっぱい"}},
   {"dimanche", {"Sunday", "Sonntag", "domingo", "domenica", "zondag", "星期日", "日曜日"}},
