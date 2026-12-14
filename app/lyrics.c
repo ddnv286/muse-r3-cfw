@@ -4,6 +4,11 @@
 #include <string.h>
 #include <strings.h>
 #include <ctype.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <sys/stat.h>
+#include "tagutil.h"
+#include "ffdec.h"
 
 static int isws(int c) { return c == ' ' || c == '\t'; }
 
@@ -188,4 +193,165 @@ int lyr_line_at(const lyr_t *l, uint32_t pos_ms)
         if (l->lines[mid].t_ms <= pos_ms) lo = mid + 1; else hi = mid;
     }
     return lo - 1;
+}
+
+/* ------------------------------------------------------------------ lecture des etiquettes */
+/* USLT (v2.3/v2.4) ou ULT (v2.2) de l'etiquette ID3v2 placee en base : premiere trame non vide. Toute taille est bornee par l'etiquette et le fichier. */
+static int id3_uslt(int fd, off_t base, char *out, size_t n)
+{
+    uint8_t h[10];
+    struct stat st;
+    out[0] = 0;
+    if (fstat(fd, &st) || tu_pread_all(fd, h, 10, base) || memcmp(h, "ID3", 3)) return 0;
+    int ver = h[3];
+    if (ver < 2 || ver > 4) return 0;
+    int64_t pos = (int64_t)base + 10, end = pos + tu_synchsafe(h + 6);
+    if (end > st.st_size) end = st.st_size;
+    if (ver >= 3 && (h[5] & 0x40)) {   /* en-tete etendu */
+        uint8_t e[4];
+        if (tu_pread_all(fd, e, 4, pos)) return 0;
+        pos += ver == 4 ? tu_synchsafe(e) : (int64_t)tu_be32(e) + 4;
+    }
+    int hl = ver == 2 ? 6 : 10;
+    for (int g = 0; g < 4096 && pos + hl <= end; g++) {
+        uint8_t fh[10];
+        if (tu_pread_all(fd, fh, hl, pos) || !fh[0]) break;
+        int64_t sz = ver == 2 ? ((int64_t)fh[3] << 16 | fh[4] << 8 | fh[5]) : ver == 4 ? (int64_t)tu_synchsafe(fh + 4) : (int64_t)tu_be32(fh + 4);
+        int64_t d = pos + hl;
+        if (sz == 0 || sz > end - d) break;
+        pos = d + sz;
+        if (memcmp(fh, ver == 2 ? "ULT" : "USLT", ver == 2 ? 3 : 4)) continue;
+        int fl = ver == 2 ? 0 : fh[9], unsync = 0;
+        if (ver == 3 && (fl & 0xC0)) continue;                    /* compresse / chiffre */
+        if (ver == 4 && (fl & 0x0C)) continue;
+        if (ver == 3 && (fl & 0x20)) { d += 1; sz -= 1; }         /* identifiant de groupe */
+        if (ver == 4) { int ex = ((fl & 0x40) ? 1 : 0) + ((fl & 1) ? 4 : 0); d += ex; sz -= ex; unsync = fl & 2; }
+        if (sz < 5) continue;
+        size_t cap = 2 * n + 1024, rl = (size_t)sz < cap ? (size_t)sz : cap;   /* assez pour n octets UTF-8 en sortie, quel que soit le codage */
+        uint8_t *b = malloc(rl);
+        if (!b) return 0;
+        int r = 0;
+        if (tu_pread_all(fd, b, rl, d) == 0) {
+            if (unsync) { size_t w = 0; for (size_t i = 0; i < rl; i++) { b[w++] = b[i]; if (b[i] == 0xFF && i + 1 < rl && !b[i + 1]) i++; } rl = w; }
+            int enc = b[0];
+            size_t p = 4;   /* octet d'encodage + langue, puis le descripteur */
+            if (enc <= 3 && rl > p) {
+                if (enc == 0 || enc == 3) { while (p < rl && b[p]) p++; if (p < rl) p++; else p = 0; }
+                else { while (p + 1 < rl && (b[p] || b[p + 1])) p += 2; if (p + 1 < rl) p += 2; else p = 0; }
+                if (p) { b[p - 1] = (uint8_t)enc; tu_id3_text(b + p - 1, rl - (p - 1), out, n); r = (int)strlen(out); }
+            }
+        }
+        free(b);
+        if (r > 0) return r;
+        out[0] = 0;
+    }
+    return 0;
+}
+
+/* bloc VORBIS_COMMENT : LYRICS, a defaut UNSYNCEDLYRICS (cle insensible a la casse) */
+static int vc_lyrics(const uint8_t *b, uint32_t len, char *out, size_t n)
+{
+    if (len < 8) return 0;
+    uint64_t p = 4 + (uint64_t)tu_le32(b);
+    if (p + 4 > len) return 0;
+    uint32_t cnt = tu_le32(b + p);
+    p += 4;
+    const uint8_t *best = NULL;
+    size_t bl = 0;
+    int bp = 0;
+    for (uint32_t i = 0; i < cnt && p + 4 <= len; i++) {
+        uint32_t l = tu_le32(b + p);
+        p += 4;
+        if (l > len - p) break;
+        const uint8_t *e = memchr(b + p, '=', l);
+        if (e) {
+            size_t kl = (size_t)(e - (b + p)), vl = l - kl - 1;
+            int pr = kl == 6 && !strncasecmp((const char *)b + p, "LYRICS", 6) ? 2
+                   : kl == 14 && !strncasecmp((const char *)b + p, "UNSYNCEDLYRICS", 14) ? 1 : 0;
+            if (pr > bp && vl) { best = e + 1; bl = vl; bp = pr; }
+        }
+        p += l;
+    }
+    if (!best) return 0;
+    size_t k = bl < n - 1 ? bl : n - 1;
+    memcpy(out, best, k);
+    out[k] = 0;
+    return (int)k;
+}
+
+static int flac_lyrics(int fd, off_t pos, char *out, size_t n)
+{
+    uint8_t h[4];
+    if (tu_pread_all(fd, h, 4, pos) || memcmp(h, "fLaC", 4)) return 0;
+    pos += 4;
+    for (int guard = 0; guard < 256; guard++) {
+        if (tu_pread_all(fd, h, 4, pos)) break;
+        int last = h[0] >> 7, type = h[0] & 0x7f;
+        uint32_t len = ((uint32_t)h[1] << 16) | (h[2] << 8) | h[3];
+        pos += 4;
+        if (type == 4) {
+            int r = 0;
+            uint8_t *b = len > 8 && len <= (1u << 20) ? malloc(len) : NULL;
+            if (b && tu_pread_all(fd, b, len, pos) == 0) r = vc_lyrics(b, len, out, n);
+            free(b);
+            return r;
+        }
+        pos += len;
+        if (last) break;
+    }
+    return 0;
+}
+
+static int wav_lyrics(int fd, char *out, size_t n)
+{
+    struct stat st;
+    uint8_t ch[8];
+    if (fstat(fd, &st)) return 0;
+    int64_t pos = 12;
+    for (int guard = 0; guard < 256 && pos + 8 <= st.st_size; guard++) {
+        if (tu_pread_all(fd, ch, 8, pos)) break;
+        uint32_t sz = tu_le32(ch + 4);
+        if (!memcmp(ch, "id3 ", 4) || !memcmp(ch, "ID3 ", 4)) return id3_uslt(fd, (off_t)(pos + 8), out, n);
+        pos += 8 + (int64_t)sz + (sz & 1);
+    }
+    return 0;
+}
+
+int lyr_read_tag(const char *path, char *out, size_t n)
+{
+    uint8_t h[12], m[4];
+    int r = 0;
+    if (!out || !n) return 0;
+    out[0] = 0;
+    if (!path || n < 2) return 0;
+    int fd = open(path, O_RDONLY);
+    if (fd < 0) return 0;
+    if (tu_pread_all(fd, h, 12, 0)) { close(fd); return 0; }
+    if (!memcmp(h, "ID3", 3)) {
+        off_t end = 10 + (off_t)tu_synchsafe(h + 6) + ((h[5] & 0x10) ? 10 : 0);
+        if (tu_pread_all(fd, m, 4, end) == 0 && !memcmp(m, "fLaC", 4)) r = flac_lyrics(fd, end, out, n);
+        else r = id3_uslt(fd, 0, out, n);
+    } else if (!memcmp(h, "fLaC", 4)) r = flac_lyrics(fd, 0, out, n);
+    else if (!memcmp(h, "RIFF", 4) && !memcmp(h + 8, "WAVE", 4)) r = wav_lyrics(fd, out, n);
+    else {
+        close(fd);
+        r = ffd_lyrics(path, out, n);
+        if (r < 0) r = 0;
+        if ((size_t)r > n - 1) r = (int)(n - 1);
+        out[r] = 0;
+        return r;
+    }
+    close(fd);
+    return r;
+}
+
+int lyr_load(const char *path, lyr_t *out)
+{
+    memset(out, 0, sizeof *out);
+    char *buf = malloc(LYR_MAX);   /* sur le tas : le fil d'interface a une petite pile */
+    if (!buf) return -1;
+    int r = lyr_read_tag(path, buf, LYR_MAX), rc = -1;
+    if (r > 0) rc = lyr_parse(buf, (size_t)r, out);
+    free(buf);
+    return rc;
 }

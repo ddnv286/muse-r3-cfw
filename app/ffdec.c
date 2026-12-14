@@ -381,3 +381,6 @@ void ffd_seek(ffd_t *d, uint64_t frame)
         av_packet_unref(d->pk);
     }
 }
+
+/* provisoire : remplace par la lecture des etiquettes FFmpeg (tache 3) */
+int ffd_lyrics(const char *path, char *out, size_t n) { (void)path; (void)out; (void)n; return 0; }

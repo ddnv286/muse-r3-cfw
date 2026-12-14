@@ -3,6 +3,7 @@
 #include "app.h"
 #include "jmdl.h"
 #include "ffdec.h"
+#include "tagutil.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -85,16 +86,6 @@ static void setf(char *dst, size_t n, const char *s, size_t len)
     memcpy(dst, s, len);
     dst[len] = 0;
 }
-static uint32_t be32(const uint8_t *p) { return ((uint32_t)p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3]; }
-static uint32_t le32(const uint8_t *p) { return ((uint32_t)p[3] << 24) | (p[2] << 16) | (p[1] << 8) | p[0]; }
-static uint32_t synchsafe(const uint8_t *p) { return ((uint32_t)(p[0] & 0x7f) << 21) | ((p[1] & 0x7f) << 14) | ((p[2] & 0x7f) << 7) | (p[3] & 0x7f); }
-
-static int pread_all(int fd, void *b, size_t n, off_t off)
-{
-    ssize_t r = pread(fd, b, n, off);
-    return r == (ssize_t)n ? 0 : -1;
-}
-
 static int year_of(const char *s)      /* 4 chiffres en tete (« 1998 », « 1998-05-01 ») */
 {
     while (*s == ' ') s++;
@@ -130,13 +121,13 @@ static void genre_norm(char *g, size_t n)
 static void vorbis_comments(const uint8_t *b, size_t n, tags_t *t)
 {
     if (n < 8) return;
-    uint32_t vl = le32(b);
+    uint32_t vl = tu_le32(b);
     size_t p = 4 + vl;
     if (p + 4 > n) return;
-    uint32_t cnt = le32(b + p);
+    uint32_t cnt = tu_le32(b + p);
     p += 4;
     for (uint32_t i = 0; i < cnt && p + 4 <= n; i++) {
-        uint32_t l = le32(b + p);
+        uint32_t l = tu_le32(b + p);
         p += 4;
         if (p + l > n) break;
         const char *s = (const char *)b + p, *eq = memchr(s, '=', l);
@@ -160,33 +151,33 @@ static void vorbis_comments(const uint8_t *b, size_t n, tags_t *t)
 static off_t id3v2_size(int fd)
 {
     uint8_t h[10];
-    if (pread_all(fd, h, 10, 0) || memcmp(h, "ID3", 3)) return 0;
-    return 10 + synchsafe(h + 6) + ((h[5] & 0x10) ? 10 : 0);
+    if (tu_pread_all(fd, h, 10, 0) || memcmp(h, "ID3", 3)) return 0;
+    return 10 + tu_synchsafe(h + 6) + ((h[5] & 0x10) ? 10 : 0);
 }
 
 static int parse_flac(int fd, tags_t *t)
 {
     uint8_t h[4];
     off_t pos = id3v2_size(fd);
-    if (pread_all(fd, h, 4, pos) || memcmp(h, "fLaC", 4)) return -1;
+    if (tu_pread_all(fd, h, 4, pos) || memcmp(h, "fLaC", 4)) return -1;
     pos += 4;
     for (int guard = 0; guard < 256; guard++) {
-        if (pread_all(fd, h, 4, pos)) break;
+        if (tu_pread_all(fd, h, 4, pos)) break;
         int last = h[0] >> 7, type = h[0] & 0x7f;
         uint32_t len = ((uint32_t)h[1] << 16) | (h[2] << 8) | h[3];
         pos += 4;
         if (type == 0 && len >= 18) {
             uint8_t si[34];
-            if (pread_all(fd, si, 18, pos) == 0) {
+            if (tu_pread_all(fd, si, 18, pos) == 0) {
                 t->rate = ((uint32_t)si[10] << 12) | (si[11] << 4) | (si[12] >> 4);
                 t->ch = ((si[12] >> 1) & 7) + 1;
                 t->bits = (((si[12] & 1) << 4) | (si[13] >> 4)) + 1;
-                uint64_t total = ((uint64_t)(si[13] & 0xf) << 32) | be32(si + 14);
+                uint64_t total = ((uint64_t)(si[13] & 0xf) << 32) | tu_be32(si + 14);
                 if (t->rate) t->dur_ms = (uint32_t)(total * 1000 / t->rate);
             }
         } else if (type == 4 && len > 8 && len <= (1u << 20)) {
             uint8_t *b = malloc(len);
-            if (b && pread_all(fd, b, len, pos) == 0) vorbis_comments(b, len, t);
+            if (b && tu_pread_all(fd, b, len, pos) == 0) vorbis_comments(b, len, t);
             free(b);
         }
         pos += len;
@@ -196,46 +187,6 @@ static int parse_flac(int fd, tags_t *t)
 }
 
 /* ---- ID3v2 / MP3 */
-static void put_utf8(char *d, size_t n, size_t *o, unsigned c)
-{
-    char tmp[4];
-    int k;
-    if (c < 0x80) { tmp[0] = c; k = 1; }
-    else if (c < 0x800) { tmp[0] = 0xC0 | (c >> 6); tmp[1] = 0x80 | (c & 0x3F); k = 2; }
-    else if (c < 0x10000) { tmp[0] = 0xE0 | (c >> 12); tmp[1] = 0x80 | ((c >> 6) & 0x3F); tmp[2] = 0x80 | (c & 0x3F); k = 3; }
-    else { tmp[0] = 0xF0 | (c >> 18); tmp[1] = 0x80 | ((c >> 12) & 0x3F); tmp[2] = 0x80 | ((c >> 6) & 0x3F); tmp[3] = 0x80 | (c & 0x3F); k = 4; }
-    if (*o + k >= n) return;
-    memcpy(d + *o, tmp, k);
-    *o += k;
-}
-/* decode un champ texte ID3 (octet d'encodage + donnees) en UTF-8 */
-static void id3_text(const uint8_t *b, size_t n, char *dst, size_t dn)
-{
-    size_t o = 0;
-    dst[0] = 0;
-    if (n < 1) return;
-    int enc = b[0];
-    b++; n--;
-    if (enc == 0) { for (size_t i = 0; i < n && b[i]; i++) put_utf8(dst, dn, &o, b[i]); }
-    else if (enc == 3) { for (size_t i = 0; i < n && b[i]; i++) if (o + 1 < dn) dst[o++] = b[i]; }
-    else {
-        int le = enc == 1 ? 1 : 0;
-        size_t i = 0;
-        if (enc == 1 && n >= 2) { if (b[0] == 0xFF && b[1] == 0xFE) { le = 1; i = 2; } else if (b[0] == 0xFE && b[1] == 0xFF) { le = 0; i = 2; } }
-        for (; i + 1 < n; i += 2) {
-            unsigned u = le ? (b[i] | (b[i + 1] << 8)) : ((b[i] << 8) | b[i + 1]);
-            if (!u) break;
-            if (u >= 0xD800 && u < 0xDC00 && i + 3 < n) {
-                unsigned u2 = le ? (b[i + 2] | (b[i + 3] << 8)) : ((b[i + 2] << 8) | b[i + 3]);
-                u = 0x10000 + ((u - 0xD800) << 10) + (u2 - 0xDC00);
-                i += 2;
-            }
-            put_utf8(dst, dn, &o, u);
-        }
-    }
-    dst[o] = 0;
-}
-
 static const int BR1[16] = {0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0};
 static const int BR2[16] = {0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0};
 
@@ -257,13 +208,13 @@ static void mp3_duration(int fd, off_t start, off_t fsize, tags_t *t)
         t->bits = 16;
         ssize_t x = i + 4 + (mpeg1 ? (mono ? 17 : 32) : (mono ? 9 : 17));
         if (x + 12 < r && (!memcmp(b + x, "Xing", 4) || !memcmp(b + x, "Info", 4)) && (b[x + 7] & 1)) {
-            uint64_t frames = be32(b + x + 8);
+            uint64_t frames = tu_be32(b + x + 8);
             t->dur_ms = (uint32_t)(frames * spf * 1000 / rate);
             return;
         }
         ssize_t v = i + 4 + 32;
         if (v + 18 < r && !memcmp(b + v, "VBRI", 4)) {
-            uint64_t frames = be32(b + v + 14);
+            uint64_t frames = tu_be32(b + v + 14);
             t->dur_ms = (uint32_t)(frames * spf * 1000 / rate);
             return;
         }
@@ -276,20 +227,20 @@ static int parse_mp3(int fd, off_t fsize, tags_t *t)
 {
     uint8_t h[10];
     off_t audio_start = 0;
-    if (pread_all(fd, h, 10, 0) == 0 && !memcmp(h, "ID3", 3)) {
+    if (tu_pread_all(fd, h, 10, 0) == 0 && !memcmp(h, "ID3", 3)) {
         int ver = h[3];
-        uint32_t tsize = synchsafe(h + 6);
+        uint32_t tsize = tu_synchsafe(h + 6);
         off_t pos = 10, end = 10 + tsize;
         audio_start = end + ((h[5] & 0x10) ? 10 : 0);
         if (ver >= 3 && (h[5] & 0x40)) {
             uint8_t e[4];
-            if (pread_all(fd, e, 4, pos) == 0) pos += ver == 4 ? synchsafe(e) : be32(e) + 4;
+            if (tu_pread_all(fd, e, 4, pos) == 0) pos += ver == 4 ? tu_synchsafe(e) : tu_be32(e) + 4;
         }
         int hl = ver == 2 ? 6 : 10;
         while (pos + hl <= end) {
             uint8_t fh[10];
-            if (pread_all(fd, fh, hl, pos) || !fh[0]) break;
-            uint32_t sz = ver == 2 ? ((uint32_t)fh[3] << 16 | fh[4] << 8 | fh[5]) : ver == 4 ? synchsafe(fh + 4) : be32(fh + 4);
+            if (tu_pread_all(fd, fh, hl, pos) || !fh[0]) break;
+            uint32_t sz = ver == 2 ? ((uint32_t)fh[3] << 16 | fh[4] << 8 | fh[5]) : ver == 4 ? tu_synchsafe(fh + 4) : tu_be32(fh + 4);
             if (sz == 0 || pos + hl + sz > (off_t)end) break;
             char id[5] = {0};
             memcpy(id, fh, ver == 2 ? 3 : 4);
@@ -307,9 +258,9 @@ static int parse_mp3(int fd, off_t fsize, tags_t *t)
             else if (IS("TYE", "TYER") || (ver >= 4 && !strcmp(id, "TDRC"))) yr = 1;
             if ((dst || num || yr) && sz <= 1024) {
                 uint8_t buf[1024];
-                if (pread_all(fd, buf, sz, pos + hl) == 0) {
+                if (tu_pread_all(fd, buf, sz, pos + hl) == 0) {
                     char tmp[200];
-                    id3_text(buf, sz, tmp, sizeof tmp);
+                    tu_id3_text(buf, sz, tmp, sizeof tmp);
                     if (dst) { setf(dst, dn, tmp, strlen(tmp)); if (dst == t->genre) genre_norm(t->genre, sizeof t->genre); }
                     else if (yr) { if (!t->year) t->year = year_of(tmp); }
                     else if (num == 1) t->trackno = atoi(tmp);
@@ -321,14 +272,14 @@ static int parse_mp3(int fd, off_t fsize, tags_t *t)
     }
     if (!t->title[0]) {   /* ID3v1 */
         uint8_t v1[128];
-        if (fsize > 128 && pread_all(fd, v1, 128, fsize - 128) == 0 && !memcmp(v1, "TAG", 3)) {
+        if (fsize > 128 && tu_pread_all(fd, v1, 128, fsize - 128) == 0 && !memcmp(v1, "TAG", 3)) {
             char tmp[64];
             size_t o = 0;
-            for (int i = 3; i < 33 && v1[i]; i++) put_utf8(tmp, sizeof tmp, &o, v1[i]);
+            for (int i = 3; i < 33 && v1[i]; i++) tu_put_utf8(tmp, sizeof tmp, &o, v1[i]);
             tmp[o] = 0; setf(t->title, sizeof t->title, tmp, o);
-            o = 0; for (int i = 33; i < 63 && v1[i]; i++) put_utf8(tmp, sizeof tmp, &o, v1[i]);
+            o = 0; for (int i = 33; i < 63 && v1[i]; i++) tu_put_utf8(tmp, sizeof tmp, &o, v1[i]);
             tmp[o] = 0; setf(t->artist, sizeof t->artist, tmp, o);
-            o = 0; for (int i = 63; i < 93 && v1[i]; i++) put_utf8(tmp, sizeof tmp, &o, v1[i]);
+            o = 0; for (int i = 63; i < 93 && v1[i]; i++) tu_put_utf8(tmp, sizeof tmp, &o, v1[i]);
             tmp[o] = 0; setf(t->album, sizeof t->album, tmp, o);
             if (!t->year) { char y[5]; memcpy(y, v1 + 93, 4); y[4] = 0; t->year = year_of(y); }
             if (!t->genre[0] && v1[127] < 80) snprintf(t->genre, sizeof t->genre, "%s", ID3G[v1[127]]);
@@ -342,25 +293,25 @@ static int parse_mp3(int fd, off_t fsize, tags_t *t)
 static int parse_wav(int fd, off_t fsize, tags_t *t)
 {
     uint8_t h[12];
-    if (pread_all(fd, h, 12, 0) || memcmp(h, "RIFF", 4) || memcmp(h + 8, "WAVE", 4)) return -1;
+    if (tu_pread_all(fd, h, 12, 0) || memcmp(h, "RIFF", 4) || memcmp(h + 8, "WAVE", 4)) return -1;
     off_t pos = 12;
     uint32_t ba = 0, rate = 0;
     uint64_t dsz = 0;
     while (pos + 8 <= fsize) {
         uint8_t ch[8];
-        if (pread_all(fd, ch, 8, pos)) break;
-        uint32_t sz = le32(ch + 4);
+        if (tu_pread_all(fd, ch, 8, pos)) break;
+        uint32_t sz = tu_le32(ch + 4);
         if (!memcmp(ch, "fmt ", 4) && sz >= 16) {
             uint8_t f[16];
-            if (pread_all(fd, f, 16, pos + 8) == 0) { t->ch = f[2] | (f[3] << 8); rate = le32(f + 4); ba = f[12] | (f[13] << 8); t->bits = f[14] | (f[15] << 8); }
+            if (tu_pread_all(fd, f, 16, pos + 8) == 0) { t->ch = f[2] | (f[3] << 8); rate = tu_le32(f + 4); ba = f[12] | (f[13] << 8); t->bits = f[14] | (f[15] << 8); }
         } else if (!memcmp(ch, "data", 4)) {
             dsz = sz;
             if (pos + 8 + dsz > (uint64_t)fsize) dsz = fsize - pos - 8;
         } else if (!memcmp(ch, "LIST", 4) && sz > 12 && sz < 8192) {
             uint8_t *b = malloc(sz);
-            if (b && pread_all(fd, b, sz, pos + 8) == 0 && !memcmp(b, "INFO", 4)) {
+            if (b && tu_pread_all(fd, b, sz, pos + 8) == 0 && !memcmp(b, "INFO", 4)) {
                 for (size_t p = 4; p + 8 <= sz;) {
-                    uint32_t l = le32(b + p + 4);
+                    uint32_t l = tu_le32(b + p + 4);
                     if (p + 8 + l > sz) break;
                     const char *v = (const char *)b + p + 8;
                     if (!memcmp(b + p, "INAM", 4)) setf(t->title, sizeof t->title, v, strnlen(v, l));

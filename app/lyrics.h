@@ -14,3 +14,9 @@ int  lyr_parse(const char *text, size_t len, lyr_t *out);
 int  lyr_line_at(const lyr_t *l, uint32_t pos_ms);
 /* sans danger sur un lyr_t a zero ; le laisse a zero */
 void lyr_free(lyr_t *l);
+
+/* texte des paroles de l'etiquette du fichier (USLT MP3/WAV, LYRICS/UNSYNCEDLYRICS FLAC, sinon FFmpeg), format reconnu par le contenu.
+   UTF-8, NUL final, tronque a n-1 octets ; renvoie la longueur, 0 = aucune ou fichier illisible. */
+int  lyr_read_tag(const char *path, char *out, size_t n);
+/* lyr_read_tag dans un tampon LYR_MAX (tas) puis lyr_parse ; 0 = ok, -1 = rien (out a zero) */
+int  lyr_load(const char *path, lyr_t *out);

@@ -180,8 +180,285 @@ static void test_free_twice(void)
     lyr_free(&l);
 }
 
+/* ---------------------------------------------------------------- lecteurs d'etiquettes */
+#include "../ffdec.h"
+#include <unistd.h>
+
+static char ffd_path[512];
+static int ffd_calls;
+int ffd_lyrics(const char *path, char *out, size_t n)   /* bouchon : remplace ffdec.c */
+{
+    const char *s = "[00:01.00]a\n[00:02.00]b";
+    ffd_calls++;
+    snprintf(ffd_path, sizeof ffd_path, "%s", path);
+    if (strlen(s) + 1 > n) return 0;
+    strcpy(out, s);
+    return (int)strlen(s);
+}
+
+typedef struct { uint8_t *p; size_t n, cap; } B;
+static void bput(B *b, const void *d, size_t n)
+{
+    if (b->n + n > b->cap) { b->cap = (b->n + n) * 2; b->p = realloc(b->p, b->cap); }
+    if (n) memcpy(b->p + b->n, d, n);
+    b->n += n;
+}
+static void bb(B *b, int c) { uint8_t x = (uint8_t)c; bput(b, &x, 1); }
+static void bs(B *b, const char *s) { bput(b, s, strlen(s)); }
+static void bbe32(B *b, uint32_t v) { bb(b, v >> 24); bb(b, v >> 16); bb(b, v >> 8); bb(b, v); }
+static void ble32(B *b, uint32_t v) { bb(b, v); bb(b, v >> 8); bb(b, v >> 16); bb(b, v >> 24); }
+static void bsync(B *b, uint32_t v) { bb(b, (v >> 21) & 0x7f); bb(b, (v >> 14) & 0x7f); bb(b, (v >> 7) & 0x7f); bb(b, v & 0x7f); }
+
+/* trame ID3 v2.3 / v2.4 ; payload de plen octets */
+static void frame(B *t, int ver, const char *id, const void *pl, size_t plen)
+{
+    bs(t, id);
+    if (ver == 4) bsync(t, (uint32_t)plen); else bbe32(t, (uint32_t)plen);
+    bb(t, 0); bb(t, 0);
+    bput(t, pl, plen);
+}
+/* USLT : enc, lang, descripteur (desclen octets, terminateur compris), texte */
+static B uslt(int enc, const void *desc, size_t dl, const void *txt, size_t tl)
+{
+    B p = {0};
+    bb(&p, enc); bs(&p, "eng"); bput(&p, desc, dl); bput(&p, txt, tl);
+    return p;
+}
+static B id3tag(int ver, const B *frames)
+{
+    B t = {0};
+    bs(&t, "ID3"); bb(&t, ver); bb(&t, 0); bb(&t, 0); bsync(&t, (uint32_t)frames->n);
+    bput(&t, frames->p, frames->n);
+    return t;
+}
+/* fichier temporaire : $TMPDIR (ou /tmp) ; le chemin est dans path */
+static void wfile(char *path, size_t pn, const char *name, const B *b)
+{
+    const char *d = getenv("TMPDIR");
+    snprintf(path, pn, "%s/tlyr_%d_%s", d && *d ? d : "/tmp", (int)getpid(), name);
+    FILE *f = fopen(path, "wb");
+    if (f) { fwrite(b->p, 1, b->n, f); fclose(f); }
+}
+static int rd(const B *b, const char *name, char *out, size_t n)
+{
+    char path[600];
+    wfile(path, sizeof path, name, b);
+    int r = lyr_read_tag(path, out, n);
+    unlink(path);
+    return r;
+}
+static void bfree(B *b) { free(b->p); b->p = NULL; b->n = b->cap = 0; }
+
+/* un fichier mp3 : une trame TIT2 puis les trames donnees */
+static int mp3_read(int ver, const B *f1, const B *f2, const char *id, char *out, size_t n, int trunc)
+{
+    B fr = {0}, t;
+    B tit = {0}; bb(&tit, 0); bs(&tit, "Song");
+    frame(&fr, ver, "TIT2", tit.p, tit.n);
+    if (f1) frame(&fr, ver, id, f1->p, f1->n);
+    if (f2) frame(&fr, ver, id, f2->p, f2->n);
+    t = id3tag(ver, &fr);
+    if (trunc) t.n -= (size_t)trunc;
+    int r = rd(&t, "a.mp3", out, n);
+    bfree(&fr); bfree(&t); bfree(&tit);
+    return r;
+}
+
+static void test_uslt_latin1(void)
+{
+    char out[256];
+    B p = uslt(0, "\0", 1, "Caf\xE9\nline2", 10);
+    int r = mp3_read(3, &p, NULL, "USLT", out, sizeof out, 0);
+    CHECK(r == (int)strlen("Caf\xC3\xA9\nline2") && !strcmp(out, "Caf\xC3\xA9\nline2"));
+    bfree(&p);
+}
+
+static void test_uslt_utf16_bom(void)
+{
+    char out[256];
+    /* BOM FF FE, descripteur « d » + 00 00 ; texte BOM + ド(30C9) ア(30A2) */
+    B p = uslt(1, "\xFF\xFE" "d\0\0\0", 6, "\xFF\xFE\xC9\x30\xA2\x30", 6);
+    int r = mp3_read(3, &p, NULL, "USLT", out, sizeof out, 0);
+    CHECK(r == 6 && !strcmp(out, "\xE3\x83\x89\xE3\x82\xA2"));
+    bfree(&p);
+}
+
+static void test_uslt_utf16be(void)
+{
+    char out[256];
+    /* enc 2 : sans BOM, grand-boutiste ; T o U+00F4 i */
+    B p = uslt(2, "\0\0", 2, "\0T\0o\0\xF4\0i", 8);
+    int r = mp3_read(3, &p, NULL, "USLT", out, sizeof out, 0);
+    CHECK(r == 5 && !strcmp(out, "To\xC3\xB4i"));
+    bfree(&p);
+}
+
+static void test_uslt_utf8_v24(void)
+{
+    char out[256];
+    B p = uslt(3, "x\0", 2, "T\xC3\xB4i\nok", 7);
+    int r = mp3_read(4, &p, NULL, "USLT", out, sizeof out, 0);
+    CHECK(r == 7 && !strcmp(out, "T\xC3\xB4i\nok"));
+    bfree(&p);
+}
+
+static void test_uslt_first_wins(void)
+{
+    char out[256];
+    B a = uslt(3, "\0", 1, "first", 5), b = uslt(3, "\0", 1, "second", 6);
+    int r = mp3_read(3, &a, &b, "USLT", out, sizeof out, 0);
+    CHECK(r == 5 && !strcmp(out, "first"));
+    bfree(&a); bfree(&b);
+}
+
+static void test_uslt_truncated(void)
+{
+    char out[256];
+    B p = uslt(3, "\0", 1, "some lyrics text", 16);
+    /* fichier coupe au milieu de la trame : la taille de trame depasse le fichier */
+    CHECK(mp3_read(3, &p, NULL, "USLT", out, sizeof out, 8) == 0);
+    /* trame plus grande que l'etiquette : on forge la taille */
+    B fr = {0}, t;
+    bs(&fr, "USLT"); bbe32(&fr, 0x7fffff); bb(&fr, 0); bb(&fr, 0); bput(&fr, p.p, p.n);
+    t = id3tag(3, &fr);
+    CHECK(rd(&t, "b.mp3", out, sizeof out) == 0);
+    bfree(&fr); bfree(&t);
+    /* descripteur sans terminateur */
+    B q = uslt(0, "abc", 3, "", 0);
+    CHECK(mp3_read(3, &q, NULL, "USLT", out, sizeof out, 0) == 0);
+    bfree(&p); bfree(&q);
+}
+
+static void vc_add(B *b, const char *kv) { ble32(b, (uint32_t)strlen(kv)); bs(b, kv); }
+/* fLaC + STREAMINFO + VORBIS_COMMENT (dernier) avec les commentaires donnes */
+static B flac(const char *const *kv, int nkv, int fake_len)
+{
+    B v = {0}, f = {0};
+    ble32(&v, 3); bs(&v, "vnd"); ble32(&v, (uint32_t)nkv);
+    for (int i = 0; i < nkv; i++) vc_add(&v, kv[i]);
+    bs(&f, "fLaC");
+    bb(&f, 0); bb(&f, 0); bb(&f, 0); bb(&f, 34);
+    for (int i = 0; i < 34; i++) bb(&f, 0);
+    size_t len = fake_len ? (size_t)fake_len : v.n;
+    bb(&f, 0x80 | 4); bb(&f, len >> 16); bb(&f, len >> 8); bb(&f, len);
+    bput(&f, v.p, v.n);
+    bfree(&v);
+    return f;
+}
+
+static void test_flac_lyrics(void)
+{
+    char out[256];
+    const char *both[] = {"TITLE=t", "UNSYNCEDLYRICS=u", "lyrics=L"};
+    B f = flac(both, 3, 0);
+    CHECK(rd(&f, "a.flac", out, sizeof out) == 1 && !strcmp(out, "L"));
+    bfree(&f);
+    const char *only[] = {"UNSYNCEDLYRICS=u"};
+    f = flac(only, 1, 0);
+    CHECK(rd(&f, "b.flac", out, sizeof out) == 1 && !strcmp(out, "u"));
+    bfree(&f);
+    const char *none[] = {"TITLE=t"};
+    f = flac(none, 1, 0);
+    CHECK(rd(&f, "c.flac", out, sizeof out) == 0);
+    bfree(&f);
+}
+
+static void test_flac_after_id3(void)
+{
+    char out[256];
+    const char *kv[] = {"LYRICS=after"};
+    B f = flac(kv, 1, 0), t = {0}, all = {0};
+    bs(&t, "ID3"); bb(&t, 3); bb(&t, 0); bb(&t, 0); bsync(&t, 100);
+    for (int i = 0; i < 100; i++) bb(&t, 0);
+    bput(&all, t.p, t.n); bput(&all, f.p, f.n);
+    CHECK(rd(&all, "d.flac", out, sizeof out) == 5 && !strcmp(out, "after"));
+    bfree(&f); bfree(&t); bfree(&all);
+}
+
+static void test_flac_block_past_eof(void)
+{
+    char out[256];
+    const char *kv[] = {"LYRICS=x"};
+    B f = flac(kv, 1, 5000);
+    CHECK(rd(&f, "e.flac", out, sizeof out) == 0);
+    bfree(&f);
+}
+
+static void test_wav_id3_chunk(void)
+{
+    char out[256];
+    B p = uslt(3, "\0", 1, "wav lyrics", 10), fr = {0}, t, w = {0};
+    frame(&fr, 3, "USLT", p.p, p.n);
+    t = id3tag(3, &fr);
+    bs(&w, "RIFF"); ble32(&w, 0); bs(&w, "WAVE");
+    bs(&w, "fmt "); ble32(&w, 16); for (int i = 0; i < 16; i++) bb(&w, 0);
+    bs(&w, "id3 "); ble32(&w, (uint32_t)t.n); bput(&w, t.p, t.n);
+    if (t.n & 1) bb(&w, 0);
+    bs(&w, "data"); ble32(&w, 0);
+    CHECK(rd(&w, "a.wav", out, sizeof out) == 10 && !strcmp(out, "wav lyrics"));
+    bfree(&w);
+    bs(&w, "RIFF"); ble32(&w, 0); bs(&w, "WAVE");
+    bs(&w, "fmt "); ble32(&w, 16); for (int i = 0; i < 16; i++) bb(&w, 0);
+    bs(&w, "data"); ble32(&w, 0);
+    CHECK(rd(&w, "b.wav", out, sizeof out) == 0);
+    bfree(&w); bfree(&p); bfree(&fr); bfree(&t);
+}
+
+static void test_truncate_cap(void)
+{
+    static char out[LYR_MAX];
+    size_t big = 100000;
+    char *txt = malloc(big);
+    memset(txt, 'a', big);
+    B p = uslt(3, "\0", 1, txt, big);
+    int r = mp3_read(3, &p, NULL, "USLT", out, sizeof out, 0);
+    CHECK(r == LYR_MAX - 1 && out[LYR_MAX - 1] == 0 && out[LYR_MAX - 2] == 'a');
+    bfree(&p); free(txt);
+}
+
+static void test_ffmpeg_dispatch(void)
+{
+    char path[600];
+    B f = {0};
+    bput(&f, "\0\0\0\x18" "ftypM4A ", 12);
+    bput(&f, "\0\0\0\0\0\0\0\0", 8);
+    wfile(path, sizeof path, "x.m4a", &f);
+    lyr_t l;
+    ffd_calls = 0;
+    CHECK(lyr_load(path, &l) == 0);
+    CHECK(ffd_calls == 1 && !strcmp(ffd_path, path));
+    CHECK(l.synced == 1 && l.n == 2);
+    lyr_free(&l);
+    unlink(path);
+    bfree(&f);
+}
+
+static void test_missing_file(void)
+{
+    char out[64] = "x";
+    lyr_t l;
+    ffd_calls = 0;
+    CHECK(lyr_read_tag("/nonexistent/dir/none.mp3", out, sizeof out) == 0);
+    CHECK(lyr_load("/nonexistent/dir/none.mp3", &l) == -1);
+    CHECK(l.n == 0 && l.lines == NULL && l.buf == NULL);
+    CHECK(ffd_calls == 0);
+}
+
 int main(void)
 {
+    test_uslt_latin1();
+    test_uslt_utf16_bom();
+    test_uslt_utf16be();
+    test_uslt_utf8_v24();
+    test_uslt_first_wins();
+    test_uslt_truncated();
+    test_flac_lyrics();
+    test_flac_after_id3();
+    test_flac_block_past_eof();
+    test_wav_id3_chunk();
+    test_truncate_cap();
+    test_ffmpeg_dispatch();
+    test_missing_file();
     test_synced_basic();
     test_multi_tags();
     test_time_formats();

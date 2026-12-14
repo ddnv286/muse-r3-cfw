@@ -23,4 +23,5 @@ unsigned ffd_read(ffd_t *d, int *out, unsigned n);                 /* trames ste
 unsigned ffd_raw(ffd_t *d);                                        /* DSD sans conversion : renvoie l'horloge DSD (Hz), 0 si impossible */
 void     ffd_seek(ffd_t *d, uint64_t frame);
 void     ffd_close(ffd_t *d);
+int      ffd_lyrics(const char *path, char *out, size_t n);        /* paroles des etiquettes FFmpeg : UTF-8, NUL final, tronque a n-1 ; longueur, 0 = aucune */
 #endif
