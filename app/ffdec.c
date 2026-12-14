@@ -382,5 +382,37 @@ void ffd_seek(ffd_t *d, uint64_t frame)
     }
 }
 
-/* provisoire : remplace par la lecture des etiquettes FFmpeg (tache 3) */
-int ffd_lyrics(const char *path, char *out, size_t n) { (void)path; (void)out; (void)n; return 0; }
+/* premiere valeur non vide de la cle k (prefixe, ex. lyrics-eng) : conteneur d'abord, puis chaque flux */
+static const char *lyr_find(AVFormatContext *fc, const char *k)
+{
+    for (unsigned i = 0; i <= fc->nb_streams; i++) {
+        const AVDictionary *d = i == 0 ? fc->metadata : fc->streams[i - 1]->metadata;
+        const AVDictionaryEntry *e = NULL;
+        while (d && (e = av_dict_get(d, k, e, AV_DICT_IGNORE_SUFFIX)))
+            if (e->value && e->value[0]) return e->value;
+    }
+    return NULL;
+}
+
+/* paroles des formats lus par FFmpeg (m4a, ogg, ape, wma, dsf...) : metadonnees seules, sans analyse des flux */
+int ffd_lyrics(const char *path, char *out, size_t n)
+{
+    if (!out || n == 0) return 0;
+    out[0] = 0;
+    AVFormatContext *fc = open_fc(path, 0);
+    if (!fc) return 0;
+    const char *v = lyr_find(fc, "lyrics");
+    if (!v) v = lyr_find(fc, "unsyncedlyrics");
+    size_t len = 0;
+    if (v) {
+        len = strlen(v);
+        if (len > n - 1) {
+            len = n - 1;
+            while (len > 0 && ((unsigned char)v[len] & 0xC0) == 0x80) len--;   /* ne pas couper un caractere UTF-8 */
+        }
+        memcpy(out, v, len);
+        out[len] = 0;
+    }
+    avformat_close_input(&fc);
+    return (int)len;
+}
