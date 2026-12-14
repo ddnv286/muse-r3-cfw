@@ -774,3 +774,4 @@ Activé pour Navidrome|On, for Navidrome|An, für Navidrome|Activado para Navidr
 Le serveur VPN ne répond pas|The VPN server does not answer|Der VPN-Server antwortet nicht|El servidor VPN no responde|Il server VPN non risponde|De VPN-server antwoordt niet|VPN 服务器无响应|VPN サーバーが応答しません
 Le serveur VPN refuse la clé|The VPN server rejects the key|Der VPN-Server lehnt den Schlüssel ab|El servidor VPN rechaza la clave|Il server VPN rifiuta la chiave|De VPN-server weigert de sleutel|VPN 服务器拒绝密钥|VPN サーバーが鍵を拒否しました
 VPN joint, Navidrome muet|VPN up, Navidrome silent|VPN steht, Navidrome stumm|VPN activa, Navidrome mudo|VPN attiva, Navidrome muto|VPN actief, Navidrome stil|VPN 已连接，Navidrome 无响应|VPN 接続済み、Navidrome 応答なし
+Pas de paroles|No lyrics|Kein Liedtext|Sin letra|Nessun testo|Geen songtekst|无歌词|歌詞なし

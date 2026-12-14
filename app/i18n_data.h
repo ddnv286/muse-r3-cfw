@@ -1,6 +1,6 @@
 /* i18n_data.h : GENERE par tools/gen_i18n.py depuis i18n/strings.txt : ne pas editer. */
 typedef struct { const char *k, *v[7]; } i18n_row_t;      /* v : en, de, es, it, nl, zh, ja */
-#define I18N_N 773
+#define I18N_N 774
 static const i18n_row_t I18N[I18N_N] = {
   {"  ›  Genres", {"  ›  Genres", "  ›  Genres", "  ›  Géneros", "  ›  Generi", "  ›  Genres", "  ›  流派", "  ›  ジャンル"}},
   {"  ›  Pays", {"  ›  Countries", "  ›  Länder", "  ›  Países", "  ›  Paesi", "  ›  Landen", "  ›  国家", "  ›  国"}},
@@ -515,6 +515,7 @@ static const i18n_row_t I18N[I18N_N] = {
   {"Par titre d'album", {"By album title", "Nach Albumtitel", "Por título de álbum", "Per titolo dell'album", "Op albumtitel", "按专辑名称", "アルバム名順"}},
   {"Paris, Berlin, Rome", {"Paris, Berlin, Rome", "Paris, Berlin, Rom", "París, Berlín, Roma", "Parigi, Berlino, Roma", "Parijs, Berlijn, Rome", "巴黎、柏林、罗马", "パリ、ベルリン、ローマ"}},
   {"Pas de carte SD", {"No SD card", "Keine SD-Karte", "Sin tarjeta SD", "Nessuna scheda SD", "Geen SD-kaart", "没有 SD 卡", "SDカードがありません"}},
+  {"Pas de paroles", {"No lyrics", "Kein Liedtext", "Sin letra", "Nessun testo", "Geen songtekst", "无歌词", "歌詞なし"}},
   {"Pas de réponse · toucher pour réessayer", {"No answer · tap to retry", "Keine Antwort · antippen", "Sin respuesta · toca para reintentar", "Nessuna risposta · tocca", "Geen antwoord · tik opnieuw", "无响应 · 点按重试", "応答なし · タップで再試行"}},
   {"Pas de wireguard.conf sur la carte", {"No wireguard.conf on the card", "Keine wireguard.conf auf der Karte", "Sin wireguard.conf en la tarjeta", "Manca wireguard.conf sulla scheda", "Geen wireguard.conf op de kaart", "卡上没有 wireguard.conf", "カードに wireguard.conf がありません"}},
   {"Pas encore synchronisée", {"Not synchronised yet", "Noch nicht synchronisiert", "Aún sin sincronizar", "Non ancora sincronizzata", "Nog niet gesynchroniseerd", "尚未同步", "未同期"}},

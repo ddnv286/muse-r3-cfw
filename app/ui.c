@@ -23,6 +23,7 @@
 #include "i18n.h"
 #include "wg.h"
 #include "wgapp.h"
+#include "lyrics.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -75,11 +76,13 @@ enum {
     A_NAV_RADIO, A_RAD_BACK, A_RAD_GRP0, A_RAD_GRP1, A_RAD_GRP2, A_RAD_GRP3, A_RAD_LEAVE,
     A_RAD_EXPLORE, A_RAD_LIKED, A_RB_FLAC, A_RB_KBPS, A_NP_LIST, A_LIKE, A_TIMER, A_EQ_MAGIC, A_NP_BACK, A_RESUME, A_JM_DL, A_JM_SORT, A_NP_DL,
     A_RQ_OPEN, A_RSHOW_OPEN, A_RSHOW0, A_RSHOW1, A_RSHOW2, A_RSHOW3, A_RSHOW4, A_LANG_OPEN, A_NB_M, A_NB_P, A_CC_M, A_CC_P, A_CC_CLEAR, A_DL_DIR, A_BT_CODEC,
+    A_LYRICS = 200,                                    /* A_BT_CODEC vaut deja 99 : place libre entre A_BTN0 + BT_MAX (150) et A_RG0 */
     A_WFN0 = 100, A_BTN0 = 140, A_TZ0 = 120, A_RG0 = 220, A_PRE0 = 230, A_LANG0 = 240, A_LANG_LAST = A_LANG0 + LANG_N - 1, A_SRC0 = 260, A_AZ0 = 300, A_SH0 = 450, A_KEY0 = 500
 };
 enum { SA_URL = SRC_N, SA_USER, SA_PASS, SA_TEST, SA_JMKEY, SA_OPEN, SA_NPFAV, SA_N };     /* A_SRC0 + ... */
 
 _Static_assert(A_BT_CODEC < A_WFN0, "identifiants d'action : A_WFN0 est reserve");
+_Static_assert(A_LYRICS >= A_BTN0 + 10 && A_LYRICS < A_RG0, "identifiants d'action : A_LYRICS hors des plages A_BTN0..A_RG0");
 typedef struct vlist {
     lv_obj_t *obj, *spacer, *row[POOL];
     int idx[POOL], n;
@@ -104,6 +107,7 @@ static lib_t *lib;
 static model_t stk[8];
 static int depth, tab, tab_scroll[4];
 static lv_obj_t *n_mg, *n_mg_bg, *n_mg_on, *n_mg_off;                           /* egaliseur magique (ecran de lecture) */
+static lv_obj_t *n_ly, *n_ly_bg, *n_ly_ic, *ly_ov, *ly_list;                    /* paroles (ecran de lecture) : bouton, voile sur la pochette, lignes */
 static lv_obj_t *l_load, *l_dl_btn, *l_sort_chip, *l_sort_lb, *l_sort_ar, *l_dlp, *l_dlp_t, *n_dl, *n_dl_t;      /* Jamendo (ui_jm.inc) */
 static astatus_t cur;
 static unsigned seen_rev = (unsigned)-1;
@@ -187,6 +191,10 @@ static int plrm_k;                                        /* feuille d'une playl
 static lv_obj_t *n_fav, *n_fav_bg, *n_fav_ic, *n_fav_on;
 static void eq_magic_refresh(void);
 static void eq_magic_track(void);
+static void lyr_track(void);
+static void lyr_toggle(void);
+static void lyr_tick(uint32_t pos_ms);
+static void lyr_ov_build(void);
 static void eq_act(int id);
 static lv_obj_t *scr_flt, *scr_out, *set_flt_val, *set_out_val;
 static void flt_refresh(void);
@@ -3673,6 +3681,7 @@ static void refresh_state(int full)
         if (b[0]) lv_obj_clear_flag(n_fmt, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(n_fmt, LV_OBJ_FLAG_HIDDEN);
         cover_show();
         vl_update(&vl, 1);
+        lyr_track();
     }
     queue_sync(0);
     if (!cur.radio && lib_is_online(cur.path)) {          /* etat du reseau : ligne de format */
@@ -3744,7 +3753,7 @@ static void tick_cb(lv_timer_t *t)
     }
     lv_obj_t *act = lv_screen_active();
     int per = s.dur_ms ? (int)((uint64_t)s.pos_ms * 1000 / s.dur_ms) : 0;
-    if (act == scr_np && !seeking) { lv_slider_set_value(n_slider, per, LV_ANIM_OFF); times_set(n_t0, n_t1, s.pos_ms, s.dur_ms); }
+    if (act == scr_np && !seeking) { lv_slider_set_value(n_slider, per, LV_ANIM_OFF); times_set(n_t0, n_t1, s.pos_ms, s.dur_ms); lyr_tick(s.pos_ms); }
     else if (act == scr_home && !seeking) { lv_slider_set_value(h_slider, per, LV_ANIM_OFF); times_set(h_t0, h_t1, s.pos_ms, s.dur_ms); }
     else if (act == scr_lib) lv_bar_set_value(l_mini_bar, per, LV_ANIM_OFF);
     else if (act == scr_set) settings_refresh();
@@ -3849,6 +3858,7 @@ static void act_cb(lv_event_t *e)
     case A_JM_SORT: jm_sort_page(); break;
     case A_NP_DL: np_dl(); break;
     case A_EQ_MAGIC: eq_magic_act(); break;
+    case A_LYRICS: lyr_toggle(); break;
     case A_ED_DONE: ed_done(); break;
     case A_ED_MENU: ed_menu(); break;
     case A_PL_NEW: cx_clear(); name_open(NM_NEW, ""); break;
@@ -4129,6 +4139,19 @@ static void build_np(void)
             if (k) n_mg_on = o; else n_mg_off = o;
         }
     }
+    /* paroles : affiche les paroles de l'etiquette sur la pochette (disque d'accent = affichees ; icone estompee = la piste n'en a pas).
+     * Icone : trois lignes de texte et une croche ; couleurs posees par lyr_btn_refresh */
+    n_ly = tap(scr_np, SW - 52, SB_H + 156, 52, 48, -1, 24, A_LYRICS);
+    n_ly_bg = fbox(n_ly, 6, 4, 40, 40, F_ACC, LV_RADIUS_CIRCLE);
+    lv_obj_add_flag(n_ly_bg, LV_OBJ_FLAG_HIDDEN);
+    {
+        static const pt_t lb1[] = {{3, 5}, {14, 5}}, lb2[] = {{3, 10}, {14, 10}}, lb3[] = {{3, 15}, {10, 15}};
+        static const pt_t lst[] = {{23, 7}, {20, 4}, {20, 18}}, lhd[] = {{16, 18}, {18, 18}};
+        n_ly_ic = obj(n_ly, 14, 12, 24, 24);
+        poly(n_ly_ic, lb1, 2, 2, T_TX); poly(n_ly_ic, lb2, 2, 2, T_TX); poly(n_ly_ic, lb3, 2, 2, T_TX);
+        poly(n_ly_ic, lst, 3, 2, T_TX); poly(n_ly_ic, lhd, 2, 5, T_TX);
+    }
+    lv_obj_add_flag(n_ly, LV_OBJ_FLAG_HIDDEN);                       /* montre par lyr_track (pistes locales seulement) */
     n_dl = tap(scr_np, 0, SB_H + 104, 52, 48, -1, 24, A_NP_DL);        /* sous le coeur ; remonte a sa place s'il n'y en a pas */
     n_dl_t = ico(n_dl, LV_SYMBOL_DOWNLOAD, S20, T_TX2, 0, 0, 52, 48);
     lv_obj_add_flag(n_dl, LV_OBJ_FLAG_HIDDEN);
@@ -4176,6 +4199,7 @@ static void build_np(void)
     heart(n_like_b, 12, 16, T_TX, &n_like_ic);
     heart(n_like_b, 12, 16, T_ON, &n_like_on);
     lv_obj_add_flag(n_like_b, LV_OBJ_FLAG_HIDDEN);
+    lyr_ov_build();                                             /* en dernier : au-dessus de la pochette et de ses coins */
 }
 
 static lv_obj_t *card(lv_obj_t *p, int y, int h) { return fbox(p, 12, y, 336, h, F_SF, 14); }
@@ -4273,6 +4297,161 @@ static void eq_magic_act(void)
     app_save_req();
     eq_magic_refresh();
     if (lv_screen_active() == scr_eq) eq_refresh();
+}
+/* ====================================================================== paroles (ecran de lecture)
+ * Lues a chaque changement de piste locale (le bouton dit s'il y en a). Le mode n'est pas memorise : coupe a chaque demarrage.
+ * Les etiquettes pointent dans lyr.buf (texte statique) : on les detruit toujours avant lyr_free (lyr_drop). */
+#define LYR_HOLD_MS 3000                                   /* apres un toucher de la liste : pas de defilement automatique */
+static lyr_t lyr;
+static char lyr_path[400];                                 /* piste dont viennent les paroles chargees ("" : aucune) */
+static int lyr_on;                                         /* mode paroles (bouton) ; reste actif sur une piste sans paroles */
+static int lyr_cur = -2;                                   /* ligne en surbrillance ; -1 avant la premiere ; -2 : a recaler sans animation */
+static int lyr_pend;                                       /* recentrage differe par un toucher */
+static int lyr_hold;                                       /* toucher recent : lyr_hold_t = son instant (lv_tick) */
+static uint32_t lyr_hold_t;
+static lv_style_t ly_st;                                   /* style commun des lignes */
+static int lyr_held(void)
+{
+    if (lyr_hold && lv_tick_elaps(lyr_hold_t) >= LYR_HOLD_MS) lyr_hold = 0;      /* difference de tics : sans souci de debordement */
+    return lyr_hold;
+}
+static void lyr_touch_cb(lv_event_t *e)
+{
+    (void)e;
+    lyr_hold = 1;
+    lyr_hold_t = lv_tick_get();
+    lyr_pend = 1;
+}
+/* oublie les paroles : etiquettes d'abord (elles pointent dans lyr.buf), puis le texte */
+static void lyr_drop(void)
+{
+    if (ly_list) lv_obj_clean(ly_list);
+    lyr_free(&lyr);
+    lyr_path[0] = 0;
+    lyr_cur = -2; lyr_pend = 0; lyr_hold = 0;
+}
+static void lyr_line_opa(int i, lv_opa_t o)
+{
+    lv_obj_t *l = i >= 0 ? lv_obj_get_child(ly_list, i) : NULL;
+    if (l) lv_obj_set_style_text_opa(l, o, 0);
+}
+/* place le centre de la ligne i (0 avant la premiere) au centre de la liste */
+static void lyr_scroll(int i, lv_anim_enable_t anim)
+{
+    lv_obj_t *l = lv_obj_get_child(ly_list, i < 0 ? 0 : i);
+    if (!l) return;
+    lv_obj_update_layout(ly_list);
+    lv_area_t a, b;
+    lv_obj_get_coords(l, &a);
+    lv_obj_get_coords(ly_list, &b);
+    int32_t y = (a.y1 + a.y2) / 2 - b.y1 + lv_obj_get_scroll_y(ly_list) - lv_obj_get_height(ly_list) / 2;
+    lv_obj_scroll_to_y(ly_list, y, anim);
+}
+static void lyr_btn_refresh(void)
+{
+    int has = lyr.n > 0, act = has && lyr_on;
+    int n = (int)lv_obj_get_child_count(n_ly_ic);
+    vis(n_ly_bg, act);
+    for (int k = 0; k < n; k++) theme_text(lv_obj_get_child(n_ly_ic, k), act ? T_ON : has ? T_TX : T_TX2);
+    lv_obj_set_style_opa(n_ly_ic, has ? LV_OPA_COVER : LV_OPA_40, 0);
+}
+/* une etiquette par ligne ; synchronisees : marges verticales d'une demi-liste pour pouvoir centrer la premiere et la derniere ligne */
+static void lyr_render(void)
+{
+    double t0 = mono();
+    int pv = lyr.synced ? COVER_PX / 2 : 12;
+    lv_obj_clean(ly_list);
+    lv_obj_set_style_pad_top(ly_list, pv, 0);
+    lv_obj_set_style_pad_bottom(ly_list, pv, 0);
+    for (int i = 0; i < lyr.n; i++) {
+        lv_obj_t *l = lv_label_create(ly_list);
+        lv_obj_remove_style_all(l);
+        lv_obj_add_style(l, &ly_st, 0);
+        if (lyr.synced) lv_obj_set_style_text_opa(l, LV_OPA_50, 0);
+        lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+        lv_label_set_text_static(l, lyr.lines[i].text ? lyr.lines[i].text : "");
+    }
+    lyr_cur = -2; lyr_pend = 0; lyr_hold = 0;
+    if (lyr.synced) lyr_tick(cur.pos_ms);
+    else lv_obj_scroll_to_y(ly_list, 0, LV_ANIM_OFF);
+    L("paroles : %d lignes affichees en %d ms", lyr.n, (int)((mono() - t0) * 1000 + 0.5));
+}
+/* voile visible si le mode est actif et la piste a des paroles ; sinon cache (le mode reste actif) */
+static void lyr_show(void)
+{
+    int on = lyr_on && lyr.n > 0;
+    vis(ly_ov, on);
+    if (!on) { lyr_pend = 0; lyr_hold = 0; return; }
+    if (!lv_obj_get_child_count(ly_list)) lyr_render();
+    else if (lyr.synced) { lyr_line_opa(lyr_cur, LV_OPA_50); lyr_cur = -2; lyr_tick(cur.pos_ms); }    /* reouverture : recaler sans animation */
+}
+/* nouvelle piste (refresh_state) : jamais les paroles de la precedente. Radio, en ligne, rien : bouton et voile caches */
+static void lyr_track(void)
+{
+    int local = !cur.radio && cur.path[0] && !lib_is_online(cur.path);
+    lyr_drop();
+    if (local) {
+        double t0 = mono();
+        int r = lyr_load(cur.path, &lyr);
+        snprintf(lyr_path, sizeof lyr_path, "%s", cur.path);
+        L("paroles : %s -> %s, %d lignes, %d ms", cur.path, r ? "aucune" : lyr.synced ? "synchronisees" : "texte", lyr.n, (int)((mono() - t0) * 1000 + 0.5));
+    }
+    vis(n_ly, local);
+    lyr_btn_refresh();
+    lyr_show();
+}
+static void lyr_toggle(void)
+{
+    if (lyr.n <= 0) { ui_toast(tr("Pas de paroles")); return; }
+    lyr_on = !lyr_on;
+    lyr_show();
+    lyr_btn_refresh();
+}
+/* tic de l'ecran de lecture : ligne en cours ; defilement anime vers la ligne suivante seulement, saut sinon (avance, retour, nouvelle piste) */
+static void lyr_tick(uint32_t pos_ms)
+{
+    if (!ly_ov || lv_obj_has_flag(ly_ov, LV_OBJ_FLAG_HIDDEN) || !lyr.synced) return;
+    if (strcmp(lyr_path, cur.path)) { lyr_track(); return; }                 /* piste changee sans passer par refresh_state */
+    int i = lyr_line_at(&lyr, pos_ms), prev = lyr_cur;
+    if (i != prev) {
+        lyr_line_opa(prev, LV_OPA_50);
+        lyr_line_opa(i, LV_OPA_COVER);
+        lyr_cur = i;
+        if (lyr_held()) lyr_pend = 1;
+        else { lyr_scroll(i, prev != -2 && i == prev + 1 ? LV_ANIM_ON : LV_ANIM_OFF); lyr_pend = 0; }
+    } else if (lyr_pend && !lyr_held()) {                                    /* fin de la pause apres un toucher : retour a la ligne en cours */
+        lyr_scroll(i, LV_ANIM_ON);
+        lyr_pend = 0;
+    }
+}
+/* voile noir sur la pochette (memes position, taille et coins), liste deroulante des lignes ; un geste n'y quitte pas l'ecran */
+static void lyr_ov_build(void)
+{
+    lv_style_init(&ly_st);
+    lv_style_set_text_font(&ly_st, f16);
+    lv_style_set_text_color(&ly_st, lv_color_white());
+    lv_style_set_text_align(&ly_st, LV_TEXT_ALIGN_CENTER);
+    lv_style_set_width(&ly_st, COVER_PX - 24);
+    lv_style_set_height(&ly_st, LV_SIZE_CONTENT);
+    ly_ov = obj(scr_np, 56, SB_H + 4, COVER_PX, COVER_PX);
+    lv_obj_set_style_bg_color(ly_ov, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(ly_ov, LV_OPA_60, 0);
+    lv_obj_set_style_radius(ly_ov, 14, 0);
+    lv_obj_clear_flag(ly_ov, LV_OBJ_FLAG_GESTURE_BUBBLE);
+    ly_list = obj(ly_ov, 0, 0, COVER_PX, COVER_PX);
+    lv_obj_add_flag(ly_list, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_clear_flag(ly_list, LV_OBJ_FLAG_GESTURE_BUBBLE);
+    lv_obj_set_scroll_dir(ly_list, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(ly_list, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_set_style_pad_hor(ly_list, 12, 0);
+    lv_obj_set_style_pad_ver(ly_list, 12, 0);
+    lv_obj_set_style_pad_row(ly_list, 8, 0);
+    lv_obj_set_flex_flow(ly_list, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(ly_list, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_add_event_cb(ly_list, lyr_touch_cb, LV_EVENT_PRESSED, NULL);
+    lv_obj_add_event_cb(ly_list, lyr_touch_cb, LV_EVENT_PRESSING, NULL);
+    lv_obj_add_event_cb(ly_list, lyr_touch_cb, LV_EVENT_RELEASED, NULL);        /* long glisser : la pause compte depuis le lacher */
+    lv_obj_add_flag(ly_ov, LV_OBJ_FLAG_HIDDEN);
 }
 static void rg_refresh(void)
 {
