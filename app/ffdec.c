@@ -394,13 +394,17 @@ static const char *lyr_find(AVFormatContext *fc, const char *k)
     return NULL;
 }
 
-/* paroles des formats lus par FFmpeg (m4a, ogg, ape, wma, dsf...) : metadonnees seules, sans analyse des flux */
+/* paroles des formats lus par FFmpeg (m4a, ogg, ape, wma, dsf...) : metadonnees seules, sans analyse des flux.
+   Fil d'interface : la sonde de format est bornee AVANT l'ouverture (open_fc ne la regle qu'apres). */
 int ffd_lyrics(const char *path, char *out, size_t n)
 {
     if (!out || n == 0) return 0;
     out[0] = 0;
-    AVFormatContext *fc = open_fc(path, 0);
+    AVFormatContext *fc = avformat_alloc_context();
     if (!fc) return 0;
+    fc->format_probesize = 65536;
+    fc->probesize = 65536;
+    if (avformat_open_input(&fc, path, NULL, NULL) < 0) return 0;   /* fc libere par FFmpeg en cas d'echec */
     const char *v = lyr_find(fc, "lyrics");
     if (!v) v = lyr_find(fc, "unsyncedlyrics");
     size_t len = 0;

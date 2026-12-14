@@ -180,6 +180,108 @@ static void test_free_twice(void)
     lyr_free(&l);
 }
 
+/* trim() ecrit des NUL en fin de ligne : la ligne suivante ne doit pas en etre deduite */
+static void test_trailing_space_static(void)
+{
+    lyr_t l;
+    CHECK(P("A \nB", &l) == 0);
+    CHECK(l.synced == 0 && l.n == 2);
+    CHECK(T(&l, 0, 0, "A") && T(&l, 1, 0, "B"));
+    lyr_free(&l);
+}
+
+static void test_trailing_ws_blank(void)
+{
+    lyr_t l;
+    CHECK(P("A \t\n\nB", &l) == 0);
+    CHECK(l.synced == 0 && l.n == 3);
+    CHECK(T(&l, 0, 0, "A") && T(&l, 1, 0, "") && T(&l, 2, 0, "B"));
+    lyr_free(&l);
+}
+
+/* strip_words() decale le texte et laisse une queue « [0:00.00] » apres le NUL.
+   Analyse correcte : 2 lignes, une balise chacune -> n == 2 ; la balise apres le texte
+   n'est pas en tete de ligne, elle reste du texte : (1000 "x[0:00.00]") puis (2000 "y"). */
+static void test_word_tag_shift_synced(void)
+{
+    lyr_t l;
+    CHECK(P("[00:01.00]<00:00.00>x[0:00.00]\n[00:02.00]y", &l) == 0);
+    CHECK(l.synced == 1 && l.n == 2);
+    CHECK(T(&l, 0, 1000, "x[0:00.00]") && T(&l, 1, 2000, "y"));
+    lyr_free(&l);
+}
+
+static void test_line_cap(void)
+{
+    lyr_t l;
+    char *s = malloc(3000 * 16 + 1);
+    size_t k = 0;
+    /* 3000 lignes synchronisees, temps croissants de 100 ms en 100 ms */
+    for (int i = 0; i < 3000; i++) {
+        int t = i * 100;
+        k += (size_t)sprintf(s + k, "[%02d:%02d.%02d]x\n", t / 60000, t / 1000 % 60, t / 10 % 100);
+    }
+    CHECK(lyr_parse(s, k, &l) == 0);
+    CHECK(l.synced == 1 && l.n == LYR_MAX_LINES);
+    CHECK(T(&l, 0, 0, "x") && T(&l, LYR_MAX_LINES - 1, (LYR_MAX_LINES - 1) * 100, "x"));
+    lyr_free(&l);
+    /* memes temps en ordre decroissant : tri d'abord, puis les 1000 premiers par le temps */
+    k = 0;
+    for (int i = 2999; i >= 0; i--) {
+        int t = i * 100;
+        k += (size_t)sprintf(s + k, "[%02d:%02d.%02d]x\n", t / 60000, t / 1000 % 60, t / 10 % 100);
+    }
+    CHECK(lyr_parse(s, k, &l) == 0);
+    CHECK(l.synced == 1 && l.n == LYR_MAX_LINES);
+    CHECK(T(&l, 0, 0, "x") && T(&l, LYR_MAX_LINES - 1, (LYR_MAX_LINES - 1) * 100, "x"));
+    lyr_free(&l);
+    /* 3000 lignes de texte brut : les 1000 premieres, dans l'ordre */
+    k = 0;
+    for (int i = 0; i < 3000; i++) k += (size_t)sprintf(s + k, "x%d\n", i);
+    CHECK(lyr_parse(s, k, &l) == 0);
+    CHECK(l.synced == 0 && l.n == LYR_MAX_LINES);
+    CHECK(T(&l, 0, 0, "x0") && T(&l, LYR_MAX_LINES - 1, 0, "x999"));
+    lyr_free(&l);
+    free(s);
+}
+
+static void test_section_label_kept(void)
+{
+    lyr_t l;
+    CHECK(P("[Chorus: Drake]\nLa la", &l) == 0);
+    CHECK(l.synced == 0 && l.n == 2);
+    CHECK(T(&l, 0, 0, "[Chorus: Drake]") && T(&l, 1, 0, "La la"));
+    lyr_free(&l);
+    /* les vraies cles d'en-tete restent ignorees, sans egard a la casse */
+    CHECK(P("[AR:X]\n[Length:3:20]\n[offset:+5]\nLa", &l) == 0);
+    CHECK(l.synced == 0 && l.n == 1 && T(&l, 0, 0, "La"));
+    lyr_free(&l);
+}
+
+/* synchronise = au moins 2 LIGNES avec une balise horaire, pas 2 balises */
+static void test_one_line_two_tags_static(void)
+{
+    lyr_t l;
+    CHECK(P("[00:10.00][01:20.00]Chorus\nverse one\nverse two", &l) == 0);
+    CHECK(l.synced == 0 && l.n == 3);
+    CHECK(T(&l, 0, 0, "[00:10.00][01:20.00]Chorus") && T(&l, 1, 0, "verse one") && T(&l, 2, 0, "verse two"));
+    lyr_free(&l);
+}
+
+/* 99999 min = 5 999 940 000 ms > UINT32_MAX : sature a UINT32_MAX (choix : saturer, pas rejeter) */
+static void test_huge_minutes(void)
+{
+    lyr_t l;
+    CHECK(P("[99999:00.00]A\n[00:01.00]B", &l) == 0);
+    CHECK(l.synced == 1 && l.n == 2);
+    CHECK(T(&l, 0, 1000, "B") && T(&l, 1, UINT32_MAX, "A"));
+    lyr_free(&l);
+    /* decalage negatif : t - off depasse encore UINT32_MAX, toujours sature */
+    CHECK(P("[offset:-3600000]\n[99999:00.00]A\n[00:01.00]B", &l) == 0);
+    CHECK(l.n == 2 && T(&l, 0, 3601000, "B") && T(&l, 1, UINT32_MAX, "A"));
+    lyr_free(&l);
+}
+
 /* ---------------------------------------------------------------- lecteurs d'etiquettes */
 #include "../ffdec.h"
 #include <unistd.h>
@@ -433,6 +535,26 @@ static void test_ffmpeg_dispatch(void)
     bfree(&f);
 }
 
+/* MP3 sans ID3v2 (synchro de trame MPEG en tete) : pas d'USLT possible, FFmpeg n'est pas sollicite */
+static void test_bare_mpeg_no_ffmpeg(void)
+{
+    char out[256];
+    B f = {0};
+    bput(&f, "\xFF\xFB\x90\x00", 4);
+    for (int i = 0; i < 412; i++) bb(&f, 0);
+    ffd_calls = 0;
+    CHECK(rd(&f, "bare.mp3", out, sizeof out) == 0 && out[0] == 0);
+    CHECK(ffd_calls == 0);
+    bfree(&f);
+    /* AAC ADTS (couche 00, reservee en MPEG audio) : reste confie a FFmpeg (etiquettes APE) */
+    bput(&f, "\xFF\xF1\x50\x80", 4);
+    for (int i = 0; i < 412; i++) bb(&f, 0);
+    ffd_calls = 0;
+    CHECK(rd(&f, "a.aac", out, sizeof out) > 0);
+    CHECK(ffd_calls == 1);
+    bfree(&f);
+}
+
 static void test_missing_file(void)
 {
     char out[64] = "x";
@@ -459,6 +581,7 @@ int main(void)
     test_truncate_cap();
     test_ffmpeg_dispatch();
     test_missing_file();
+    test_bare_mpeg_no_ffmpeg();
     test_synced_basic();
     test_multi_tags();
     test_time_formats();
@@ -474,6 +597,13 @@ int main(void)
     test_none();
     test_line_at();
     test_free_twice();
+    test_trailing_space_static();
+    test_trailing_ws_blank();
+    test_word_tag_shift_synced();
+    test_line_cap();
+    test_section_label_kept();
+    test_one_line_two_tags_static();
+    test_huge_minutes();
     printf("test_lyrics: %d failures\n", fails);
     return fails;
 }

@@ -12,12 +12,13 @@
 
 static int isws(int c) { return c == ' ' || c == '\t'; }
 
-/* « [mm:ss]», «[mm:ss.x..xxx]» ou « : » avant la fraction ; open/close = '[' ']' ou '<' '>'. Renvoie la suite ou NULL. */
+/* « [mm:ss]», «[mm:ss.x..xxx]» ou « : » avant la fraction ; open/close = '[' ']' ou '<' '>'. Renvoie la suite ou NULL.
+   Calcul en 64 bits ; au-dela de UINT32_MAX ms (99999 min, par exemple), le temps est sature. */
 static const char *tm(const char *p, char open, char close, uint32_t *ms)
 {
     if (*p != open) return NULL;
     p++;
-    uint32_t min = 0, sec = 0, frac = 0;
+    uint64_t min = 0, sec = 0, frac = 0;
     int nd = 0;
     while (*p >= '0' && *p <= '9') { if (++nd > 5) return NULL; min = min * 10 + (uint32_t)(*p++ - '0'); }
     if (!nd || *p != ':') return NULL;
@@ -33,7 +34,7 @@ static const char *tm(const char *p, char open, char close, uint32_t *ms)
         if (nd == 1) frac *= 100; else if (nd == 2) frac *= 10;
     }
     if (*p != close) return NULL;
-    if (ms) *ms = (min * 60 + sec) * 1000 + frac;
+    if (ms) { uint64_t v = (min * 60 + sec) * 1000 + frac; *ms = v > UINT32_MAX ? UINT32_MAX : (uint32_t)v; }
     return p + 1;
 }
 
@@ -48,13 +49,18 @@ static int offset_tag(const char *p, long *off)
     return 1;
 }
 
-/* en-tete « [lettres:...] » (ar, ti, al, by, length, re, ve, au...) */
+/* en-tete LRC « [cle:...] », cles connues seulement (insensible a la casse) : « [Chorus: X] » reste du texte */
 static int header_tag(const char *p)
 {
-    if (*p != '[' || !isalpha((unsigned char)p[1])) return 0;
+    static const char *const key[] = { "ar", "ti", "al", "au", "by", "length", "re", "ve", "la", "id", "tool", "offset" };
+    if (*p != '[') return 0;
     p++;
-    while (isalpha((unsigned char)*p)) p++;
-    return *p == ':';
+    size_t l = 0;
+    while (isalpha((unsigned char)p[l])) l++;
+    if (!l || p[l] != ':') return 0;
+    for (size_t i = 0; i < sizeof key / sizeof *key; i++)
+        if (strlen(key[i]) == l && !strncasecmp(p, key[i], l)) return 1;
+    return 0;
 }
 
 static char *trim(char *s)
@@ -125,25 +131,30 @@ int lyr_parse(const char *text, size_t len, lyr_t *out)
     }
     buf[m] = 0;
 
-    /* passe 1 : balises horaires, decalage, lignes */
+    /* passe 1 : balises horaires, lignes qui en portent, decalage, lignes */
     long off = 0;
-    int ntag = 0, nseg = 0;
+    int ntag = 0, ntl = 0, nseg = 0;
     for (char *p = buf; p < buf + m; p += strlen(p) + 1) {
         const char *q = p;
         while (isws(*q)) q++;
         nseg++;
         if (offset_tag(q, &off)) continue;
         const char *e;
-        while ((e = tm(q, '[', ']', NULL))) { ntag++; q = e; }
+        int k = 0;
+        while ((e = tm(q, '[', ']', NULL))) { k++; q = e; }
+        ntag += k;
+        if (k) ntl++;
     }
-    int synced = ntag >= 2;
-    int cap = synced ? ntag : nseg;
+    int synced = ntl >= 2;   /* au moins 2 LIGNES avec une balise horaire */
+    int cap = synced ? ntag : nseg < LYR_MAX_LINES ? nseg : LYR_MAX_LINES;
     lyr_line_t *ln = cap ? malloc((size_t)cap * sizeof *ln) : NULL;
     if (!ln) { free(buf); return -1; }
     int n = 0, nonempty = 0;
 
+    /* passe 2 : trim() et strip_words() ecrivent des NUL dans la ligne ; la suivante se calcule donc avant */
     if (synced) {
-        for (char *p = buf; p < buf + m; p += strlen(p) + 1) {
+        for (char *p = buf, *nx; p < buf + m && n < cap; p = nx) {
+            nx = p + strlen(p) + 1;
             const char *q = p;
             long dummy;
             while (isws(*q)) q++;
@@ -156,17 +167,26 @@ int lyr_parse(const char *text, size_t len, lyr_t *out)
             strip_words(txt);
             txt = trim(txt);
             if (*txt) nonempty++;
-            for (s = q; k--; s = e) {
+            for (s = q; k-- && n < cap; s = e) {
                 uint32_t t;
                 e = tm(s, '[', ']', &t);
-                long v = (long)t - off;
-                ln[n].t_ms = v < 0 ? 0 : (uint32_t)v;
+                int64_t v = (int64_t)t - off;
+                ln[n].t_ms = v < 0 ? 0 : v > UINT32_MAX ? UINT32_MAX : (uint32_t)v;
                 ln[n++].text = txt;
             }
         }
         if (nonempty && msort(ln, n) < 0) nonempty = 0;
+        if (nonempty && n > LYR_MAX_LINES) {   /* les premieres par le temps */
+            n = LYR_MAX_LINES;
+            nonempty = 0;
+            for (int i = 0; i < n && !nonempty; i++) nonempty = *ln[i].text != 0;
+            lyr_line_t *r = realloc(ln, (size_t)n * sizeof *ln);
+            if (r) ln = r;
+        }
     } else {
-        for (char *p = buf; p < buf + m; p += strlen(p) + 1) {
+        /* cap <= LYR_MAX_LINES : les premieres lignes du fichier */
+        for (char *p = buf, *nx; p < buf + m && n < cap; p = nx) {
+            nx = p + strlen(p) + 1;
             char *t = trim(p);
             if (header_tag(t)) continue;
             if (*t) nonempty++;
@@ -333,6 +353,8 @@ int lyr_read_tag(const char *path, char *out, size_t n)
         else r = id3_uslt(fd, 0, out, n);
     } else if (!memcmp(h, "fLaC", 4)) r = flac_lyrics(fd, 0, out, n);
     else if (!memcmp(h, "RIFF", 4) && !memcmp(h + 8, "WAVE", 4)) r = wav_lyrics(fd, out, n);
+    /* trame MPEG audio en tete (couche != 00, sinon ADTS) : MP3 sans ID3v2, donc sans USLT ; ce FFmpeg n'a pas de demultiplexeur MP3 et sonderait en vain */
+    else if (h[0] == 0xFF && (h[1] & 0xE0) == 0xE0 && (h[1] & 0x06)) r = 0;
     else {
         close(fd);
         r = ffd_lyrics(path, out, n);

@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #define LYR_MAX 65536   /* texte copie, NUL final compris ; au-dela : tronque */
+#define LYR_MAX_LINES 1000   /* lignes gardees (une etiquette LVGL chacune) : les premieres du fichier, ou les premieres par le temps si synchronise */
 
 typedef struct { uint32_t t_ms; const char *text; } lyr_line_t;   /* t_ms = 0 pour des paroles non synchronisees */
 typedef struct { int synced; int n; lyr_line_t *lines; char *buf; } lyr_t;  /* buf possede tout le texte */
