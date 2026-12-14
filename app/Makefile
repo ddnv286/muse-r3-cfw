@@ -69,6 +69,12 @@ test-host:
 	gcc -std=gnu11 -O1 -g -Wall -Wextra -Wno-unused-parameter -fsanitize=address,undefined -I. \
 	    tests/test_lyrics.c lyrics.c tagutil.c -o $(OUT)/host/test_lyrics && $(OUT)/host/test_lyrics
 
+# outil hote : releve des paroles lues par les lecteurs d'etiquettes (voir tests/lyrics_dump.c)
+lyrics-dump:
+	@mkdir -p $(OUT)/host
+	gcc -std=gnu11 -O1 -g -Wall -Wextra -Wno-unused-parameter -I. \
+	    tests/lyrics_dump.c lyrics.c tagutil.c -o $(OUT)/host/lyrics_dump
+
 # identifiant de construction : empreinte git (« + » : modifications non commitees) et date du dernier commit ; le fichier n'est reecrit que si son contenu change
 $(OUT)/version.h: FORCE
 	@mkdir -p $(OUT)
