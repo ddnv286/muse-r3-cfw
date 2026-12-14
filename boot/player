@@ -36,13 +36,34 @@ KEYCODE=165          # KEY_PREVIOUSSONG
 MAXCRASH=3
 WINDOW=${HBY_WINDOW:-120}
 
-log() { echo "$(cut -d' ' -f1 /proc/uptime) player: $*" >> "$BLOG"; }
+# copie persistante du journal sur la carte, seulement si le dossier existe deja (jamais sur la rootfs si la carte est absente)
+PLOG=${HBY_PLOG:-/mnt/sd_0/R3_RESCUE/Diagnostics/boot.log}
+PLOGMAX=65536
+
+log() {
+    l="$(cut -d' ' -f1 /proc/uptime) player: $*"
+    echo "$l" >> "$BLOG"
+    [ -d "${PLOG%/*}" ] && echo "$l" >> "$PLOG" 2>/dev/null
+    return 0
+}
 stock() { log "UI HiBy d'origine ($1)"; exec "$STOCK"; }
+
+if [ -d "${PLOG%/*}" ]; then
+    sz=$(wc -c 2>/dev/null < "$PLOG")
+    [ $((sz + 0)) -gt $PLOGMAX ] && mv -f "$PLOG" "$PLOG.1" 2>/dev/null
+    { echo "=== demarrage $(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null) uptime $(cut -d' ' -f1 /proc/uptime)"
+      grep -E '^[NH]:' /proc/bus/input/devices 2>/dev/null; } >> "$PLOG" 2>/dev/null
+fi
 
 [ -x "$HY" ] || stock "hibyui absent"
 if [ -f "$FLAG" ]; then rm -f "$FLAG"; stock "drapeau $FLAG, consomme"; fi
 [ -f "$SDFLAG" ] && stock "fichier $SDFLAG"
-if [ -x "$KEYCHK" ] && "$KEYCHK" $KEYCODE 1500; then stock "Prev maintenu"; fi
+[ -e "$SDFLAG" ] && log "$SDFLAG existe mais n'est pas un fichier ordinaire : ignore"
+if [ -x "$KEYCHK" ]; then
+    "$KEYCHK" $KEYCODE 1500; krc=$?
+    log "keyheld $KEYCODE : code $krc (0 = Prev maintenu, 1 = non, 2 = erreur)"
+    [ $krc -eq 0 ] && stock "Prev maintenu"
+fi
 
 if [ ! -f "$NOWIFI" ] && [ -x "$WIFI" ]; then ( "$WIFI" ) >/tmp/wifi_on.log 2>&1 & log "Wi-Fi lance ($WIFI)"; fi
 

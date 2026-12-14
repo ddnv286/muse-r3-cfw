@@ -130,7 +130,13 @@ int sd_mount(void)
     for (int i = 0; i < 20 && access(d, F_OK); i++) usleep(100000);       /* noeud cree par mdev */
     mkdir(SD_MNT, 0755);
     if (mount(d, SD_MNT, "vfat", MS_RELATIME, "fmask=0022,dmask=0022,codepage=936,iocharset=utf8,shortname=mixed,errors=remount-ro")) {
-        L("mount %s : %s", d, strerror(errno));
+        int e = errno;
+        /* carte exFAT : meme montage que early_mount d'origine (mount -t vfat,exfat, sans option) */
+        if (mount(d, SD_MNT, "exfat", MS_RELATIME, NULL) == 0) {
+            L("SD montee (exfat) : %s -> " SD_MNT, d);
+            return 0;
+        }
+        L("mount %s : vfat %s, exfat %s", d, strerror(e), strerror(errno));
         return -1;
     }
     L("SD montee : %s -> " SD_MNT, d);

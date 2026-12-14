@@ -1128,6 +1128,12 @@ static void norm_path(char *out, size_t n, const char *in)
     for (int i = 0; i < ns && o + 1 < n; i++) o += snprintf(out + o, n - o, "/%s", seg[i]);
     if (!o) snprintf(out, n, "/");
 }
+/* la carte (vfat/exfat) ignore la casse, comme l'interface HiBy d'origine : dernier recours, seulement en cas d'echec exact */
+static int find_path_nocase(const lib_t *l, const char *path)
+{
+    for (int i = 0; i < l->ntr; i++) if (!strcasecmp(path, LS(l, l->tr[i].path))) return i;
+    return -1;
+}
 static int resolve_line(const lib_t *l, const char *dir, const char *line)
 {
     char b[640], c[700], d[700];
@@ -1135,6 +1141,8 @@ static int resolve_line(const lib_t *l, const char *dir, const char *line)
     for (char *p = b; *p; p++) if (*p == '\\') *p = '/';
     const char *s = b;
     if (!strncmp(s, "file://", 7)) s += 7;
+    /* playlists de l'interface HiBy d'origine : « a:\Music\x.flac » = depuis la racine de la carte */
+    if (((s[0] | 0x20) >= 'a' && (s[0] | 0x20) <= 'z') && s[1] == ':') { s += 2; while (*s == '/') s++; }
     if (s[0] == '/') norm_path(c, sizeof c, s);
     else { snprintf(d, sizeof d, "%s/%s", dir, s); norm_path(c, sizeof c, d); }
     int i = lib_find_path(l, c);
@@ -1143,6 +1151,7 @@ static int resolve_line(const lib_t *l, const char *dir, const char *line)
         norm_path(c, sizeof c, d);
         i = lib_find_path(l, c);
     }
+    if (i < 0) i = find_path_nocase(l, c);
     return i;
 }
 static int pl_count(const lib_t *l, const char *plpath);
