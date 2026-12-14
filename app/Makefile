@@ -63,6 +63,12 @@ clean:
 test_netfile: tools/test_netfile.c $(OUT)/netfile.o $(OUT)/netcache.o $(OUT)/ffdec.o $(OUT)/jamendo.o $(OUT)/web.o $(OUT)/json.o $(OUT)/subsonic.o $(OUT)/fwupd.o
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $(OUT)/$@ $^ -L$(FF)/lib -lavformat -lavcodec -lswresample -lavutil -L$(TLS)/library -lmbedtls -lmbedx509 -lmbedcrypto -lm
 
+# tests hote (sans LVGL ni FFmpeg) : analyseur de paroles
+test-host:
+	@mkdir -p $(OUT)/host
+	gcc -std=gnu11 -O1 -g -Wall -Wextra -Wno-unused-parameter -fsanitize=address,undefined -I. \
+	    tests/test_lyrics.c lyrics.c -o $(OUT)/host/test_lyrics && $(OUT)/host/test_lyrics
+
 # identifiant de construction : empreinte git (« + » : modifications non commitees) et date du dernier commit ; le fichier n'est reecrit que si son contenu change
 $(OUT)/version.h: FORCE
 	@mkdir -p $(OUT)
