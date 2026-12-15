@@ -153,6 +153,8 @@ static lv_timer_t *toast_tmr, *vol_tmr;
 static char cover_for[400];
 static uint8_t *cover_buf, *head_buf, *mini_buf;
 static lv_image_dsc_t cover_dsc, head_dsc, mini_dsc;
+static int cover_wait;                             /* la pochette du titre en cours est en train d'etre lue */
+static int cover_ev;                               /* cover_show est appele par la reponse du decodeur */
 static unsigned cover_rev;                         /* change a chaque nouvelle image dans cover_buf */
 
 static void act_cb(lv_event_t *e);
@@ -221,6 +223,7 @@ static void go(lv_obj_t *scr);
 static lv_obj_t *scr_svs, *scr_svl, *set_sv_val;         /* economiseur d'ecran : ui_saver.inc */
 static int sv_act(int id);
 static void sv_tick(void);
+static int sv_is_on(void);
 static const char *sv_mode_label(void);
 static int lib_rz(vlist_t *v, int i);
 static void lib_act(vlist_t *v, int i, int which);
@@ -2982,8 +2985,35 @@ static void box_scale(const uint16_t *s, int sw, uint16_t *d, int dw)
         }
     }
 }
+/* demande la pochette du titre en cours. Une lecture qui echoue faute de memoire ne laisse rien en cache : sans limite, chaque
+ * reponse relancerait la meme demande sans fin */
+static int cover_ask(void)
+{
+    static char p[400];
+    static int tries;
+    if (strcmp(p, cur.path)) { snprintf(p, sizeof p, "%s", cur.path); tries = 0; }
+    if (cover_ev && ++tries > 2) return 0;
+    cover_request(cur.path, cur.album, cur.artist);
+    return 1;
+}
+/* pochette du titre suivant, lue d'avance : au changement de titre elle est deja en cache */
+static void cover_prefetch(void)
+{
+    static char last[400];
+    if (cover_wait || cur.radio || !q_lib || cur.qpos < 0 || cur.qpos + 1 >= q_n) return;
+    const track_t *t = &q_lib->tr[q_idx[cur.qpos + 1]];
+    const char *p = LS(q_lib, t->path);
+    if (!strcmp(last, p) || lib_is_online(p)) return;
+    snprintf(last, sizeof last, "%s", p);
+    char cache[160];
+    const char *al = LS(q_lib, t->album), *ar = LS(q_lib, t->artist);
+    struct stat sb;
+    cover_cache_name(p, al, ar, cache, sizeof cache);
+    if (stat(cache, &sb)) cover_request(p, al, ar);
+}
 static void cover_show(void)
 {
+    cover_wait = 0;
     if (cur.radio) { radio_cover_show(); snprintf(cover_for, sizeof cover_for, "%s", cur.path); return; }
     if (lib_is_online(cur.path)) { jm_cover_show(); snprintf(cover_for, sizeof cover_for, "%s", cur.path); return; }
     if (!cur.path[0]) {
@@ -2999,7 +3029,7 @@ static void cover_show(void)
             FILE *f = fopen(cache, "rb");
             if (f) { ok = fread(cover_buf, 1, sb.st_size, f) == (size_t)sb.st_size; fclose(f); }
         }
-    } else cover_request(cur.path, cur.album, cur.artist);
+    } else cover_wait = cover_ask();
     if (ok) {
         cover_used(cache, sb.st_mtime);
         box_scale((const uint16_t *)cover_buf, COVER_PX, (uint16_t *)head_buf, HEAD_PX);
@@ -3722,7 +3752,7 @@ static void radio_cover_show(void)
     int ok = 0;
     if (cur.art[0]) {
         if (radio_art_ready(cur.art)) ok = rgb_read(radio_art_file(), (uint16_t *)cover_buf, COVER_PX);
-        else if (app_screen_on()) radio_art_request(cur.art);
+        else if (app_screen_on()) { radio_art_request(cur.art); cover_wait = 1; }
     }
     if (!ok) {
         ok = logo_read(st, (uint16_t *)cover_buf, COVER_PX);
@@ -3804,6 +3834,7 @@ static void refresh_state(int full)
         lyr_track();
     }
     queue_sync(0);
+    cover_prefetch();                                     /* aussi quand la file change (aleatoire, ajout) */
     if (!cur.radio && lib_is_online(cur.path)) {          /* etat du reseau : ligne de format */
         fmt_line(b, sizeof b, 0); set_txt(h_fmt, b);
         fmt_line(b, sizeof b, 1); set_txt(n_fmt, b);
@@ -6380,11 +6411,12 @@ void ui_audio_event(void)
     cur = s;
     seen_rev = s.rev;
     refresh_state(0);
+    if (sv_is_on()) sv_tick();
 }
 void ui_cover_event(void)
 {
     int fl = cover_drain_events();
-    if (fl & 1) cover_show();
+    if (fl & 1) { cover_ev = 1; cover_show(); cover_ev = 0; cover_prefetch(); if (sv_is_on()) sv_tick(); }
     if (fl & 4) sv_tick();
     if (fl & 2) {                                   /* miniature prete : redessine les lignes de la liste visible */
         lv_obj_t *act = lv_screen_active();

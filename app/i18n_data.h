@@ -1,6 +1,6 @@
 /* i18n_data.h : GENERE par tools/gen_i18n.py depuis i18n/strings.txt : ne pas editer. */
 typedef struct { const char *k, *v[7]; } i18n_row_t;      /* v : en, de, es, it, nl, zh, ja */
-#define I18N_N 800
+#define I18N_N 801
 static const i18n_row_t I18N[I18N_N] = {
   {"  ›  Genres", {"  ›  Genres", "  ›  Genres", "  ›  Géneros", "  ›  Generi", "  ›  Genres", "  ›  流派", "  ›  ジャンル"}},
   {"  ›  Pays", {"  ›  Countries", "  ›  Länder", "  ›  Países", "  ›  Paesi", "  ›  Landen", "  ›  国家", "  ›  国"}},
@@ -369,6 +369,7 @@ static const i18n_row_t I18N[I18N_N] = {
   {"Genre Audius", {"Audius genre", "Audius-Genre", "Género Audius", "Genere Audius", "Audius-genre", "Audius 流派", "Audiusのジャンル"}},
   {"Genre Jamendo", {"Jamendo genre", "Jamendo-Genre", "Género Jamendo", "Genere Jamendo", "Jamendo-genre", "Jamendo 流派", "Jamendoのジャンル"}},
   {"Genres", {"Genres", "Genres", "Géneros", "Generi", "Genres", "流派", "ジャンル"}},
+  {"Glisser vers le haut pour ouvrir", {"Swipe up to open", "Zum Öffnen nach oben wischen", "Desliza hacia arriba para abrir", "Scorri verso l'alto per aprire", "Veeg omhoog om te openen", "向上滑动打开", "上にスワイプして開く"}},
   {"Grenat", {"Garnet", "Granat", "Granate", "Granato", "Granaat", "石榴红", "ガーネット"}},
   {"Grèce", {"Greece", "Griechenland", "Grecia", "Grecia", "Griekenland", "希腊", "ギリシャ"}},
   {"Hanoï, Bangkok, Jakarta", {"Hanoi, Bangkok, Jakarta", "Hanoi, Bangkok, Jakarta", "Hanói, Bangkok, Yakarta", "Hanoi, Bangkok, Giacarta", "Hanoi, Bangkok, Jakarta", "河内、曼谷、雅加达", "ハノイ、バンコク、ジャカルタ"}},
@@ -393,7 +394,7 @@ static const i18n_row_t I18N[I18N_N] = {
   {"Image", {"Picture", "Bild", "Imagen", "Immagine", "Afbeelding", "图片", "画像"}},
   {"Image illisible", {"Unreadable picture", "Bild nicht lesbar", "Imagen ilegible", "Immagine illeggibile", "Onleesbare afbeelding", "无法读取图片", "画像を読み込めません"}},
   {"Images", {"Pictures", "Bilder", "Imágenes", "Immagini", "Afbeeldingen", "图片", "画像"}},
-  {"Images JPG ou PNG dans le dossier « screensavers » de la carte SD. Toucher l'écran pour revenir.", {"JPG or PNG pictures in the “screensavers” folder of the SD card. Touch the screen to go back.", "JPG- oder PNG-Bilder im Ordner „screensavers“ der SD-Karte. Bildschirm berühren, um zurückzukehren.", "Imágenes JPG o PNG en la carpeta «screensavers» de la tarjeta SD. Toca la pantalla para volver.", "Immagini JPG o PNG nella cartella “screensavers” della scheda SD. Tocca lo schermo per tornare.", "JPG- of PNG-afbeeldingen in de map ‘screensavers’ op de SD-kaart. Raak het scherm aan om terug te gaan.", "SD 卡“screensavers”文件夹中的 JPG 或 PNG 图片。触摸屏幕返回。", "SD カードの「screensavers」フォルダー内の JPG・PNG 画像。画面に触れると戻ります。"}},
+  {"Images JPG ou PNG du dossier « screensavers » de la carte SD. S'affiche aussi quand Power rallume l'écran ; glisser vers le haut pour ouvrir.", {"JPG or PNG pictures from the “screensavers” folder on the SD card. Also shown when Power wakes the screen; swipe up to open.", "JPG- oder PNG-Bilder aus dem Ordner „screensavers“ der SD-Karte. Erscheint auch beim Einschalten mit Power; zum Öffnen nach oben wischen.", "Imágenes JPG o PNG de la carpeta «screensavers» de la tarjeta SD. También aparece al encender la pantalla con Power; desliza hacia arriba para abrir.", "Immagini JPG o PNG dalla cartella “screensavers” della scheda SD. Appare anche quando Power accende lo schermo; scorri verso l'alto per aprire.", "JPG- of PNG-afbeeldingen uit de map ‘screensavers’ op de SD-kaart. Verschijnt ook als Power het scherm aanzet; veeg omhoog om te openen.", "SD 卡“screensavers”文件夹中的 JPG 或 PNG 图片。按电源键亮屏时也会显示；向上滑动打开。", "SD カードの「screensavers」フォルダー内の JPG・PNG 画像。電源ボタンで画面を点けたときも表示。上にスワイプで開きます。"}},
   {"Images de la carte SD", {"Pictures on the SD card", "Bilder auf der SD-Karte", "Imágenes de la tarjeta SD", "Immagini della scheda SD", "Afbeeldingen op de SD-kaart", "SD 卡中的图片", "SD カードの画像"}},
   {"Impossible d'enregistrer", {"Cannot save", "Speichern nicht möglich", "No se puede guardar", "Impossibile salvare", "Opslaan mislukt", "无法保存", "保存できません"}},
   {"Impossible d'écrire sur l'appareil", {"Cannot write to the device", "Schreiben auf dem Gerät nicht möglich", "No se puede escribir en el aparato", "Impossibile scrivere sul dispositivo", "Schrijven op het apparaat mislukt", "无法写入设备", "本体に書き込めません"}},

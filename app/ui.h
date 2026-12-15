@@ -39,6 +39,9 @@ enum { SV_OFF, SV_COVER, SV_IMAGES, SV_N };      /* arret ; pochette, titre et a
 typedef struct { int mode, min; char file[160]; } saver_cfg_t;      /* file : une seule image ; vide : toutes a tour de role */
 saver_cfg_t *ui_saver_cfg(void);
 int  ui_saver_start(void);     /* 1 : en marche (ou sa premiere image arrive) ; 0 : rien a montrer, eteindre l'ecran */
+void ui_saver_arm(void);       /* l'ecran vient de s'eteindre : prepare l'ecran de verrouillage */
+int  ui_saver_lock(void);      /* Power rallume : 1 s'il est en place, 0 : montrer l'ecran d'avant */
+int  ui_saver_drag(int dx, int dy, int up);      /* doigt pose sur lui ; 1 : glisse vers le haut, il est ferme */
 int  ui_saver_stop(void);      /* 1 : il etait a l'ecran, qui revient a ce qu'il montrait avant */
 int  ui_saver_on(void);
 void ui_wake(void);            /* appele au reveil de l'ecran : redessine tout */

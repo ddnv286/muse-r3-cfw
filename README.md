@@ -98,7 +98,7 @@ Please read these before flashing.
 ## Settings you may want
 
 - **Station logos**: Radio France, KEXP and NTS logos are not included. Put your own images in `radio_logos/<id>.png` (or `.jpg`) on the SD card; the ids are in [`app/radio.c`](app/radio.c).
-- **Screensaver** (off by default): Settings → Display. For your own pictures, create a `screensavers` folder at the root of the SD card and put JPG or PNG files in it (360 × 480 fits the screen exactly). It starts after 30 seconds without a touch and turns the screen off after the time you choose. The screen stays lit meanwhile, so it uses more battery.
+- **Screensaver** (off by default): Settings → Display. For your own pictures, create a `screensavers` folder at the root of the SD card and put JPG or PNG files in it (360 × 480 fits the screen exactly). It starts after 30 seconds without a touch and turns the screen off after the time you choose. It is also shown when Power wakes the screen; swipe up to open. The screen stays lit meanwhile, so it uses more battery.
 - **Jamendo** needs a free `client_id` from [devportal.jamendo.com](https://devportal.jamendo.com): Settings → Online.
 - **Navidrome**: enter your server address and account in Settings → Online. They are stored in clear text on the device.
 - **WireGuard** (to reach Navidrome away from home):

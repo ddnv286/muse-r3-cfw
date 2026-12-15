@@ -421,7 +421,7 @@ static void jm_cover_show(void)
     int ok = 0;
     if (cur.art[0]) {
         if (jm_art_ready(cur.art)) ok = rgb_read(jm_art_file(), (uint16_t *)cover_buf, COVER_PX);
-        else if (app_screen_on()) jm_art_request(cur.art);
+        else if (app_screen_on()) { jm_art_request(cur.art); cover_wait = 1; }
     }
     jm_art_shown = ok || !cur.art[0];
     if (ok) {

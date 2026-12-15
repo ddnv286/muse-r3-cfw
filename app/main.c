@@ -145,7 +145,9 @@ extern unsigned n_present_g;
 static void fb_blank(int on);
 static double screen_off_t, last_wake;
 static void pl_note(void);
+static void saver_off(void);
 static double last_act;
+static int lock_on;                      /* economiseur montre par Power : l'ecran s'eteint apres l'inactivite habituelle */
 static void screen_set(int on)
 {
     if (on == screen_on) return;
@@ -154,7 +156,7 @@ static void screen_set(int on)
     if (on && fb_blanked) { fb_blank(0); panel_stale = 1; }   /* controleur LCD d'abord, puis retroeclairage */
     if (on && panel_stale) { bl_wait = 1; bl_wait_pres = n_present_g; }   /* [V] bruit visible si on allume avant la 1re image */
     else bl_write(on ? opt_bl : 0);
-    if (!on) { bl_wait = 0; ui_saver_stop(); ui_power_close(); }      /* pas de menu d'arret oublie sous le doigt au reveil */
+    if (!on) { bl_wait = 0; ui_power_close(); saver_off(); }      /* pas de menu d'arret oublie sous le doigt au reveil */
     if (!on && opt_blank) fb_blank(1);
     if (on) ui_wake();
     pl_note();
@@ -665,6 +667,19 @@ static void touch_read(lv_indev_t *i, lv_indev_data_t *d)
     d->state = (tdown && !touch_ignore) ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
 }
 
+/* doigt pose sur l'economiseur : LVGL ne le voit pas ; seul un glissement vers le haut compte */
+static int sg_on, sg_x, sg_y;                    /* 1 : pose, position pas encore connue ; 2 : suivi */
+static void saver_down(void)
+{
+    if (ui_saver_on() == 2) { touch_ignore = 1; sg_on = 1; }
+    else ui_saver_stop();                        /* pas encore affiche : toucher normal, il est annule */
+}
+static void saver_gest(int up)
+{
+    if (!sg_on) return;
+    if (sg_on == 1) { sg_x = tx; sg_y = ty; sg_on = 2; }
+    if (!screen_on || ui_saver_drag(tx - sg_x, ty - sg_y, up) || up) sg_on = 0;
+}
 static void touch_drain(void)
 {
     struct ev32 e;
@@ -674,11 +689,11 @@ static void touch_drain(void)
         else if (e.type == EV_KEY && e.code == BTN_TOUCH) {
             if (e.value && ui_swipe_guard()) touch_ignore = 1;    /* contact qui rebondit juste apres un retour par glissement */
             if (e.value && !screen_on) touch_ignore = 1;          /* ecran eteint : le doigt est ignore (ne reveille pas, ne clique pas) */
-            if (e.value && ui_saver_stop()) touch_ignore = 1;     /* economiseur : ce toucher ne fait que le fermer */
-            if (!e.value) touch_ignore = 0;
+            if (e.value && screen_on) saver_down();               /* economiseur : le doigt ne sert qu'a le fermer en glissant */
+            if (!e.value) { saver_gest(1); touch_ignore = 0; }
             tdown = e.value;
             if (e.value) activity();
-        }
+        } else if (e.type == EV_SYN) saver_gest(0);               /* position de la trame complete */
     }
 }
 
@@ -687,7 +702,7 @@ static struct { int on, x0, y0, x1, y1; double t0, dur; } inj;
 static void inject_start(int x0, int y0, int x1, int y1, int ms)
 {
     inj.on = 1; inj.x0 = x0; inj.y0 = y0; inj.x1 = x1; inj.y1 = y1; inj.t0 = mono(); inj.dur = ms / 1000.0;
-    tx = x0; ty = y0; tdown = 1; touch_ignore = !screen_on || ui_saver_stop(); activity();   /* comme le vrai tactile : ecran eteint = doigt ignore */
+    tx = x0; ty = y0; tdown = 1; touch_ignore = !screen_on; if (screen_on) saver_down(); activity();   /* comme le vrai tactile : ecran eteint = doigt ignore */
 }
 static void inject_step(void)
 {
@@ -696,7 +711,22 @@ static void inject_step(void)
     if (p > 1.0) p = 1.0;
     tx = inj.x0 + (int)((inj.x1 - inj.x0) * p);
     ty = inj.y0 + (int)((inj.y1 - inj.y0) * p);
-    if (mono() - inj.t0 > inj.dur + 0.15) { tdown = 0; inj.on = 0; }
+    saver_gest(0);
+    if (mono() - inj.t0 > inj.dur + 0.15) { saver_gest(1); tdown = 0; inj.on = 0; }
+}
+
+/* Power, ecran eteint : l'economiseur choisi sert d'ecran de verrouillage ; sans lui, l'ecran d'avant revient */
+static void saver_off(void)
+{
+    if (usb_st == U_IDLE) ui_saver_arm(); else ui_saver_stop();
+}
+static void wake_lock(void)
+{
+    if (screen_on || usb_st != U_IDLE || !ui_saver_lock()) { wake(); return; }
+    last_act = mono();
+    lock_on = 1;
+    panel_stale = 1;                             /* retroeclairage apres sa 1re image : l'ecran d'avant ne doit pas apparaitre */
+    screen_set(1);
 }
 
 static int vol_dir, power_down;
@@ -720,8 +750,8 @@ static void keys_drain(int fd)
             if (dn) { power_down = 1; power_t = mono(); }
             else if (power_down) {
                 power_down = 0;
-                if (mono() - power_t < 1.0) { if (screen_on) screen_set(0); else wake(); }
-            } else if (!screen_on && mono() - last_wake < 2.0) wake();   /* sortie de veille profonde : seul le relachement peut arriver */
+                if (mono() - power_t < 1.0) { if (screen_on) screen_set(0); else wake_lock(); }
+            } else if (!screen_on && mono() - last_wake < 2.0) wake_lock();   /* sortie de veille profonde : seul le relachement peut arriver */
             break;
         case KEY_VOLUMEUP:
         case KEY_VOLUMEDOWN:
@@ -1299,9 +1329,10 @@ int main(int argc, char **argv)
         now = mono();
         if (vol_dir && now >= vol_next) { vol_apply(vol_dir); vol_next = now + 0.12; }
         if (power_down && now - power_t >= 1.0) { power_down = 0; L("Power long : menu"); wake(); ui_power_menu(); }
+        if (screen_on && !ui_saver_on()) lock_on = 0;
         if (screen_on && opt_idle > 0 && now - last_act > opt_idle) {
-            if (ui_saver_on()) { if (now - last_act > opt_idle + ui_saver_cfg()->min * 60) screen_set(0); }
-            else if (usb_st != U_IDLE || !ui_saver_start()) screen_set(0);
+            if (ui_saver_on()) { if (lock_on || now - last_act > opt_idle + ui_saver_cfg()->min * 60) screen_set(0); }
+            else { if (usb_st != U_IDLE || !ui_saver_start()) screen_set(0); }
         }
         {
             astatus_t s;
