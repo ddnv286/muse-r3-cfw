@@ -238,8 +238,9 @@ void audio_drain_events(void);
 
 /* ===================================================================== system */
 typedef struct {
-    int valid, cap, mv, ma;              /* cap: % from batgauge.c; ma: frozen most of the time, do not use it */
+    int valid, cap, mv, ma;              /* cap: % from batgauge.c; ma: + into the battery, - out of it */
     int raw;                             /* % from the kernel, wrong with a replaced battery; for the log only */
+    int chip, axp;                       /* charger: 1 charging, 0 not, -1 unreadable; axp: status registers 0x00 and 0x01, for the log */
     int usb_online, ac_online;
     char status[24];                     /* text of the driver (Charging/Discharging/...) */
     char usb_state[16];                  /* android_usb: DISCONNECTED/CONNECTED/CONFIGURED */

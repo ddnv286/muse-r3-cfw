@@ -1,13 +1,17 @@
 /* batgauge.c: see batgauge.h. */
 #include "batgauge.h"
+#include <string.h>
 
 typedef struct { int mv, pct; } pt_t;
 /* Voltage in use (screen off, music, Wi-Fi), from a logged discharge of the test unit: 7 h at a steady load from 100 % to 3.63 V.
  * The log stops there. 3.63 V is taken as 10 %, and the points below it follow a usual 4.2 V lithium cell. */
 static const pt_t DIS[] = {{3350, 0}, {3450, 2}, {3560, 5}, {3630, 10}, {3694, 23}, {3740, 36}, {3776, 48}, {3847, 61}, {3946, 74}, {4063, 88}, {4140, 100}};
-/* Voltage while charging, from the charge logged just before. Above CV_MV it no longer says anything: time does. */
+/* Voltage while charging, from the charge logged just before. Above CV_MV it no longer says anything: time
+ * does, slowly, as this last phase usually takes the best part of an hour. */
 static const pt_t CHG[] = {{3500, 0}, {3745, 10}, {3800, 20}, {3835, 30}, {3860, 41}, {3880, 48}, {3898, 53}, {3922, 59}, {3953, 65}, {3986, 70}, {4020, 75}, {4056, 80}, {4092, 84}, {4134, 88}, {4173, 92}, {4184, 94}};
 #define CV_MV 4180
+#define FULL_MV 4120                    /* the charger stopped above this: full; below it, stopped for another reason */
+#define FULL_S 60.0                     /* and for this long */
 #define SCREEN_MV 8                     /* extra drop with the screen on */
 #define TAU 120.0                       /* voltage smoothing, seconds */
 
@@ -29,6 +33,20 @@ int batgauge_level(int mv, int charging) { return (int)(target(mv, charging) + 0
 
 void batgauge_init(int saved) { ready = 0; saved_pct = saved >= 0 && saved <= 100 ? saved : -1; }
 
+int batgauge_state(double t, int mv, int chip, int cable, const char *kernel)
+{
+    static double since = -1;                                                   /* charger stopped since, -1: it is charging */
+    static int full;
+    int charging = chip >= 0 ? chip : !strcmp(kernel, "Charging") || !strcmp(kernel, "Full");
+    if (!cable || charging || chip < 0) {
+        since = -1; full = 0;
+        return charging && (cable || chip < 0) ? BG_CHARGING : cable ? BG_HOLD : BG_DISCHARGING;
+    }
+    if (since < 0) since = t;
+    if (mv >= FULL_MV && t - since >= FULL_S) full = 1;                         /* stays full while the cable is in, the voltage settles a little */
+    return full ? BG_FULL : BG_HOLD;
+}
+
 int batgauge_update(double t, int mv, int state, int screen)
 {
     if (mv < 2500 || mv > 4500) return ready ? (int)(level + 0.5) : -1;          /* failed reading */
@@ -49,10 +67,10 @@ int batgauge_update(double t, int mv, int state, int screen)
     prev_state = state;
     if (dt > 300) dt = 300;
     if (state == BG_FULL) {
-        level += dt / 10;
+        level += dt / 30;
         if (level > 100) level = 100;
-    } else if (state == BG_CHARGING) {                                          /* only goes up, 99 % at most before the charger says full */
-        double to = v >= CV_MV ? 99 : target(v, 1), step = v >= CV_MV && level >= 93 ? dt / 110 : dt / 40;
+    } else if (state == BG_CHARGING) {                                          /* only goes up, 99 % at most before the charger stops */
+        double to = v >= CV_MV ? 99 : target(v, 1), step = v >= CV_MV && level >= 93 ? dt / 600 : dt / 40;
         if (to > level) level = to - level > step ? level + step : to;
     } else if (state == BG_DISCHARGING) {                                       /* only goes down, unless it was clearly too low */
         double to = target(v, 0), step = level - to > 5 ? dt / 20 : dt / 90;

@@ -54,12 +54,32 @@ static int wr_str(const char *p, const char *s)
 }
 
 /* ------------------------------------------------------------------ battery */
+#define AXP "/sys/class/axppower/"
+/* four registers of the power chip (AXP20x layout) from reg on. Writing a number below 0x100 to axpreg only selects the register;
+ * a larger one would write to the chip: never do it. */
+static int axp_rd4(unsigned reg, unsigned v[4])
+{
+    char b[128];
+    unsigned a[4];
+    snprintf(b, sizeof b, "%x", reg & 0xff);
+    if (wr_str(AXP "axpreg", b) || rd_str(AXP "axpregs", b, sizeof b)) return -1;
+    if (sscanf(b, "REG[%x]=%x,REG[%x]=%x,REG[%x]=%x,REG[%x]=%x", a, v, a + 1, v + 1, a + 2, v + 2, a + 3, v + 3) != 8) return -1;
+    return a[0] == reg ? 0 : -1;
+}
 void sys_battery(bat_t *b)
 {
     memset(b, 0, sizeof *b);
     b->cap = rd_int(PS "battery/capacity", -1);
     b->mv = rd_int(PS "battery/voltage_now", 0) / 1000;
     b->ma = rd_int(PS "axp_battery/current_now", 0) / 1000;
+    b->chip = -1;
+    unsigned r[4];
+    if (!axp_rd4(0x00, r) && (r[1] & 0x20)) {                  /* 0x01: bit 5 battery present, bit 6 charging */
+        b->chip = r[1] >> 6 & 1;
+        b->axp = (int)(r[0] << 8 | r[1]);
+        /* measured by the chip now: the driver's current_now above keeps one old value for hours. + into the battery, - out of it */
+        if (!axp_rd4(0x7a, r)) b->ma = (int)((r[0] << 4 | (r[1] & 0x0f)) / 2) - (int)((r[2] << 5 | (r[3] & 0x1f)) / 2);
+    }
     b->usb_online = rd_int(PS "usb/online", 0);
     b->ac_online = rd_int(PS "ac/online", 0);
     rd_str(PS "battery/status", b->status, sizeof b->status);

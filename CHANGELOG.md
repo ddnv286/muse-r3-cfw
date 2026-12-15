@@ -9,8 +9,9 @@ M.U.S.E. has its own version number and a sequential build number. Builds 001 to
 *Not tested on the device yet.*
 
 - **Battery level** worked out from the voltage. The kernel's percentage was far too high on the test unit, whose battery was replaced: 48 % shown with about 10 % left. The table comes from one logged charge and discharge of that unit; below 3.63 V it is an estimate. The level no longer jumps when the player restarts.
+- **Full** now means that the charger has stopped by itself. The kernel says "Full" as soon as its own percentage reaches 100, which can be well before the end of the charge. The level stays at 99 % at most until then.
 - **Clock and battery on the screensaver**, at the same places as in the status bar, on both covers and pictures.
-- Power log: the kernel's own percentage is kept next to ours. The current, power and mAh figures are gone from the milestones: the driver reports one frozen value for hours. `battery.csv` has new columns, the previous file is kept as `battery.csv.1`.
+- Power log: the kernel's own percentage is kept next to ours. The current, power and mAh figures are gone from the milestones: the driver reports one frozen value for hours. `battery.csv` has new columns (among them the current measured by the power chip, + into the battery, - out of it, and the state of the charger), the previous file is kept as `battery.csv.1`.
 
 ## 0.1.0, build 006 (2026-12-15)
 

@@ -8,7 +8,8 @@
 
 enum { PB_OTHER, PB_USB, PB_UNKNOWN };                  /* power-on source seen by the power management chip (axppoweron_type) */
 typedef struct {
-    int pct, raw, mv, ma, plugged;                      /* pct < 0: unknown; raw: the kernel's own percentage; ma: absolute value, unreliable */
+    int pct, raw, mv, ma, axp, plugged;                 /* pct < 0: unknown; raw: the kernel's own percentage; ma: + into the battery, - out of it;
+                                                         * axp: status registers 0x00 and 0x01 of the power chip */
     int screen, bl, play, wifi, bt, cpu;                /* play: 0 stopped, 1 paused, 2 playing; cpu: % */
     const char *status, *out, *fmt;
 } pl_sample_t;

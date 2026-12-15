@@ -75,7 +75,7 @@ static void put(const char *path, char *buf, const char *head)
     fsync(fileno(f));
     if (!fclose(f) && !bad) buf[0] = 0;
 }
-#define CSV_HEAD "time,epoch,pct,kernel_pct,mv,ma,status,plugged,screen,brightness,audio,format,output,wifi,bt,cpu_pct\n"
+#define CSV_HEAD "time,epoch,pct,kernel_pct,mv,ma,axp,status,plugged,screen,brightness,audio,format,output,wifi,bt,cpu_pct\n"
 static void save(void)
 {
     char tmp[210];
@@ -134,7 +134,7 @@ static void flush_all(void) { put(f_csv, csv, CSV_HEAD); put(f_ev, ev, NULL); nc
 static void row(time_t now)
 {
     char b[300];
-    snprintf(b, sizeof b, "%s,%ld,%d,%d,%d,%d,%s,%d,%d,%d,%s,%s,%s,%d,%d,%d\n", stamp(now), (long)now, cur.pct, cur.raw, cur.mv, cur.ma,
+    snprintf(b, sizeof b, "%s,%ld,%d,%d,%d,%d,%04x,%s,%d,%d,%d,%s,%s,%s,%d,%d,%d\n", stamp(now), (long)now, cur.pct, cur.raw, cur.mv, cur.ma, (unsigned)cur.axp,
              cur.status ? cur.status : "", cur.plugged, cur.screen, cur.screen ? cur.bl : 0, cur.play == 2 ? "play" : cur.play ? "pause" : "stop",
              cur.play == 2 && cur.fmt ? cur.fmt : "", cur.out ? cur.out : "", cur.wifi, cur.bt, cur.cpu);
     if (strlen(csv) + strlen(b) < sizeof csv) strcat(csv, b);

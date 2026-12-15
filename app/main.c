@@ -338,7 +338,8 @@ static void bat_refresh(void)
     sys_battery(&bat);
     bat.raw = bat.cap;
     int cable = bat.usb_online || bat.ac_online;
-    int st = !strcmp(bat.status, "Full") ? BG_FULL : !strcmp(bat.status, "Charging") ? BG_CHARGING : cable ? BG_HOLD : BG_DISCHARGING;
+    int st = batgauge_state(boottime(), bat.mv, bat.chip, cable, bat.status);
+    if (cable) snprintf(bat.status, sizeof bat.status, "%s", st == BG_FULL ? "Full" : st == BG_CHARGING ? "Charging" : "Not charging");
     int p = batgauge_update(boottime(), bat.mv, st, screen_on);
     if (p >= 0) {
         bat.cap = p;
@@ -375,7 +376,7 @@ static const pl_sample_t *pl_now(void)
     const char *e = strrchr(s.path, '.');
     if (s.radio) snprintf(fmt, sizeof fmt, "radio");
     else snprintf(fmt, sizeof fmt, "%.5s-%u-%d", e && !strpbrk(e, "/,\"") ? e + 1 : "?", s.rate, s.bits);
-    p = (pl_sample_t){.pct = bat.valid ? bat.cap : -1, .raw = bat.raw, .mv = bat.mv, .ma = bat.ma < 0 ? -bat.ma : bat.ma, .plugged = bat.usb_online || bat.ac_online,
+    p = (pl_sample_t){.pct = bat.valid ? bat.cap : -1, .raw = bat.raw, .mv = bat.mv, .ma = bat.ma, .axp = bat.axp, .plugged = bat.usb_online || bat.ac_online,
                       .screen = screen_on, .bl = opt_bl, .play = s.state == AS_PLAYING ? 2 : s.state == AS_PAUSED ? 1 : 0,
                       .wifi = net_wifi()->state != WF_OFF, .bt = bt_status()->state == BTS_ON, .cpu = cpu, .status = bat.status, .fmt = fmt,
                       .out = s.bt ? "bluetooth" : s.outm == AOUT_LINE ? "line" : s.outm == AOUT_COAX ? "coax" : "phones"};
@@ -1438,8 +1439,8 @@ int main(int argc, char **argv)
               s.state == AS_PLAYING ? "lecture" : s.state == AS_PAUSED ? "pause" : "arret", s.qpos, s.qlen, s.pos_ms, s.dur_ms, s.xruns,
               screen_on ? "on" : "off");
             L("affichage : %u pans depuis le lancement", n_present);
-            sys_battery(&bat);
-            L("batterie : %d%% (noyau %d%%) %d mV axp=%d mA etat=%s usb=%d ac=%d usb_state=%s", bat.cap, bat.raw, bat.mv, bat.ma, bat.status, bat.usb_online, bat.ac_online, bat.usb_state);
+            bat_refresh();
+            L("batterie : %d%% (noyau %d%%) %d mV axp=%04x %d mA etat=%s usb=%d ac=%d usb_state=%s", bat.cap, bat.raw, bat.mv, bat.axp, bat.ma, bat.status, bat.usb_online, bat.ac_online, bat.usb_state);
             tk0 = tk1; sb0 = sb1; st0 = st1; t_stat = now;
             ui_scan_tick();
         }

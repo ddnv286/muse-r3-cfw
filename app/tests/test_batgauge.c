@@ -19,7 +19,8 @@ int main(void)
     batgauge_init(-1);
     int p = -1, was = -1, full = -1, unplug = -1, end = -1, at50 = -1, jump = 0;
     for (int i = 0; i < N; i++) {
-        p = batgauge_update(LOG[i].t, LOG[i].mv, LOG[i].state, LOG[i].screen);
+        int st = LOG[i].state == BG_FULL ? BG_CHARGING : LOG[i].state;          /* the "full" of the log is the kernel's */
+        p = batgauge_update(LOG[i].t, LOG[i].mv, st, LOG[i].screen);
         if (getenv("SHOW") && i % 10 == 0) printf("%5d s  %d mV  state %d  kernel %3d %%  ours %3d %%\n", LOG[i].t, LOG[i].mv, LOG[i].state, LOG[i].kernel, p);
         if (was >= 0) {
             if (LOG[i].state == BG_DISCHARGING && LOG[i - 1].state == BG_DISCHARGING) CHECK(p <= was, "never goes up in use");
@@ -33,7 +34,7 @@ int main(void)
     }
     end = p;
     printf("full %d %%, unplugged %d %%, end %d %%, 50 %% after %d min, largest step %d\n", full, unplug, end, (at50 - 8400) / 60, jump);
-    CHECK(full == 100 && unplug >= 99, "full charge");
+    CHECK(full >= 93 && full <= 97 && unplug == full, "unplugged 15 min after the top voltage: not full, whatever the kernel says");
     CHECK(end >= 8 && end <= 13, "3.63 V is nearly empty, the kernel said 48 %");
     CHECK(jump <= 2, "no jump from one minute to the next");
 
@@ -43,6 +44,19 @@ int main(void)
     batgauge_init(90); CHECK(batgauge_update(10, 3640, BG_DISCHARGING, 0) < 20, "emptied while off");
     batgauge_init(-1); CHECK(batgauge_update(10, 0, BG_DISCHARGING, 0) == -1, "no voltage yet");
     batgauge_init(-1); CHECK(batgauge_update(10, 4190, BG_FULL, 0) == 100, "started full on the charger");
+    /* the state comes from the charger, not from the kernel's percentage */
+    CHECK(batgauge_state(0, 4185, 1, 1, "Full") == BG_CHARGING, "kernel full, still charging");
+    CHECK(batgauge_state(30, 4170, 0, 1, "Full") == BG_HOLD && batgauge_state(60, 4170, 0, 1, "Full") == BG_HOLD, "just stopped: wait");
+    CHECK(batgauge_state(95, 4165, 0, 1, "Charging") == BG_FULL && batgauge_state(900, 4110, 0, 1, "Charging") == BG_FULL, "stopped at the top: full");
+    CHECK(batgauge_state(930, 4110, 1, 1, "Full") == BG_CHARGING && batgauge_state(960, 4110, 0, 0, "Full") == BG_DISCHARGING, "top up, then unplugged");
+    batgauge_state(1000, 3800, 0, 1, "Full"); CHECK(batgauge_state(2000, 3800, 0, 1, "Full") == BG_HOLD, "stopped at 3.8 V: not full");
+    batgauge_state(2100, 3800, 0, 0, "Discharging");
+    CHECK(batgauge_state(2200, 4190, -1, 1, "Full") == BG_CHARGING && batgauge_state(2300, 3700, -1, 0, "Discharging") == BG_DISCHARGING, "charger not readable: never full");
+    /* last phase of the charge, then the charger stops */
+    batgauge_init(-1); double u = 0; for (int i = 0; i < 100; i++) p = batgauge_update(u += 30, 4185, BG_CHARGING, 0);
+    CHECK(p >= 97 && p <= 99, "never 100 while charging");
+    for (int i = 0; i < 8; i++) p = batgauge_update(u += 30, 4170, BG_FULL, 0);
+    CHECK(p == 100, "100 once the charger has stopped");
     /* failed reading and cable without charge: nothing moves */
     batgauge_init(50); batgauge_update(10, 3776, BG_DISCHARGING, 0);
     CHECK(batgauge_update(40, 0, BG_DISCHARGING, 0) == 50 && batgauge_update(70, 3850, BG_HOLD, 0) == 50, "held");
