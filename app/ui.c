@@ -77,7 +77,7 @@ enum {
     A_NAV_RADIO, A_RAD_BACK, A_RAD_GRP0, A_RAD_GRP1, A_RAD_GRP2, A_RAD_GRP3, A_RAD_LEAVE,
     A_RAD_EXPLORE, A_RAD_LIKED, A_RB_FLAC, A_RB_KBPS, A_NP_LIST, A_LIKE, A_TIMER, A_EQ_MAGIC, A_NP_BACK, A_RESUME, A_JM_DL, A_JM_SORT, A_NP_DL,
     A_RQ_OPEN, A_RSHOW_OPEN, A_RSHOW0, A_RSHOW1, A_RSHOW2, A_RSHOW3, A_RSHOW4, A_LANG_OPEN, A_NB_M, A_NB_P, A_CC_M, A_CC_P, A_CC_CLEAR, A_DL_DIR, A_BT_CODEC,
-    A_GAIN = 201,
+    A_GAIN = 201, A_PO_M = 202, A_PO_P = 203,
     A_LYRICS = 200,                                    /* A_BT_CODEC vaut deja 99 : place libre entre A_BTN0 + BT_MAX (150) et A_RG0 */
     A_WFN0 = 100, A_BTN0 = 140, A_TZ0 = 120, A_RG0 = 220, A_PRE0 = 230, A_LANG0 = 240, A_LANG_LAST = A_LANG0 + LANG_N - 1, A_SRC0 = 260, A_AZ0 = 300, A_SH0 = 450, A_KEY0 = 500
 };
@@ -142,7 +142,7 @@ static lv_obj_t *n_img, *n_ph, *n_title, *n_sub, *n_fmt, *n_slider, *n_t0, *n_t1
 static lv_obj_t *set_the_trk, *set_the_knob, *set_res_trk, *set_res_knob, *set_rq_val, *set_nb_sub, *set_cc_all, *set_cc_sub, *set_dl_sub;
 static long cache_b, cover_b;                        /* cache d'images en tout, grandes pochettes seules (bornees par le reglage) */
 static void cache_measure(void) { cache_b = app_cache_bytes(); cover_b = app_cover_bytes(); }
-static lv_obj_t *set_ver, *set_bat, *set_bat2, *set_cap, *set_sleep, *set_scan, *set_info, *set_theme_val;
+static lv_obj_t *set_ver, *set_bat, *set_bat2, *set_cap, *set_sleep, *set_aoff, *set_scan, *set_info, *set_theme_val;
 /* usb / toast / volume */
 static lv_obj_t *usb_prompt, *toast_lbl, *vol_ov;
 static lv_timer_t *toast_tmr, *vol_tmr;
@@ -4000,6 +4000,14 @@ static void act_cb(lv_event_t *e)
         app_set_sleep_min(steps[k]);
         break;
     }
+    case A_PO_M: case A_PO_P: {
+        static const int steps[] = {0, 10, 20, 30, 60, 120};
+        int m = app_get_auto_off(), k = 0, n = (int)(sizeof steps / sizeof steps[0]);
+        for (int i = 0; i < n; i++) if (steps[i] <= m) k = i;
+        k += id == A_PO_P ? 1 : -1;
+        app_set_auto_off(steps[k < 0 ? 0 : k >= n ? n - 1 : k]);
+        break;
+    }
     case A_RESCAN: app_rescan(); break;
     case A_THEME_OPEN: go(scr_thm); break;
     case A_ABOUT: go(scr_about); break;
@@ -5687,43 +5695,48 @@ static void build_settings(void)
     set_res_knob = fbox(c, 280, 17, 22, 22, F_TX2, 11);
     y += SEC_H + 56 + 10;
     set_section(sc, y, SI_GEAR, tr("SYSTÈME"));
-    c = card(sc, y + SEC_H, 397);
+    c = card(sc, y + SEC_H, 462);
     acc_icon(c, 8, 17, SI_MOON);
     lbt(c, f16, T_TX, 46, 10, 174, LEFT, tr("Veille profonde"));
     set_sleep = lbl(c, f13, T_TX2, 46, 34, 174, LEFT);
     stepper(c, 8, A_SL_M, A_SL_P);
     fbox(c, 12, 64, 312, 1, F_SEP, 0);
-    r = tap(c, 0, 65, 336, 56, -1, 0, A_WF_SLP);
+    acc_icon(c, 8, 82, SI_POWER);
+    lbt(c, f16, T_TX, 46, 75, 174, LEFT, tr("Extinction auto"));
+    set_aoff = lbl(c, f13, T_TX2, 46, 99, 174, LEFT);
+    stepper(c, 73, A_PO_M, A_PO_P);
+    fbox(c, 12, 129, 312, 1, F_SEP, 0);
+    r = tap(c, 0, 130, 336, 56, -1, 0, A_WF_SLP);
     acc_icon(r, 8, 13, SI_WIFIOFF);
     lbt(r, f16, T_TX, 46, 7, 228, LEFT, tr("Couper le Wi-Fi en veille"));
     lbt(r, f13, T_TX2, 46, 31, 228, LEFT, tr("Rallumé au réveil"));
     set_wsl_trk = fbox(r, 278, 15, 46, 26, F_SFHI, 13);
     set_wsl_knob = fbox(r, 280, 17, 22, 22, F_TX2, 11);
-    fbox(c, 12, 121, 312, 1, F_SEP, 0);
-    r = tap(c, 0, 122, 336, 52, -1, 0, A_CLK_OPEN);
+    fbox(c, 12, 186, 312, 1, F_SEP, 0);
+    r = tap(c, 0, 187, 336, 52, -1, 0, A_CLK_OPEN);
     acc_icon(r, 8, 11, SI_CLOCK);
     lbt(r, f16, T_TX, 46, 14, 200, LEFT, tr("Date et heure"));
     set_clk_val = lbl(r, f13, T_TX2, 248, 17, 52, RIGHT);
     ico(r, LV_SYMBOL_RIGHT, S14, T_TX2, 306, 0, 22, 52);
-    fbox(c, 12, 174, 312, 1, F_SEP, 0);
-    r = tap(c, 0, 175, 336, 52, -1, 0, A_LANG_OPEN);
+    fbox(c, 12, 239, 312, 1, F_SEP, 0);
+    r = tap(c, 0, 240, 336, 52, -1, 0, A_LANG_OPEN);
     acc_icon(r, 8, 11, SI_LANG);
     lbt(r, f16, T_TX, 46, 14, 140, LEFT, tr("Langue"));
     lbt(r, f13, T_TX2, 168, 17, 132, RIGHT, LANG_NAME[i18n_lang()]);
     ico(r, LV_SYMBOL_RIGHT, S14, T_TX2, 306, 0, 22, 52);
-    fbox(c, 12, 227, 312, 1, F_SEP, 0);
-    r = tap(c, 0, 228, 336, 52, -1, 0, A_RESCAN);
+    fbox(c, 12, 292, 312, 1, F_SEP, 0);
+    r = tap(c, 0, 293, 336, 52, -1, 0, A_RESCAN);
     acc_icon(r, 8, 11, SI_REFRESH);
     lbt(r, f16, T_TX, 46, 14, 270, LEFT, tr("Rescanner la bibliothèque"));
-    fbox(c, 12, 280, 312, 1, F_SEP, 0);
-    set_scan = lbl(c, f13, T_TX2, 46, 289, 280, LEFT);
-    set_info = lbl(c, f13, T_TX2, 46, 311, 280, LEFT);
-    fbox(c, 12, 337, 312, 1, F_SEP, 0);
-    acc_icon(c, 8, 354, SI_INFO);
-    lbt(c, f16, T_TX, 46, 347, 140, LEFT, "Tierce CF");                /* numero de version + identifiant de construction */
-    lbt(c, f16, T_ACC, 150, 347, 174, RIGHT, HIBYUI_VERSION);
-    set_ver = lbl(c, f13, T_TX2, 46, 371, 280, LEFT);
-    y += SEC_H + 397 + 10;
+    fbox(c, 12, 345, 312, 1, F_SEP, 0);
+    set_scan = lbl(c, f13, T_TX2, 46, 354, 280, LEFT);
+    set_info = lbl(c, f13, T_TX2, 46, 376, 280, LEFT);
+    fbox(c, 12, 402, 312, 1, F_SEP, 0);
+    acc_icon(c, 8, 419, SI_INFO);
+    lbt(c, f16, T_TX, 46, 412, 140, LEFT, "Tierce CF");                /* numero de version + identifiant de construction */
+    lbt(c, f16, T_ACC, 150, 412, 174, RIGHT, HIBYUI_VERSION);
+    set_ver = lbl(c, f13, T_TX2, 46, 436, 280, LEFT);
+    y += SEC_H + 462 + 10;
     set_section(sc, y, SI_BATT, tr("BATTERIE"));
     c = card(sc, y + SEC_H, 80);
     acc_icon(c, 8, 25, SI_BOLT);
@@ -5999,6 +6012,9 @@ static void settings_refresh(void)
     int sm = app_get_sleep_min();
     if (sm) snprintf(b, sizeof b, tr("%d min"), sm); else snprintf(b, sizeof b, tr("désactivée"));
     set_txt(set_sleep, b);
+    sm = app_get_auto_off();
+    if (sm) snprintf(b, sizeof b, tr("après %d min sans activité"), sm); else snprintf(b, sizeof b, tr("désactivée"));
+    set_txt(set_aoff, b);
     set_txt(set_theme_val, thm_label(theme_index()));
     wf_summary(b, sizeof b);
     { lv_point_t sz; lv_text_get_size(&sz, b, f13, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);     /* nom + adresse trop longs : le nom seul, */

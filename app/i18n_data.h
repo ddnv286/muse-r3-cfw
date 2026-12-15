@@ -1,6 +1,6 @@
 /* i18n_data.h : GENERE par tools/gen_i18n.py depuis i18n/strings.txt : ne pas editer. */
 typedef struct { const char *k, *v[7]; } i18n_row_t;      /* v : en, de, es, it, nl, zh, ja */
-#define I18N_N 779
+#define I18N_N 783
 static const i18n_row_t I18N[I18N_N] = {
   {"  ›  Genres", {"  ›  Genres", "  ›  Genres", "  ›  Géneros", "  ›  Generi", "  ›  Genres", "  ›  流派", "  ›  ジャンル"}},
   {"  ›  Pays", {"  ›  Countries", "  ›  Länder", "  ›  Países", "  ›  Paesi", "  ›  Landen", "  ›  国家", "  ›  国"}},
@@ -188,6 +188,8 @@ static const i18n_row_t I18N[I18N_N] = {
   {"BIBLIOTHÈQUE", {"LIBRARY", "BIBLIOTHEK", "BIBLIOTECA", "LIBRERIA", "BIBLIOTHEEK", "音乐库", "ライブラリ"}},
   {"Baissez d'abord l'appareil relié", {"Turn down the connected device first", "Erst das angeschlossene Gerät leiser", "Baja antes el aparato conectado", "Abbassa prima l'altro apparecchio", "Zet eerst het andere apparaat zachter", "请先调低所接设备音量", "先に接続先の音量を下げてください"}},
   {"Bandes originales", {"Soundtracks", "Soundtracks", "Bandas sonoras", "Colonne sonore", "Soundtracks", "原声音乐", "サントラ"}},
+  {"Batterie faible : %d %%", {"Low battery: %d %%", "Akku schwach: %d %%", "Batería baja: %d %%", "Batteria scarica: %d %%", "Batterij bijna leeg: %d %%", "电量低：%d %%", "バッテリー残量低下：%d %%"}},
+  {"Batterie presque vide : extinction", {"Battery almost empty: powering off", "Akku fast leer: schaltet aus", "Batería casi vacía: apagando", "Batteria quasi scarica: spegnimento", "Batterij bijna leeg: schakelt uit", "电量即将耗尽：正在关机", "電池がほぼ空です：電源を切ります"}},
   {"Batterie sous 30 % : branchez l'appareil", {"Battery below 30%: plug in", "Akku unter 30 %: bitte laden", "Batería bajo 30 %: conéctalo", "Batteria sotto 30 %: collegalo", "Accu onder 30 %: aansluiten", "电量低于 30%：请充电", "電池30%未満：充電してください"}},
   {"Belgique", {"Belgium", "Belgien", "Bélgica", "Belgio", "België", "比利时", "ベルギー"}},
   {"Bibliothèque", {"Library", "Bibliothek", "Biblioteca", "Libreria", "Bibliotheek", "音乐库", "ライブラリ"}},
@@ -327,6 +329,7 @@ static const i18n_row_t I18N[I18N_N] = {
   {"Explorer", {"Explore", "Entdecken", "Explorar", "Esplora", "Ontdekken", "探索", "探す"}},
   {"Explorer les radios du monde", {"Explore world radio", "Radio weltweit entdecken", "Explorar radios del mundo", "Esplora radio dal mondo", "Wereldradio ontdekken", "探索全球电台", "世界のラジオを探す"}},
   {"Expérimental", {"Experimental", "Experimentell", "Experimental", "Sperimentale", "Experimenteel", "实验", "実験音楽"}},
+  {"Extinction auto", {"Auto power off", "Autom. Ausschalten", "Apagado automático", "Spegnimento auto", "Autom. uitschakelen", "自动关机", "自動電源オフ"}},
   {"FAVORIS", {"FAVOURITES", "FAVORITEN", "FAVORITOS", "PREFERITI", "FAVORIETEN", "收藏", "お気に入り"}},
   {"FICHIERS LUS", {"PLAYABLE FILES", "ABSPIELBARE FORMATE", "ARCHIVOS COMPATIBLES", "FILE LEGGIBILI", "AFSPEELBARE BESTANDEN", "支持的文件", "対応ファイル"}},
   {"FILE VIDE", {"QUEUE EMPTY", "WARTESCHLANGE LEER", "COLA VACÍA", "CODA VUOTA", "WACHTRIJ LEEG", "队列为空", "キューは空です"}},
@@ -718,6 +721,7 @@ static const i18n_row_t I18N[I18N_N] = {
   {"Wi-Fi désactivé", {"Wi-Fi off", "WLAN aus", "Wi-Fi desactivado", "Wi-Fi disattivato", "Wifi uit", "Wi-Fi 已关闭", "Wi-Fiはオフです"}},
   {"actif : %s", {"active: %s", "aktiv: %s", "activo: %s", "attivo: %s", "actief: %s", "当前：%s", "使用中：%s"}},
   {"août", {"August", "August", "agosto", "agosto", "augustus", "8月", "8月"}},
+  {"après %d min sans activité", {"after %d min idle", "nach %d Min. Inaktivität", "tras %d min sin uso", "dopo %d min di inattività", "na %d min inactiviteit", "闲置 %d 分钟后", "%d分間操作なしで"}},
   {"aptX : débit constant · ~350 kbit/s", {"aptX: constant bitrate · ~350 kbit/s", "aptX: konstante Bitrate · ~350 kbit/s", "aptX: bitrate constante · ~350 kbit/s", "aptX: bitrate costante · ~350 kbit/s", "aptX: constante bitrate · ~350 kbit/s", "aptX：码率恒定 · ~350 kbit/s", "aptX：固定ビットレート · ~350 kbit/s"}},
   {"avril", {"April", "April", "abril", "aprile", "april", "4月", "4月"}},
   {"carte pleine", {"card full", "Karte voll", "tarjeta llena", "scheda piena", "kaart vol", "存储卡已满", "カードがいっぱい"}},

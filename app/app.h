@@ -238,6 +238,8 @@ typedef struct { long total, free, cached, avail; } mem_t;       /* Ko ; avail =
 void     sys_mem(mem_t *m);
 int      sys_drop_caches(void);          /* sync + drop_caches=1 : vide le cache de pages (propre) ; 0 ok */
 void     sys_battery(bat_t *b);
+int      sys_poweron_src(void);          /* PB_* (pwrlog.h) */
+int      sys_rtc_alarm(int s);           /* reveil de la veille dans s secondes ; 0 : annule. 0 ok */
 int      sys_uevent_open(void);
 unsigned sys_uevent_read(int fd);        /* vide la socket ; renvoie un masque EVT_* */
 int      sd_present(void);               /* carte detectee par le noyau */
@@ -261,6 +263,7 @@ typedef struct {
     int resume;                                     /* relancer la derniere source au demarrage */
     int rq, nbuf, covmax;                           /* radio : qualite (0 Max, 1 Haute, 2 Economie), tampon (s), cache de pochettes (Mo) */
     int dfilter;                                    /* filtre du DAC (0 net, 1 doux, 2 phase minimale) */
+    int aoff;                                       /* extinction automatique (minutes, 0 = jamais ; -1 : jamais regle) */
     int gain;                                       /* echelle de volume : VG_* (volscale.h) */
     int rhide;                                      /* sources radio masquees (radio.h) */
     int lang;                                       /* langue de l'interface (i18n.h) */

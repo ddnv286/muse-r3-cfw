@@ -14,6 +14,8 @@
 #define _GNU_SOURCE
 #include "ui.h"
 #include "hang.h"
+#include "pwrlog.h"
+#include "version.h"
 #include "jmdl.h"
 #include "dsp.h"
 #include "net.h"
@@ -142,6 +144,7 @@ static unsigned bl_wait_pres;
 extern unsigned n_present_g;
 static void fb_blank(int on);
 static double screen_off_t, last_wake;
+static void pl_note(void);
 static double last_act;
 static void screen_set(int on)
 {
@@ -154,6 +157,7 @@ static void screen_set(int on)
     if (!on) { bl_wait = 0; ui_power_close(); }      /* pas de menu d'arret oublie sous le doigt au reveil */
     if (!on && opt_blank) fb_blank(1);
     if (on) ui_wake();
+    pl_note();
     L("ecran %s", on ? "allume" : "eteint");
 }
 /* Ecran eteint : seule une pression courte sur Power le rallume (wake). Toucher, autres boutons et
@@ -318,6 +322,83 @@ static void bat_refresh(void)
     ui_battery(&bat);
 }
 
+/* ------------------------------------------------------------ journal d'energie (pwrlog.h) et extinction automatique */
+#define DIAG_DIR "/mnt/sd_0/R3_RESCUE/Diagnostics"
+#define LOW_MV 3350                  /* tension d'arret : sous charge, une batterie Li-ion n'a alors plus que 2 a 3 % */
+static int auto_off;                 /* minutes, 0 = jamais */
+static const char *pwr_why, *pwr_from;      /* origine d'un arret decide ici (sinon : menu) */
+static void sys_cpu(long *busy, long *total);
+static const pl_sample_t *pl_now(void)
+{
+    static pl_sample_t p;
+    static char fmt[40];
+    static long b0, t0;
+    static int cpu;
+    astatus_t s;
+    audio_get_status(&s);
+    long b, t;
+    sys_cpu(&b, &t);
+    if (t - t0 >= 1000) { cpu = t0 ? (int)(100 * (b - b0) / (t - t0)) : 0; b0 = b; t0 = t; }      /* 10 s au moins */
+    const char *e = strrchr(s.path, '.');
+    if (s.radio) snprintf(fmt, sizeof fmt, "radio");
+    else snprintf(fmt, sizeof fmt, "%.5s-%u-%d", e && !strpbrk(e, "/,\"") ? e + 1 : "?", s.rate, s.bits);
+    p = (pl_sample_t){.pct = bat.valid ? bat.cap : -1, .mv = bat.mv, .ma = bat.ma < 0 ? -bat.ma : bat.ma, .plugged = bat.usb_online || bat.ac_online,
+                      .screen = screen_on, .bl = opt_bl, .play = s.state == AS_PLAYING ? 2 : s.state == AS_PAUSED ? 1 : 0,
+                      .wifi = net_wifi()->state != WF_OFF, .bt = bt_status()->state == BTS_ON, .cpu = cpu, .status = bat.status, .fmt = fmt,
+                      .out = s.bt ? "bluetooth" : s.outm == AOUT_LINE ? "line" : s.outm == AOUT_COAX ? "coax" : "phones"};
+    return &p;
+}
+static void pl_note(void) { pwrlog_state(mono(), pl_now()); }
+static double boottime(void)         /* comme mono(), veille comprise */
+{
+    struct timespec t;
+    clock_gettime(CLOCK_BOOTTIME, &t);
+    return t.tv_sec + t.tv_nsec * 1e-9;
+}
+static void pl_start(int relang)
+{
+    char id[48] = "?";
+    int fd = open("/proc/sys/kernel/random/boot_id", O_RDONLY | O_CLOEXEC);
+    ssize_t r = fd >= 0 ? read(fd, id, 36) : -1;
+    if (fd >= 0) close(fd);
+    if (r == 36) id[36] = 0;
+    pl_open_t o = {.data_dir = DATA_DIR, .diag_dir = DIAG_DIR, .boot_log = DIAG_DIR "/boot.log", .boot_id = id, .version = HIBYUI_BUILD,
+                   .src = sys_poweron_src(), .relaunch = relang != 0, .uptime = boottime()};
+    pwrlog_open(&o, time(NULL), mono(), pl_now());
+}
+static void pl_stop(void)
+{
+    const char *why = relaunch && !pwr_req ? "ui_restart" : "stopped_by_system", *from = relaunch && !pwr_req ? "language_setting" : "signal";
+    if (pwr_why) { why = pwr_why; from = pwr_from; }
+    else if (pwr_req == PW_OFF) { why = "user_power_off"; from = "power_menu"; }
+    else if (pwr_req == PW_REBOOT) { why = "reboot"; from = "power_menu"; }
+    else if (pwr_req == PW_UPDATE) { why = "firmware_update"; from = "settings"; }
+    else if (pwr_req == PW_HIBY) { why = "switch_to_hiby"; from = "settings"; }
+    pwrlog_exit(time(NULL), mono(), pl_now(), why, from);
+}
+static void power_off_self(const char *why, const char *from)
+{
+    L("arret automatique : %s (%s), batterie %d%% %d mV", why, from, bat.cap, bat.mv);
+    pwr_why = why; pwr_from = from;
+    app_power(PW_OFF);
+}
+/* batterie presque vide : avertir, puis s'arreter proprement. La jauge seule ne suffit pas (elle peut dire 0 % a tort) : la tension decide */
+static void low_battery(void)
+{
+    static int n, warned = 100;
+    if (bat.usb_online || bat.ac_online || !bat.valid) { n = 0; warned = 100; return; }
+    int lvl = bat.cap <= 5 ? 5 : bat.cap <= 15 ? 15 : 100;
+    if (screen_on && lvl < warned && bat.mv > 2500 && bat.mv < 3700) {
+        char b[96];
+        warned = lvl;
+        snprintf(b, sizeof b, tr("Batterie faible : %d %%"), bat.cap);
+        ui_toast(b);
+    }
+    if (bat.mv <= 2500 || bat.mv >= LOW_MV) { n = 0; return; }
+    if (!n && screen_on) ui_toast(tr("Batterie presque vide : extinction"));
+    if (++n >= 3 && usb_st == U_IDLE) power_off_self("low_battery", "battery_guard");
+}
+
 static void persist(int force)
 {
     astatus_t s;
@@ -345,6 +426,7 @@ static void persist(int force)
     p.wg = wgapp_on();
     p.btcodec = audio_get_bt_codec();
     p.dfilter = audio_get_filter();
+    p.aoff = auto_off;
     p.gain = audio_get_gain();
     p.rhide = (int)radio_hidden();
     p.lang = opt_lang;
@@ -377,6 +459,8 @@ void app_set_cap(int cap)
     L("reglage : plafond de volume = %d", cap);
 }
 int app_get_sleep_min(void) { return sleep_min; }
+int app_get_auto_off(void) { return auto_off; }
+void app_set_auto_off(int m) { auto_off = m; save_req = 1; L("reglage : extinction automatique = %d min", m); }
 /* reglages « En ligne » */
 int app_get_rq(void) { return opt_rq; }
 void app_set_rq(int m) { opt_rq = m < 0 || m > 2 ? 0 : m; audio_set_rq(opt_rq); save_req = 1; L("reglage : qualite des radios = %d", opt_rq); }
@@ -784,6 +868,7 @@ static void ctl_exec(char *line)
     else if (!strcmp(line, "dacquit")) app_dac_quit();
     else if (!strcmp(line, "usbstorage")) { if (usb_st == U_IDLE) usb_st = U_PROMPT; app_usb_choice(1); }
     else if (!strcmp(line, "sleepmin") && arg) app_set_sleep_min(atoi(arg));
+    else if (!strcmp(line, "autooff") && arg) app_set_auto_off(atoi(arg));
     else if (!strcmp(line, "save")) persist(1);
     else if (!strcmp(line, "pwrdry")) { pwr_dry = 1; L("essai a blanc : arret, redemarrage et mise a jour non lances"); }
     else if (!strcmp(line, "blank") && arg) fb_blank(atoi(arg));
@@ -979,6 +1064,11 @@ int main(int argc, char **argv)
     if (opt_start > 255) opt_start = 255;
     if (opt_start < opt_cap) opt_start = opt_cap;
     sleep_min = opt_sleep >= 0 ? opt_sleep : ps.valid ? ps.sleep_min : 0;
+    auto_off = ps.aoff < 0 ? 30 : ps.aoff;
+    if (ps.aoff < 0 && opt_sleep < 0 && !sleep_min) {          /* premiere fois avec ce reglage : economies activees, modifiables ensuite */
+        sleep_min = 5;
+        net_set_sleep_off(1);
+    }
     resume_boot = ps.valid ? ps.resume : 1;
     app_set_rq(ps.rq); app_set_nbuf(ps.nbuf); app_set_covmax(ps.covmax);
     app_set_dldir(ps.dldir);
@@ -1139,6 +1229,9 @@ int main(int argc, char **argv)
     L("demarrage : main -> boucle = %.0f ms", (t_loop - t_main) * 1e3);
 
     hang_init(opt_log);
+    pl_start(relang);
+    double idle_since = boottime();
+    int rtc_ko = 0, wake_todo = 0;        /* wake_todo : reveil par l'alarme, reseau et Bluetooth pas encore rallumes */
     while (!quit) {
         double now = mono();
         hang_ui();
@@ -1176,7 +1269,7 @@ int main(int argc, char **argv)
             if (mono() >= seek_end) seek_dir = 0;
             else { remote_seek(seek_dir); seek_next = mono() + 0.6; }
         }
-        if (pf[idx_au].revents & POLLIN) { ui_audio_event(); save_req = 1; }
+        if (pf[idx_au].revents & POLLIN) { ui_audio_event(); save_req = 1; pl_note(); }
         if (pf[idx_cv].fd >= 0 && (pf[idx_cv].revents & POLLIN)) ui_cover_event();
         if (pf[idx_sc].revents & POLLIN) {
             lib_t *n = scan_take_result();
@@ -1186,7 +1279,7 @@ int main(int argc, char **argv)
         if (fd_uev >= 0 && (pf[idx_uev].revents & POLLIN)) {
             unsigned ev = sys_uevent_read(fd_uev);
             if (ev & EVT_INPUT) { avrcp_tries = 6; avrcp_next = mono() + 0.3; }
-            if (ev & EVT_POWER) { bat_refresh(); if (ev & EVT_USB) usb_check(); else if (usb_st == U_STORAGE || usb_st == U_PROMPT || usb_st == U_DAC) usb_check(); }
+            if (ev & EVT_POWER) { bat_refresh(); pwrlog_tick(time(NULL), mono(), pl_now()); if (ev & EVT_USB) usb_check(); else if (usb_st == U_STORAGE || usb_st == U_PROMPT || usb_st == U_DAC) usb_check(); }
             if (ev & (EVT_SD_ADD | EVT_SD_REMOVE)) sd_event(ev);
         }
         if (pf[idx_ctl].revents & POLLIN) ctl_read();
@@ -1218,8 +1311,10 @@ int main(int argc, char **argv)
             if (ui_get_tab() != pst.tab) save_req = 1;
             if ((save_req && now - last_save >= 1.0) || (s.state == AS_PLAYING && now - last_save >= 10.0)) persist(0);
             static double t_bat;
-            if (now - t_bat >= 30.0) {
+            if (now - t_bat >= (bat.mv > 2500 && bat.mv < LOW_MV + 100 ? 10.0 : 30.0)) {
                 t_bat = now; bat_refresh(); usb_check();
+                pwrlog_tick(time(NULL), mono(), pl_now());
+                low_battery();
                 static double t_drop = -DROP_PERIOD_S;
                 mem_t m;
                 sys_mem(&m);
@@ -1228,20 +1323,39 @@ int main(int argc, char **argv)
                     cache_flush("repos");
                 }
             }
+            /* extinction automatique : rien ne se passe depuis auto_off minutes, veille comprise */
+            dlstat_t dl;
+            dl_status(&dl);
+            if (screen_on || s.state == AS_PLAYING || bat.usb_online || bat.ac_online || usb_st != U_IDLE || scan_busy() || s.locked || dl.active || power_down) idle_since = boottime();
+            double off_in = auto_off > 0 ? auto_off * 60.0 - (boottime() - idle_since) : 1e9;
+            if (off_in <= 0 && now - last_wake >= 3.0 && !quit) power_off_self("auto_off", "idle_timer");      /* 3 s : le bouton qui a pu reveiller passe d'abord */
+            if (wake_todo && !quit && (screen_on || off_in > 5)) { wake_todo = 0; net_wake_restore(); bt_wake(); }      /* finalement on ne s'eteint pas */
             /* veille profonde : ecran eteint, rien ne joue, pas de cable, pas d'analyse */
-            if (sleep_min > 0 && !screen_on && usb_st == U_IDLE && s.state != AS_PLAYING && !bat.usb_online && !bat.ac_online &&
+            if (sleep_min > 0 && !quit && !(auto_off > 0 && (rtc_ko || off_in < 60)) && !screen_on && usb_st == U_IDLE && s.state != AS_PLAYING && !bat.usb_online && !bat.ac_online &&
                 !scan_busy() && !s.locked && now - screen_off_t >= sleep_min * 60.0 && now - last_wake >= 20.0 && !power_down && bt_sleep_ready() && net_sleep_ready()) {
                 double dur = 0;
                 L("veille : echo mem (batterie %d%%)", bat.cap);
+                int alarm = auto_off > 0 ? (int)off_in + 1 : 0;
+                if (alarm && sys_rtc_alarm(alarm)) {       /* sans reveil, l'extinction n'aurait jamais lieu : on reste en attente, ecran eteint */
+                    rtc_ko = 1;
+                    L("veille : alarme du RTC refusee (%s), attente de l'extinction automatique", strerror(errno));
+                    net_wake_restore(); bt_wake();
+                    continue;
+                }
                 persist(1);
+                pwrlog_sleep(time(NULL), mono(), pl_now(), alarm);
                 fb_blank(1);
                 int r = sys_suspend(&dur);
-                net_wake_restore();
-                bt_wake();
+                if (alarm) sys_rtc_alarm(0);
+                int by_rtc = alarm && !r && dur >= alarm - 2 && dur <= alarm + 30;
+                wake_todo = by_rtc;
+                if (!by_rtc) { net_wake_restore(); bt_wake(); }
                 last_wake = mono();
                 panel_stale = 1;
                 if (!opt_blank) fb_blank(0);
                 bat_refresh();
+                if (alarm && !r && dur > alarm + 30) rtc_ko = 1;          /* alarme acceptee mais sans effet */
+                pwrlog_wake(time(NULL), mono(), pl_now(), dur, !r, r ? "none" : by_rtc ? "rtc_alarm" : bat.usb_online || bat.ac_online ? "usb_power" : rtc_ko ? "button(rtc_alarm_missed)" : "button_or_other");
                 L("veille : reveil apres %.1f s (r=%d, %s) batterie %d%%", dur, r, r ? strerror(errno) : "ok", bat.cap);
                 usb_check();
             }
@@ -1269,6 +1383,7 @@ int main(int argc, char **argv)
     persist(1);
     if (usb_st == U_STORAGE) { usb_storage_off(); sd_mount(); }
     if (usb_st == U_DAC) dac_stop();
+    pl_stop();
     audio_shutdown();
     unlink(CTL_FIFO);
     net_wake_restore();

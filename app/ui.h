@@ -61,6 +61,8 @@ long app_cache_bytes(void);                  /* pochettes, miniatures et logos e
 long app_cover_bytes(void);                  /* les seules grandes pochettes, bornees par app_get_covmax() */
 void app_cache_clear(void);
 int  app_screen_on(void);
+int  app_get_auto_off(void);            /* extinction automatique, minutes (0 = jamais) */
+void app_set_auto_off(int m);
 int  app_get_sleep_min(void);
 void app_set_sleep_min(int m);
 void app_set_cap(int cap);

@@ -780,3 +780,7 @@ Gain|Gain|Gain|Ganancia|Guadagno|Gain|增益|ゲイン
 Gain faible|Low|Niedrig|Baja|Basso|Laag|低|低
 Gain moyen|Medium|Mittel|Media|Medio|Middel|中|中
 Gain élevé|High|Hoch|Alta|Alto|Hoog|高|高
+Extinction auto|Auto power off|Autom. Ausschalten|Apagado automático|Spegnimento auto|Autom. uitschakelen|自动关机|自動電源オフ
+après %d min sans activité|after %d min idle|nach %d Min. Inaktivität|tras %d min sin uso|dopo %d min di inattività|na %d min inactiviteit|闲置 %d 分钟后|%d分間操作なしで
+Batterie faible : %d %%|Low battery: %d %%|Akku schwach: %d %%|Batería baja: %d %%|Batteria scarica: %d %%|Batterij bijna leeg: %d %%|电量低：%d %%|バッテリー残量低下：%d %%
+Batterie presque vide : extinction|Battery almost empty: powering off|Akku fast leer: schaltet aus|Batería casi vacía: apagando|Batteria quasi scarica: spegnimento|Batterij bijna leeg: schakelt uit|电量即将耗尽：正在关机|電池がほぼ空です：電源を切ります
