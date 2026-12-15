@@ -109,9 +109,80 @@ Please read these before flashing.
 
   The profile holds a private key and is stored in clear text on the card: if you lose the card, revoke that profile. If your home has no fixed public address, use a dynamic DNS name as the `Endpoint`, or the profile stops working the day the address changes.
 
-## Build and install
+## Build the firmware image
 
-See [BUILD.md](BUILD.md). Read [recovery and safety](docs/recovery-and-safety.md) before flashing.
+This repository contains source code only. One script turns it into the file you flash, `r3.upt`: it installs the build tools, downloads the official HiBy 3.7 firmware and checks its SHA-256, compiles the libraries and the app, then adds M.U.S.E. to the official image.
+
+**Before you start**
+
+- Your R3 must be the first-generation **Bar version**: [how to check](BUILD.md#check-your-version-first). If you are not sure, do not flash.
+- You need Windows 10 or 11 with WSL, or Debian Linux, an internet connection and about 2 GB of free disk space.
+
+### Windows 10 or 11
+
+1. Open **PowerShell** as administrator, run this line, then restart the computer if asked:
+   ```powershell
+   wsl --install -d Debian
+   ```
+2. Open **Debian** from the Start menu and choose a user name and a password (nothing shows while you type the password).
+3. In the Debian window, get the source code:
+   ```sh
+   sudo apt update && sudo apt install -y git
+   git clone https://github.com/ddnv286/muse-r3-cfw ~/muse-r3-cfw
+   ```
+4. Build the image. Type `yes` when the script asks about your R3, and your password if it asks for it:
+   ```sh
+   ~/muse-r3-cfw/scripts/build.sh
+   ```
+5. When it says *Done*, open **Downloads → MUSE** in Windows.
+
+Keep the source inside Debian (`~/`), not on a Windows drive such as `/mnt/c`: the script refuses to build there.
+
+### Debian Linux
+
+```sh
+sudo apt update && sudo apt install -y git
+git clone https://github.com/ddnv286/muse-r3-cfw
+cd muse-r3-cfw
+./scripts/build.sh
+```
+
+### What you get
+
+| File | In the source folder | In Windows, `Downloads\MUSE` |
+|---|---|---|
+| The M.U.S.E. image to flash | `out/r3.upt` | `r3.upt` |
+| What the image contains: version, source commit, SHA-256 | `out/build-manifest.txt` | `build-manifest.txt` |
+| The official HiBy firmware: **keep it**, you need it to go back to stock | `out/official-r3.upt` | `original-HiBy\r3.upt` |
+
+The first build compiles the libraries. With the build tools already installed, it took one minute on a fast 20-core PC; expect longer on yours. Later builds skip that step. The script stops with an error if any original HiBy file was changed or removed, or if the finished image fails the check the player itself makes before an update.
+
+The SHA-256 is different for every build, even from the same source. To check a copy, for example on the SD card, compare it with the one in your own `build-manifest.txt`.
+
+### Build again after an update
+
+```sh
+cd ~/muse-r3-cfw
+git pull
+./scripts/build.sh
+```
+
+This replaces the previous image.
+
+### If something goes wrong
+
+| Problem | What to do |
+|---|---|
+| WSL does not install | Virtualisation is probably disabled in the computer's BIOS settings |
+| The firmware download fails | Get `r3.upt` from the **`Bar version`** folder of [HiBy's Google Drive](https://drive.google.com/drive/folders/1og_LFbAfs0Xk2latWTlWytrUib3XKZ1L), then run `./scripts/build.sh /path/to/r3.upt`. A file in your Windows Downloads folder is at `/mnt/c/Users/<your name>/Downloads/r3.upt` |
+| *"is not the official 3.7 'Bar version' r3.upt"* | It is another version or an incomplete download. Do not work around this check |
+| A library download stops | Run the script again; finished downloads are kept |
+
+### Install it on the player
+
+Read [recovery and safety](docs/recovery-and-safety.md) first, then follow [Put it on your player](BUILD.md#put-it-on-your-player). Do not share your `r3.upt`: it contains HiBy's proprietary files.
+
+[BUILD.md](BUILD.md) also covers building the app alone, test runs and remote access for developers.
 
 ## Credits & Attribution
 
