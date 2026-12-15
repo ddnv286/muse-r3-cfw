@@ -1,4 +1,4 @@
-/* netfile.c : voir netfile.h. Les adresses portent l'identifiant Jamendo : rien d'ici ne les journalise. */
+/* netfile.c: see netfile.h. The addresses carry the Jamendo identifier: nothing here logs them. */
 #define _GNU_SOURCE
 #include "app.h"
 #include "netfile.h"
@@ -10,15 +10,15 @@
 #include <unistd.h>
 #include <pthread.h>
 #include <time.h>
-#include "../third_party/dr_libs/dr_flac.h"         /* mises en oeuvre dans audio.c */
+#include "../third_party/dr_libs/dr_flac.h"         /* implemented in audio.c */
 #include "../third_party/dr_libs/dr_mp3.h"
 #include "ffdec.h"
 #include "netcache.h"
 
-#define RING_MIN   (768 * 1024)          /* environ 7 s de FLAC ; plus grand avec le reglage de tampon (jusqu'a 2 Mo) */
+#define RING_MIN   (768 * 1024)          /* about 7 s of FLAC; larger with the buffer setting (up to 2 MB) */
 #define RING_MAX   (2048 * 1024)
 #define BPS_FLAC   (110 * 1024)
-#define PREBUF     (192 * 1024)          /* FLAC : environ 1,7 s */
+#define PREBUF     (192 * 1024)          /* FLAC: about 1.7 s */
 #define PREBUF_MP3 (48 * 1024)
 #define PCM_FRAMES 32768
 #define GIVE_UP_S  90.0
@@ -33,17 +33,17 @@ struct nf {
     char url[2][320];
     uint32_t start_ms, dur_ms, real_ms;
     int mp3;
-    int cbr_kbps;                        /* transcodage a la volee (adresse 1) : debit constant connu */
-    int ffmode, fmtv;                    /* fichier d'un autre format (FFmpeg, netcache.c) : fmtv = FMT_* reel */
-    /* tampon compresse */
+    int cbr_kbps;                        /* transcoded on the fly (address 1): known constant bitrate */
+    int ffmode, fmtv;                    /* file of another format (FFmpeg, netcache.c): fmtv = real FMT_* */
+    /* compressed buffer */
     unsigned char *ring;
     size_t rd, fill, prebuf, rsz;
-    long long cursor;                    /* octets remis au decodeur */
-    long long base;                      /* octet du fichier par lequel le tampon a commence */
-    int positioned;                      /* format et position de depart arretes : le decodeur peut ouvrir */
+    long long cursor;                    /* bytes handed to the decoder */
+    long long base;                      /* byte of the file the buffer started from */
+    int positioned;                      /* format and start position settled: the decoder may open */
     int net_done, failed, gone, rebuffer;
     int net_state;
-    /* tampon PCM */
+    /* PCM buffer */
     int *pcm;
     unsigned prd, pfill, rate;
     int primed, dec_done, bits;
@@ -63,7 +63,7 @@ static void release(nf_t *s)
     free(s->pcm);
     free(s);
 }
-static void wait_ms(nf_t *s, int ms)      /* verrou tenu */
+static void wait_ms(nf_t *s, int ms)      /* lock held */
 {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
@@ -95,8 +95,8 @@ static int wifi_up(void)
     return strncmp(b, "down", 4) != 0;
 }
 
-/* Adresse de stockage et taille des derniers titres ouverts : un saut ou une reconnexion se fait alors en une seule
- * connexion au lieu de quatre (redirection comprise). Une adresse perimee est oubliee au premier refus. */
+/* Storage address and size of the last opened tracks: a seek or a reconnection then takes a single
+ * connection instead of four (redirect included). An expired address is forgotten at the first refusal. */
 static pthread_mutex_t known_mx = PTHREAD_MUTEX_INITIALIZER;
 static struct { char req[320], to[1024]; long long size; } known[3];
 static int known_next;
@@ -132,13 +132,13 @@ static void known_drop(const char *req)
     pthread_mutex_unlock(&known_mx);
 }
 
-/* ------------------------------------------------------------------ viser une position dans un FLAC
- * Le debit d'un FLAC varie beaucoup : une position estimee en proportion peut tomber plus de 10 s a cote. On lit donc
- * le numero porte par la premiere trame recue, et on vise a nouveau si elle est apres la position demandee. */
-#define PROBE     (48 * 1024)            /* plus grand qu'une trame */
+/* ------------------------------------------------------------------ aiming at a position in a FLAC
+ * The bitrate of a FLAC varies a lot: a proportional estimate may land more than 10 s away. So
+ * the number carried by the first received frame is read, and the aim is taken again if it is after the requested position. */
+#define PROBE     (48 * 1024)            /* larger than a frame */
 #define SHOTS     5
-#define MARGIN_MS 3000                   /* visee : un peu avant, le decodeur rattrape exactement */
-#define EARLY_MS  10000                  /* au-dela, trop a telecharger pour rien */
+#define MARGIN_MS 3000                   /* aim: a little before, the decoder catches up exactly */
+#define EARLY_MS  10000                  /* beyond this, too much to download for nothing */
 static unsigned char crc8(const unsigned char *p, int n)
 {
     unsigned c = 0;
@@ -148,7 +148,7 @@ static unsigned char crc8(const unsigned char *p, int n)
     }
     return (unsigned char)c;
 }
-/* temps de la premiere trame FLAC trouvee dans p, -1 si aucune */
+/* time of the first FLAC frame found in p, -1 if none */
 static long long frame_ms(const unsigned char *p, size_t n)
 {
     static const unsigned RATE[12] = {44100, 88200, 176400, 192000, 8000, 16000, 22050, 24000, 32000, 44100, 48000, 96000};
@@ -159,7 +159,7 @@ static long long frame_ms(const unsigned char *p, size_t n)
         if (!bs_code || sr_code > 11 || (h[3] >> 4) > 10 || (h[3] & 1)) continue;
         int k = 4, extra = 0;
         unsigned long long num = h[k];
-        if (num & 0x80) {                                    /* numero code comme en UTF-8 */
+        if (num & 0x80) {                                    /* number coded as in UTF-8 */
             while (extra < 7 && (h[4] & (0x80 >> extra))) extra++;
             if (extra < 2) continue;
             num = h[4] & (0x7F >> extra);
@@ -182,7 +182,7 @@ static long long frame_ms(const unsigned char *p, size_t n)
     return -1;
 }
 typedef struct { long long lo_off, hi_off, lo_ms, hi_ms; int shots, aimed; } aim_t;
-/* 0 : bonne position ; 1 : viser *off a nouveau */
+/* 0: right position; 1: aim at *off again */
 static int aim_again(aim_t *a, const nf_t *s, long long at_ms, long long *off)
 {
     if (at_ms < 0 || (at_ms <= (long long)s->start_ms && at_ms >= (long long)s->start_ms - EARLY_MS)) return 0;
@@ -191,7 +191,7 @@ static int aim_again(aim_t *a, const nf_t *s, long long at_ms, long long *off)
     else { a->lo_off = *off; a->lo_ms = at_ms; }
     if (++a->shots >= SHOTS) {
         if (at_ms <= (long long)s->start_ms) return 0;
-        *off = a->lo_off;                                    /* dernier recours : un point connu avant la cible */
+        *off = a->lo_off;                                    /* last resort: a known point before the target */
         return 1;
     }
     long long want = (long long)s->start_ms - MARGIN_MS - a->shots * 1000, span = a->hi_ms - a->lo_ms;
@@ -234,9 +234,9 @@ static void *net_thread(void *arg)
         long long ksize = 0;
         int shortcut = known_get(s->url[s->mp3], direct, sizeof direct, &ksize);
         if (shortcut && !size) size = ksize;
-        long long from_ms = (long long)s->start_ms - (s->mp3 ? 0 : MARGIN_MS);     /* depart au milieu */
+        long long from_ms = (long long)s->start_ms - (s->mp3 ? 0 : MARGIN_MS);     /* start in the middle */
         int mid = from_ms > 0 && s->dur_ms > s->start_ms;
-        if (!s->positioned && !aim.aimed && mid && size <= 0 && s->mp3 && s->cbr_kbps) {      /* le serveur ignore « Range » : on lit et jette */
+        if (!s->positioned && !aim.aimed && mid && size <= 0 && s->mp3 && s->cbr_kbps) {      /* the server ignores "Range": read and discard */
             off = from_ms * s->cbr_kbps / 8;
             aim.aimed = 1;
         }
@@ -250,12 +250,12 @@ static void *net_thread(void *arg)
         if (!w) {
             L("jamendo : connexion manquee (%d), nouvel essai", r.status);
             if (shortcut && r.status >= 400) { known_drop(s->url[s->mp3]); continue; }
-            if (r.status >= 400 && r.status < 500 && !s->mp3 && !pushed_any && s->url[1][0]) {    /* pas de FLAC pour ce titre */
+            if (r.status >= 400 && r.status < 500 && !s->mp3 && !pushed_any && s->url[1][0]) {    /* no FLAC for this track */
                 pthread_mutex_lock(&s->m); s->mp3 = 1; s->prebuf = PREBUF_MP3; s->positioned = 0; s->base = 0; pthread_mutex_unlock(&s->m);
                 off = 0; size = 0; aim.aimed = 0;
                 continue;
             }
-            if (r.status >= 400 && r.status < 500 && !pushed_any) {           /* titre indisponible */
+            if (r.status >= 400 && r.status < 500 && !pushed_any) {           /* track unavailable */
                 pthread_mutex_lock(&s->m); s->gone = 1; pthread_mutex_unlock(&s->m);
                 break;
             }
@@ -265,10 +265,10 @@ static void *net_thread(void *arg)
         }
         if (!size && r.length > 0) size = (r.status == 206 ? off : 0) + r.length;
         known_put(s->url[s->mp3], web_url(w), size);
-        long long skip = off && r.status != 206 ? off : 0;                    /* serveur qui ignore « Range » */
+        long long skip = off && r.status != 206 ? off : 0;                    /* server that ignores "Range" */
         size_t got = 0;
         if (!s->positioned) {
-            if (mid && !aim.aimed && size > 0) { web_close(w); continue; }          /* taille apprise : viser */
+            if (mid && !aim.aimed && size > 0) { web_close(w); continue; }          /* size learnt: aim */
             if (!s->mp3 && off > 0 && !skip && (probe || (probe = malloc(PROBE)))) {
                 net_state(s, SS_BUFFER);
                 while (got < PROBE && !s->stop) {
@@ -276,7 +276,7 @@ static void *net_thread(void *arg)
                     if (k <= 0) break;
                     got += (size_t)k;
                 }
-                if (s->stop || got < PROBE / 2) {                                    /* coupure : on recommence la visee */
+                if (s->stop || got < PROBE / 2) {                                    /* cut: the aim is taken again */
                     web_close(w);
                     pause_ms(s, BACKOFF[tries < 4 ? tries : 4] * 1000);
                     tries++;
@@ -288,7 +288,7 @@ static void *net_thread(void *arg)
             pthread_mutex_lock(&s->m); s->base = off; s->positioned = 1; pthread_cond_broadcast(&s->cv); pthread_mutex_unlock(&s->m);
         }
         net_state(s, SS_BUFFER);
-        if (got) {                                                                  /* ce qui a servi a viser se lit aussi */
+        if (got) {                                                                  /* what was used to aim is read too */
             push(s, probe, got);
             off += (long long)got;
             pushed_any = 1;
@@ -303,7 +303,7 @@ static void *net_thread(void *arg)
             last_data = mono();
             if (skip >= n) { skip -= n; continue; }
             push(s, buf + skip, (size_t)(n - skip));
-            last_data = mono();                          /* attendre une place dans le tampon n'est pas une coupure */
+            last_data = mono();                          /* waiting for room in the buffer is not a cut */
             off += n - skip;
             skip = 0;
             pushed_any = 1;
@@ -337,7 +337,7 @@ static void *net_thread(void *arg)
     return NULL;
 }
 
-/* ------------------------------------------------------------------ lecture du tampon par le decodeur */
+/* ------------------------------------------------------------------ reading of the buffer by the decoder */
 static size_t take(void *u, void *out, size_t n)
 {
     nf_t *s = u;
@@ -360,7 +360,7 @@ static size_t take(void *u, void *out, size_t n)
     pthread_mutex_unlock(&s->m);
     return got;
 }
-/* le flux ne permet que d'avancer : sauter un bloc de metadonnees (pochette) revient a le lire */
+/* the stream only goes forward: skipping a metadata block (cover) means reading it */
 static drflac_bool32 fl_seek(void *u, int offset, drflac_seek_origin origin)
 {
     nf_t *s = u;
@@ -376,7 +376,7 @@ static drflac_bool32 fl_tell(void *u, drflac_int64 *pos)
 }
 static size_t mp3_take(void *u, void *out, size_t n) { return take(u, out, n); }
 
-/* ------------------------------------------------------------------ tampon PCM */
+/* ------------------------------------------------------------------ PCM buffer */
 static void pcm_push(nf_t *s, const int *p, unsigned n)
 {
     pthread_mutex_lock(&s->m);
@@ -404,7 +404,7 @@ static void decode_flac(nf_t *s, int *in, int *out)
                         : drflac_open(take, fl_seek, fl_tell, s, NULL);
     if (!f || f->channels < 1 || f->channels > 2 || f->sampleRate < 8000 || f->sampleRate > 192000) {
         if (!s->stop && !s->failed) {
-            pthread_mutex_lock(&s->m); s->slow = 1; pthread_mutex_unlock(&s->m);      /* FLAC illisible : reprise en MP3 */
+            pthread_mutex_lock(&s->m); s->slow = 1; pthread_mutex_unlock(&s->m);      /* unreadable FLAC: taken again in MP3 */
         }
         if (f) drflac_close(f);
         return;
@@ -416,7 +416,7 @@ static void decode_flac(nf_t *s, int *in, int *out)
         uint64_t first = h->pcmFrameNumber ? h->pcmFrameNumber : (uint64_t)h->flacFrameNumber * h->blockSizeInPCMFrames;
         pos = first + h->blockSizeInPCMFrames - f->currentFLACFrame.pcmFramesRemaining;
     }
-    while (pos < target && !s->stop) {                          /* rattrapage jusqu'a la position demandee */
+    while (pos < target && !s->stop) {                          /* catching up to the requested position */
         uint64_t k = target - pos > BLOCK ? BLOCK : target - pos;
         uint64_t n = drflac_read_pcm_frames_s32(f, k, in);
         if (!n) break;
@@ -477,8 +477,8 @@ static void *dec_thread(void *arg)
     return NULL;
 }
 
-/* Autre format (WAV, AAC/M4A, ALAC, OGG, WMA, Opus, AIFF...) : un seul fil ouvre le fichier distant (netcache), le decode avec FFmpeg
- * et remplit le meme tampon PCM. Le fichier se lit en acces aleatoire (index « moov » en fin de fichier, positionnement exact). */
+/* Other format (WAV, AAC/M4A, ALAC, OGG, WMA, Opus, AIFF...): a single thread opens the remote file (netcache), decodes it with FFmpeg
+ * and fills the same PCM buffer. The file is read in random access ("moov" index at the end of the file, exact seeking). */
 static void *ff_thread(void *arg)
 {
     nf_t *s = arg;
@@ -557,7 +557,7 @@ unsigned nf_read(nf_t *s, int *out, unsigned n)
     if (!s->net_done && s->fill < s->rsz / 2) web_hold(1500);
     if (!s->pfill && s->primed && !s->dec_done) {
         s->primed = 0;
-        /* les 3 premieres secondes ne comptent pas : la sortie remplit son propre tampon d'un coup */
+        /* the first 3 seconds do not count: the output fills its own buffer at once */
         if (s->played > 3ULL * s->rate && !s->fill && !s->net_done && !s->rebuffer) {
             s->rebuffer = 1;
             L("jamendo : tampon vide");
@@ -577,7 +577,7 @@ void nf_info(nf_t *s, nfinfo_t *o)
     o->start_ms = s->real_ms;
     o->downloaded = s->net_done;
     o->failed = s->failed && !s->pfill && s->dec_done;
-    o->ended = s->dec_done && !s->pfill && !s->failed && !(s->slow && !s->rate);      /* slow sans cadence : FLAC illisible */
+    o->ended = s->dec_done && !s->pfill && !s->failed && !(s->slow && !s->rate);      /* slow without a rate: unreadable FLAC */
     o->slow = s->slow;
     o->gone = s->gone;
     pthread_mutex_unlock(&s->m);
@@ -591,7 +591,7 @@ nf_t *nf_open_cbr(const char *url_flac, const char *url_mp3, uint32_t start_ms, 
 {
     nf_t *s = calloc(1, sizeof *s);
     if (!s) return NULL;
-    size_t want = (size_t)net_buffer_get() * BPS_FLAC * 17 / 10;     /* le reglage de tampon allonge la reserve, pas le depart */
+    size_t want = (size_t)net_buffer_get() * BPS_FLAC * 17 / 10;     /* the buffer setting makes the reserve longer, not the start */
     size_t rsz = want < RING_MIN ? RING_MIN : want > RING_MAX ? RING_MAX : want;
     s->rsz = rsz;
     s->ring = malloc(rsz);
@@ -614,7 +614,7 @@ nf_t *nf_open_cbr(const char *url_flac, const char *url_mp3, uint32_t start_ms, 
     web_cancel_init(&s->cancel);
     s->net_state = SS_CONNECT;
     s->refs = 3;
-    /* fils detaches, a la priorite normale meme si l'appelant est le fil audio en temps reel */
+    /* detached threads, at normal priority even if the caller is the real time audio thread */
     pthread_attr_t at;
     pthread_attr_init(&at);
     pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);

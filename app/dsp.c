@@ -1,7 +1,7 @@
-/* dsp.c : ReplayGain (lecture des etiquettes FLAC / MP3, gain par piste ou album, protection d'ecretage par la crete)
- * + egaliseur 5 bandes (biquads « peaking » en virgule fixe : coefficients Q30, signal Q4, accumulateur 64 bits du MIPS,
- * erreur de troncature reinjectee ; environ 3 fois moins couteux que la double precision) + preamplificateur, dither TPDF.
- * Tant que le gain ReplayGain vaut 1 et que l'egaliseur est coupe ou plat, dsp_process() ne fait rien (bit-perfect). */
+/* dsp.c: ReplayGain (reading of FLAC / MP3 tags, gain per track or album, clipping protection from the peak)
+ * + 5-band equalizer (fixed-point "peaking" biquads: Q30 coefficients, Q4 signal, 64-bit accumulator of the MIPS,
+ * truncation error fed back; about 3 times cheaper than double precision) + preamplifier, TPDF dither.
+ * As long as the ReplayGain gain is 1 and the equalizer is off or flat, dsp_process() does nothing (bit-perfect). */
 #define _GNU_SOURCE
 #include "app.h"
 #include "dsp.h"
@@ -18,20 +18,20 @@
 
 const char *const EQ_PRESET_NAME[EQ_NPRESETS] = {N_("Plat"), "Pop", "Rock", "Jazz", N_("Classique"), "Dance", "Blues", N_("Voix"), N_("Perso")};
 const int EQ_BAND_HZ[EQ_NB] = {60, 230, 910, 3600, 14000};
-/* valeurs de depart (a ajuster a l'oreille) : preamplificateur puis 5 bandes ; le preamplificateur compense le plus fort gain */
+/* starting values (to adjust by ear): preamplifier then 5 bands; the preamplifier compensates the highest gain */
 static const int PRESET[EQ_NPRESETS][EQ_N] = {
-    {0, 0, 0, 0, 0, 0},         /* Plat */
+    {0, 0, 0, 0, 0, 0},         /* Flat */
     {-3, -1, 2, 4, 2, -1},      /* Pop */
-    {-3, 4, 2, -1, 2, 4},       /* Rock (maquette) */
+    {-3, 4, 2, -1, 2, 4},       /* Rock (mock-up) */
     {-3, 3, 2, -2, 2, 4},       /* Jazz */
-    {-3, 3, 2, 0, 2, 3},        /* Classique */
+    {-3, 3, 2, 0, 2, 3},        /* Classical */
     {-6, 6, 4, 0, 3, 1},        /* Dance */
     {-3, 3, 1, -1, 2, 3},       /* Blues */
-    {-4, -3, -1, 3, 4, 1},      /* Voix */
-    {0, 0, 0, 0, 0, 0},         /* Perso : remplace par les valeurs memorisees */
+    {-4, -3, -1, 3, 4, 1},      /* Voice */
+    {0, 0, 0, 0, 0, 0},         /* Custom: replaced by the saved values */
 };
 
-/* ----------------------------------------------------------------- reglages (thread UI) */
+/* ----------------------------------------------------------------- settings (UI thread) */
 static pthread_mutex_t mx = PTHREAD_MUTEX_INITIALIZER;
 static int c_rg_mode, c_eq_on, c_eq_preset, c_custom[EQ_N];
 static volatile unsigned c_ver = 1;
@@ -69,23 +69,23 @@ void dsp_get_eq(int *on, int *preset, int custom[EQ_N])
     pthread_mutex_unlock(&mx);
 }
 
-/* ----------------------------------------------------------------- egaliseur magique */
+/* ----------------------------------------------------------------- magic equalizer */
 static int c_magic, c_man_on, c_man_pre;
-static void fold(const char *s, char *o, size_t n)           /* minuscules, accents e/a/o/u/i retires (UTF-8) */
+static void fold(const char *s, char *o, size_t n)           /* lower case, accents of e/a/o/u/i removed (UTF-8) */
 {
     size_t k = 0;
     for (; *s && k + 1 < n; s++) {
         unsigned char c = (unsigned char)*s;
         if (c == 0xC3 && s[1]) {
             unsigned char d = (unsigned char)*++s;
-            if (d >= 0x80 && d <= 0x9F) d += 0x20;                 /* majuscules accentuees -> minuscules */
+            if (d >= 0x80 && d <= 0x9F) d += 0x20;                 /* accented capitals -> lower case */
             o[k++] = d >= 0xA8 && d <= 0xAB ? 'e' : d >= 0xA0 && d <= 0xA5 ? 'a' : d >= 0xAC && d <= 0xAF ? 'i' : d >= 0xB2 && d <= 0xB6 ? 'o' : d >= 0xB9 && d <= 0xBC ? 'u' : '?';
         } else o[k++] = c >= 'A' && c <= 'Z' ? (char)(c + 32) : (char)c;
     }
     o[k] = 0;
 }
-/* mots-cles par presentation ; le premier qui correspond l'emporte, « pop » (le plus generique) vient en dernier.
- * Sert aux genres des fichiers, aux noms des stations de radio et aux genres de Jamendo. */
+/* keywords per preset; the first match wins, "pop" (the most generic) comes last.
+ * Used for the genres of the files, the names of the radio stations and the genres of Jamendo. */
 static const struct { int pre; const char *kw; } GENRE_KW[] = {
     {EQ_VOICE, "podcast|audiobook|livre audio|spoken|speech|parole|a cappella|acapella|voix|vocal|interview|comedie|humour|france inter|france culture|franceinfo|france info|talk|news|actualit"},
     {EQ_CLASSIC, "classique|classical|classic fm|orchest|opera|baroque|symphon|chamber|concerto|sonata|choral|romantic|bande originale|soundtrack|score|piano|sacre|contemporaine|concerts|france musique"},
@@ -95,7 +95,7 @@ static const struct { int pre; const char *kw; } GENRE_KW[] = {
     {EQ_DANCE, "dance|electro|house|techno|trance|edm|club|disco|drum|dubstep|garage|hip hop|hip-hop|hiphop|rap|trap|reggaeton|rnb|r&b|r'n'b|funk|groove|mouv|trip hop|synthwave"},
     {EQ_POP, "pop|variet|chanson|french|latin|j-pop|k-pop|top 40"},
 };
-/* le mot-cle doit commencer un mot ; s'il a 3 lettres ou moins, il doit etre un mot entier (« rap » mais pas « therapy »/« rapide ») */
+/* the keyword must start a word; with 3 letters or fewer, it must be a whole word ("rap" but not "therapy"/"rapid") */
 static int has_kw(const char *g, const char *kw)
 {
     size_t kl = strlen(kw);
@@ -149,7 +149,7 @@ int dsp_magic_apply(const char *genre)
 }
 float dsp_current_gain_db(void) { return g_cur_db; }
 
-/* ----------------------------------------------------------------- etiquettes ReplayGain */
+/* ----------------------------------------------------------------- ReplayGain tags */
 static float parse_db(const char *s) { return (float)strtod(s, NULL); }
 static void rg_key(rg_t *rg, const char *k, const char *v)
 {
@@ -157,7 +157,7 @@ static void rg_key(rg_t *rg, const char *k, const char *v)
     else if (!strcasecmp(k, "replaygain_album_gain")) { rg->again = parse_db(v); rg->has_a = 1; }
     else if (!strcasecmp(k, "replaygain_track_peak")) rg->tpeak = parse_db(v);
     else if (!strcasecmp(k, "replaygain_album_peak")) rg->apeak = parse_db(v);
-    else if (!strcasecmp(k, "r128_track_gain")) { rg->tgain = atoi(v) / 256.0f + 5.0f; rg->has_t = 1; }     /* EBU R128 : reference -23 LUFS -> -18 */
+    else if (!strcasecmp(k, "r128_track_gain")) { rg->tgain = atoi(v) / 256.0f + 5.0f; rg->has_t = 1; }     /* EBU R128: reference -23 LUFS -> -18 */
     else if (!strcasecmp(k, "r128_album_gain")) { rg->again = atoi(v) / 256.0f + 5.0f; rg->has_a = 1; }
 }
 void rg_from_tag(rg_t *rg, const char *k, const char *v) { rg_key(rg, k, v); }
@@ -221,7 +221,7 @@ static void id3_rg(int fd, rg_t *rg)
                 int enc = p[0];
                 char txt[200];
                 size_t n = 0;
-                if (enc == 1 || enc == 2) {                          /* UTF-16 : on garde l'ASCII, le separateur devient '\n' */
+                if (enc == 1 || enc == 2) {                          /* UTF-16: ASCII is kept, the separator becomes '\n' */
                     for (uint32_t i = 1; i + 1 < fs && n < sizeof txt - 1; i += 2) {
                         unsigned u = enc == 2 ? (p[i] << 8) | p[i + 1] : p[i] | (p[i + 1] << 8);
                         if (u == 0xFEFF || u == 0xFFFE) continue;
@@ -253,12 +253,12 @@ void rg_probe(const char *path, int fmt, rg_t *rg)
     close(fd);
 }
 
-/* ----------------------------------------------------------------- traitement (thread audio) */
-/* forme directe I : les etats sont des echantillons, ils restent valables quand les coefficients changent */
+/* ----------------------------------------------------------------- processing (audio thread) */
+/* direct form I: the states are samples, they stay valid when the coefficients change */
 typedef struct { int32_t b0, b1, b2, a1, a2, x1[2], x2[2], y1[2], y2[2]; uint32_t err[2]; int on; } bq_t;
-#define Q_COEF 30                       /* coefficients : |c| < 2 pour une cloche de +-12 dB */
-#define Q_SIG 4                         /* signal 24 bits decale de 4 bits : 24 dB de marge pour les bandes cumulees */
-#define Q_GAIN 24                       /* gain final (ReplayGain x preampli) : jusqu'a +42 dB */
+#define Q_COEF 30                       /* coefficients: |c| < 2 for a +-12 dB bell */
+#define Q_SIG 4                         /* 24-bit signal shifted by 4 bits: 24 dB of headroom for the combined bands */
+#define Q_GAIN 24                       /* final gain (ReplayGain x preamp): up to +42 dB */
 static unsigned a_ver;
 static int a_rg_mode, a_eq_on, a_gain[EQ_N], a_rate;
 static rg_t a_rg;
@@ -275,7 +275,7 @@ static void rg_recalc(void)
     else if (a_rg_mode != RG_OFF && a_rg.has_t) { db = a_rg.tgain; peak = a_rg.tpeak; }
     else if (a_rg_mode != RG_OFF && a_rg.has_a) { db = a_rg.again; peak = a_rg.apeak; }
     a_rg_lin = pow(10.0, db / 20.0);
-    if (peak > 0.0 && a_rg_lin * peak > 1.0) {                    /* pas d'ecretage : on limite le gain a 1/crete */
+    if (peak > 0.0 && a_rg_lin * peak > 1.0) {                    /* no clipping: the gain is limited to 1/peak */
         a_rg_lin = 1.0 / peak;
         db = 20.0 * log10(a_rg_lin);
     }
@@ -295,8 +295,8 @@ static void eq_recalc(void)
         q->b0 = (int32_t)lrint((1.0 + al * A) / a0 * k);
         q->a1 = (int32_t)lrint(-2.0 * c / a0 * k);
         q->a2 = (int32_t)lrint((1.0 - al / A) / a0 * k);
-        q->b1 = q->a1;                                         /* identiques pour une cloche */
-        q->b2 = (1 << Q_COEF) + q->a2 - q->b0;                 /* gain exactement 1 en continu, meme apres arrondi */
+        q->b1 = q->a1;                                         /* identical for a bell */
+        q->b2 = (1 << Q_COEF) + q->a2 - q->b0;                 /* gain of exactly 1 at DC, even after rounding */
         q->on = 1;
         a_nbq++;
     }
@@ -327,7 +327,7 @@ void dsp_track_open(const rg_t *rg)
 {
     if (rg) a_rg = *rg; else memset(&a_rg, 0, sizeof a_rg);
     rg_recalc();
-    a_ver = 0;                         /* force la resynchronisation (le gain a change) ; les filtres gardent leur etat (gapless) */
+    a_ver = 0;                         /* forces the resynchronization (the gain changed); the filters keep their state (gapless) */
 }
 int dsp_active(void) { return a_dsp_on; }
 void dsp_reset(void)
@@ -344,7 +344,7 @@ void dsp_process(int *buf, unsigned frames, unsigned rate)
     sync_cfg(rate);
     if (!a_dsp_on) return;
     for (unsigned i = 0; i < 2 * frames; i++) buf[i] *= 1 << Q_SIG;
-    for (int b = 0; b < EQ_NB; b++) {                       /* une bande a la fois : coefficients et etats restent en registres */
+    for (int b = 0; b < EQ_NB; b++) {                       /* one band at a time: coefficients and states stay in registers */
         bq_t *q = &a_bq[b];
         if (!q->on) continue;
         const int32_t b0 = q->b0, b1 = q->b1, b2 = q->b2, a1 = q->a1, a2 = q->a2;
@@ -354,7 +354,7 @@ void dsp_process(int *buf, unsigned frames, unsigned rate)
             int *p = buf + c;
             for (unsigned i = 0; i < frames; i++, p += 2) {
                 int32_t x = *p;
-                uint64_t acc = (uint64_t)((int64_t)b0 * x) + err;     /* non signe : les depassements intermediaires s'annulent */
+                uint64_t acc = (uint64_t)((int64_t)b0 * x) + err;     /* unsigned: the intermediate overflows cancel out */
                 acc += (uint64_t)((int64_t)b1 * x1);
                 acc += (uint64_t)((int64_t)b2 * x2);
                 acc -= (uint64_t)((int64_t)a1 * y1);
@@ -367,7 +367,7 @@ void dsp_process(int *buf, unsigned frames, unsigned rate)
             q->x1[c] = x1; q->x2[c] = x2; q->y1[c] = y1; q->y2[c] = y2; q->err[c] = err;
         }
     }
-    const int sh = Q_SIG + Q_GAIN;                          /* retour en 24 bits : gain, dither TPDF +-1 LSB, arrondi, bornage */
+    const int sh = Q_SIG + Q_GAIN;                          /* back to 24 bits: gain, TPDF dither +-1 LSB, rounding, clamping */
     const int32_t g = a_gq;
     for (unsigned i = 0; i < frames; i++) {
         rng = rng * 1664525u + 1013904223u;

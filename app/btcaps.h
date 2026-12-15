@@ -1,20 +1,20 @@
-/* btcaps.h : codecs A2DP que le casque connecte accepte, demandes a bluetoothd (socket audio de BlueZ 4, lecture seule).
- * Meme requete que celle du module ALSA a l'ouverture du flux (BT_GET_CAPABILITIES, sans connexion automatique).
- * RAPPORT §37 et §83. Format d'audio/ipc.h de BlueZ 4.101, releve avec un vrai appareil : type = 2 x codec A2DP + 1 (cote
- * recepteur) : 0x01 SBC, 0x03 MPEG-1/2, 0x05 AAC ; le module de HiBy ajoute 0x09 (autres codecs de fabricant), 0x0b aptX et
- * 0x0d LDAC ; « configured » marque le codec de la liaison. */
+/* btcaps.h: A2DP codecs accepted by the connected headphones, asked to bluetoothd (BlueZ 4 audio socket, read only).
+ * Same request as the one of the ALSA module when the stream opens (BT_GET_CAPABILITIES, without automatic connection).
+ * RAPPORT §37 and §83. Format of audio/ipc.h of BlueZ 4.101, read with a real device: type = 2 x A2DP codec + 1 (receiver
+ * side): 0x01 SBC, 0x03 MPEG-1/2, 0x05 AAC; the HiBy module adds 0x09 (other vendor codecs), 0x0b aptX and
+ * 0x0d LDAC; "configured" marks the codec of the link. */
 #ifndef BTCAPS_H
 #define BTCAPS_H
 #include <stddef.h>
 #include <stdint.h>
 
-/* bits renvoyes : 1 << BTC_x (app.h). SBC est obligatoire pour tout casque A2DP. */
-#define BTCAPS_OTHER (1u << 8)              /* un codec non reconnu est annonce : ne pas griser aptX ni LDAC */
-/* 0 : reponse illisible ; act : codec configure sur la liaison (BTC_x, 0 = inconnu) ; dbg : une ligne de releve (sans adresse) */
+/* returned bits: 1 << BTC_x (app.h). SBC is mandatory for all A2DP headphones. */
+#define BTCAPS_OTHER (1u << 8)              /* an unrecognized codec is announced: do not grey out aptX or LDAC */
+/* 0: unreadable answer; act: codec configured on the link (BTC_x, 0 = unknown); dbg: one line of details (without address) */
 unsigned btcaps_parse(const uint8_t *b, long n, int *act, char *dbg, size_t dn);
-void btcaps_want(const char *mac);          /* l'appareil connecte a change (mac vide : plus aucun) ; lance la lecture si besoin */
-int  btcaps_get(const char *mac, unsigned *mask, int *act);   /* 1 : lecture faite pour cet appareil ; 0 : en cours, echouee ou autre appareil */
-void btcaps_refresh(void);                  /* relit (le codec configure peut changer en cours de liaison) */
-int  btcaps_changed(void);                  /* 1 une fois si une lecture a donne un resultat different */
-void btcaps_fake(unsigned v);               /* banc d'essai : masque + (codec actif << 16) pour l'appareil actuel */
+void btcaps_want(const char *mac);          /* the connected device changed (empty mac: none any more); starts the read if needed */
+int  btcaps_get(const char *mac, unsigned *mask, int *act);   /* 1: read done for this device; 0: in progress, failed or another device */
+void btcaps_refresh(void);                  /* reads again (the configured codec may change during the link) */
+int  btcaps_changed(void);                  /* 1 once if a read gave a different result */
+void btcaps_fake(unsigned v);               /* test bench: mask + (active codec << 16) for the current device */
 #endif

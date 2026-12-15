@@ -1,5 +1,5 @@
-/* ffdec.c : formats « longue traine » via FFmpeg minimal (m4a ALAC/AAC, ogg Vorbis/Opus, wma, ape, aiff, dsf/dff, aac ADTS).
- * FLAC / MP3 / WAV restent sur dr_libs (chemin chaud). Sortie : S24_LE stereo dans un conteneur 32 bits, comme audio.c. */
+/* ffdec.c: "long tail" formats through a minimal FFmpeg (m4a ALAC/AAC, ogg Vorbis/Opus, wma, ape, aiff, dsf/dff, aac ADTS).
+ * FLAC / MP3 / WAV stay on dr_libs (hot path). Output: stereo S24_LE in a 32-bit container, like audio.c. */
 #define _GNU_SOURCE
 #include "app.h"
 #include "ffdec.h"
@@ -18,18 +18,18 @@
 typedef struct { void *u; int (*rd)(void *, uint8_t *, int); int64_t (*sk)(void *, int64_t, int); } io_t;
 struct ffd {
     AVFormatContext *fc;
-    io_t *io;                    /* acces par fonctions : a liberer avec le contexte d'E/S */
+    io_t *io;                    /* access through functions: to be freed with the I/O context */
     AVCodecContext *cc;
     AVPacket *pk;
     AVFrame *fr;
-    int si;                      /* indice du flux audio */
-    int *buf;                    /* trames restantes du dernier AVFrame (stereo S24) */
+    int si;                      /* index of the audio stream */
+    int *buf;                    /* remaining frames of the last AVFrame (stereo S24) */
     unsigned bn, bpos, bcap;
-    int eof, skip_to;            /* skip_to : trames a jeter apres un seek (precision) */
+    int eof, skip_to;            /* skip_to: frames to discard after a seek (accuracy) */
     uint64_t skip;
-    /* DSD sans conversion : octets lus tels quels (raw), canaux planaires ou alternes, poids faible d'abord ou non */
+    /* DSD without conversion: bytes read as they are (raw), planar or interleaved channels, least significant bit first or not */
     int raw, planar, lsb;
-    int64_t pos0;                /* debut des donnees et taille d'un paquet : un seek est un calcul, sans relire le fichier */
+    int64_t pos0;                /* start of the data and size of a packet: a seek is a computation, without reading the file again */
     int blk;
     uint8_t carry[2][4];
     int ncarry;
@@ -62,7 +62,7 @@ static AVFormatContext *open_fc(const char *path, int info)
     if (info && avformat_find_stream_info(fc, NULL) < 0) { avformat_close_input(&fc); return NULL; }
     return fc;
 }
-/* acces par fonctions (fichier distant) : lecture et positionnement fournis par l'appelant */
+/* access through functions (remote file): reading and seeking provided by the caller */
 static int io_read(void *o, uint8_t *b, int n)
 {
     io_t *io = o;
@@ -84,7 +84,7 @@ static AVFormatContext *open_io(io_t *io)
     if (!fc->pb) { av_free(b); avformat_free_context(fc); return NULL; }
     fc->flags |= AVFMT_FLAG_CUSTOM_IO;
     AVIOContext *pb = fc->pb;
-    if (avformat_open_input(&fc, "", NULL, NULL) < 0) { av_freep(&pb->buffer); avio_context_free(&pb); return NULL; }     /* fc est libere ; le contexte d'E/S reste a nous */
+    if (avformat_open_input(&fc, "", NULL, NULL) < 0) { av_freep(&pb->buffer); avio_context_free(&pb); return NULL; }     /* fc is freed; the I/O context remains ours */
     fc->probesize = 262144;
     fc->max_analyze_duration = 500000;
     if (avformat_find_stream_info(fc, NULL) < 0) {
@@ -146,7 +146,7 @@ int ffd_probe(const char *path, ffinfo_t *o)
     return 0;
 }
 
-/* pochette integree (flux « attached pic » : m4a covr, ...) : octets malloc, NULL sinon */
+/* embedded cover ("attached pic" stream: m4a covr, ...): malloc'ed bytes, NULL otherwise */
 uint8_t *ffd_cover(const char *path, size_t *len)
 {
     AVFormatContext *fc = open_fc(path, 0);
@@ -198,7 +198,7 @@ static ffd_t *open_with(const char *path, io_t *io, ffinfo_t *o, rg_t *rg)
     o->rate = d->cc->sample_rate;
     o->ch = d->cc->ch_layout.nb_channels;
     o->bits = st->codecpar->bits_per_raw_sample ? st->codecpar->bits_per_raw_sample : st->codecpar->bits_per_coded_sample;
-    if (o->fmt == FMT_DSD) o->bits = 24;               /* converti en PCM par le decodeur */
+    if (o->fmt == FMT_DSD) o->bits = 24;               /* converted to PCM by the decoder */
     if (d->fc->duration > 0) o->dur_ms = (uint32_t)(d->fc->duration / 1000);
     else if (st->duration > 0) o->dur_ms = (uint32_t)(st->duration * 1000 * av_q2d(st->time_base));
     collect_rg(d->fc, d->si, rg);
@@ -213,12 +213,12 @@ ffd_t *ffd_open_io(void *u, int (*rd)(void *, uint8_t *, int), int64_t (*sk)(voi
     return open_with(NULL, io, o, rg);
 }
 
-static inline int to24(double v)            /* v dans [-1, 1[ */
+static inline int to24(double v)            /* v in [-1, 1[ */
 {
     long a = lrint(v * 8388608.0);
     return a > 8388607 ? 8388607 : a < -8388608 ? -8388608 : (int)a;
 }
-/* convertit l'AVFrame en S24 stereo dans d->buf */
+/* converts the AVFrame to stereo S24 in d->buf */
 static int convert(ffd_t *d, const AVFrame *f)
 {
     unsigned n = f->nb_samples, ch = f->ch_layout.nb_channels;
@@ -248,7 +248,7 @@ static int convert(ffd_t *d, const AVFrame *f)
     d->bn = n; d->bpos = 0;
     return 0;
 }
-/* decode le prochain AVFrame ; 0 ok, 1 fin, -1 erreur */
+/* decodes the next AVFrame; 0 ok, 1 end, -1 error */
 static int next_frame(ffd_t *d)
 {
     for (;;) {
@@ -271,7 +271,7 @@ unsigned ffd_read(ffd_t *d, int *out, unsigned n)
         if (d->bpos >= d->bn) {
             int r = d->raw ? next_raw(d) : next_frame(d);
             if (r) break;
-            if (d->skip) {                              /* precision du seek : on jette jusqu'a la trame demandee */
+            if (d->skip) {                              /* seek accuracy: discard up to the requested frame */
                 unsigned s = d->skip < d->bn ? (unsigned)d->skip : d->bn;
                 d->bpos = s; d->skip -= s;
                 continue;
@@ -284,9 +284,9 @@ unsigned ffd_read(ffd_t *d, int *out, unsigned n)
     }
     return got;
 }
-/* ---- DSD sans conversion ----
- * Une « trame » du moteur = 8 octets = 32 bits DSD par canal. Le lien du R3 attend les canaux alternes un bit sur deux
- * (gauche en premier), par mots de 16 bits petit-boutistes. */
+/* ---- DSD without conversion ----
+ * One engine "frame" = 8 bytes = 32 DSD bits per channel. The link of the R3 expects the channels interleaved bit by bit
+ * (left first), in little-endian 16-bit words. */
 static uint16_t spread[256];
 static uint8_t rev[256];
 static void dsd_tables(void)
@@ -310,9 +310,9 @@ unsigned ffd_raw(ffd_t *d)
     d->raw = 1;
     d->planar = id == AV_CODEC_ID_DSD_LSBF_PLANAR || id == AV_CODEC_ID_DSD_MSBF_PLANAR;
     d->lsb = id == AV_CODEC_ID_DSD_LSBF || id == AV_CODEC_ID_DSD_LSBF_PLANAR;
-    return (unsigned)d->cc->sample_rate * 8;          /* FFmpeg compte en octets par seconde et par canal */
+    return (unsigned)d->cc->sample_rate * 8;          /* FFmpeg counts in bytes per second and per channel */
 }
-/* 4 octets par canal -> 2 mots du moteur */
+/* 4 bytes per channel -> 2 words of the engine */
 static void dsd_pack(int *out, const uint8_t *l, const uint8_t *r)
 {
     for (int k = 0; k < 2; k++) {
@@ -320,13 +320,13 @@ static void dsd_pack(int *out, const uint8_t *l, const uint8_t *r)
         out[k] = (int)(w0 | w1 << 16);
     }
 }
-/* paquet suivant -> d->buf ; 0 ok, 1 fin, -1 erreur */
+/* next packet -> d->buf; 0 ok, 1 end, -1 error */
 static int next_raw(ffd_t *d)
 {
     for (;;) {
         if (d->eof || av_read_frame(d->fc, d->pk) < 0) { d->eof = 1; return 1; }
         if (d->pk->stream_index != d->si) { av_packet_unref(d->pk); continue; }
-        unsigned ch = d->cc->ch_layout.nb_channels, n = d->pk->size / ch;      /* octets par canal */
+        unsigned ch = d->cc->ch_layout.nb_channels, n = d->pk->size / ch;      /* bytes per channel */
         unsigned need = (n + d->ncarry) / 4;
         if (need > d->bcap) {
             int *nb = realloc(d->buf, (size_t)need * 2 * sizeof(int));
@@ -349,7 +349,7 @@ static int next_raw(ffd_t *d)
 
 void ffd_seek(ffd_t *d, uint64_t frame)
 {
-    if (d->raw) {                                /* 4 octets par canal et par trame */
+    if (d->raw) {                                /* 4 bytes per channel and per frame */
         uint64_t want = frame * 4, ch = d->cc->ch_layout.nb_channels, off = want * ch, skip = 0;
         if (d->planar) {
             uint64_t per = d->blk / ch, k = want / per;
@@ -358,7 +358,7 @@ void ffd_seek(ffd_t *d, uint64_t frame)
         d->bn = d->bpos = 0; d->ncarry = 0; d->skip = skip;
         d->eof = avio_seek(d->fc->pb, d->pos0 + (int64_t)off, SEEK_SET) < 0;
         avformat_flush(d->fc);
-        /* premier bloc lu tout de suite : la carte peut tarder apres un saut, et la sortie DSD512 n'a que 23 ms d'avance */
+        /* first block read at once: the card may be slow after a seek, and the DSD512 output is only 23 ms ahead */
         if (!d->eof && !next_raw(d)) {
             unsigned s = skip < d->bn ? (unsigned)skip : d->bn;
             d->bpos = s; d->skip -= s;
@@ -370,7 +370,7 @@ void ffd_seek(ffd_t *d, uint64_t frame)
     if (av_seek_frame(d->fc, d->si, ts, AVSEEK_FLAG_BACKWARD) < 0) av_seek_frame(d->fc, d->si, 0, AVSEEK_FLAG_BACKWARD);
     avcodec_flush_buffers(d->cc);
     d->eof = 0; d->bn = d->bpos = 0; d->skip = 0;
-    /* position reelle du premier paquet decode : on jette l'ecart */
+    /* real position of the first decoded packet: the difference is discarded */
     while (av_read_frame(d->fc, d->pk) >= 0) {
         if (d->pk->stream_index != d->si) { av_packet_unref(d->pk); continue; }
         int64_t pts = d->pk->pts != AV_NOPTS_VALUE ? d->pk->pts : d->pk->dts;
@@ -382,14 +382,14 @@ void ffd_seek(ffd_t *d, uint64_t frame)
         av_packet_unref(d->pk);
         break;
     }
-    /* ecart decode ici, hors temps reel : dans ffd_read il figeait l'interface (un seul coeur ; une trame APE dure plusieurs secondes) */
+    /* difference decoded here, outside real time: in ffd_read it froze the interface (a single core; one APE frame lasts several seconds) */
     while (d->skip && !next_frame(d)) {
         unsigned s = d->skip < d->bn ? (unsigned)d->skip : d->bn;
         d->bpos = s; d->skip -= s;
     }
 }
 
-/* premiere valeur non vide de la cle k (prefixe, ex. lyrics-eng) : conteneur d'abord, puis chaque flux */
+/* first non-empty value of key k (prefix, e.g. lyrics-eng): container first, then each stream */
 static const char *lyr_find(AVFormatContext *fc, const char *k)
 {
     for (unsigned i = 0; i <= fc->nb_streams; i++) {
@@ -401,8 +401,8 @@ static const char *lyr_find(AVFormatContext *fc, const char *k)
     return NULL;
 }
 
-/* paroles des formats lus par FFmpeg (m4a, ogg, ape, wma, dsf...) : metadonnees seules, sans analyse des flux.
-   Fil d'interface : la sonde de format est bornee AVANT l'ouverture (open_fc ne la regle qu'apres). */
+/* lyrics of the formats read by FFmpeg (m4a, ogg, ape, wma, dsf...): metadata only, without analysing the streams.
+   Interface thread: the format probe is bounded BEFORE opening (open_fc only sets it afterwards). */
 int ffd_lyrics(const char *path, char *out, size_t n)
 {
     if (!out || n == 0) return 0;
@@ -411,7 +411,7 @@ int ffd_lyrics(const char *path, char *out, size_t n)
     if (!fc) return 0;
     fc->format_probesize = 65536;
     fc->probesize = 65536;
-    if (avformat_open_input(&fc, path, NULL, NULL) < 0) return 0;   /* fc libere par FFmpeg en cas d'echec */
+    if (avformat_open_input(&fc, path, NULL, NULL) < 0) return 0;   /* fc freed by FFmpeg on failure */
     const char *v = lyr_find(fc, "lyrics");
     if (!v) v = lyr_find(fc, "unsyncedlyrics");
     size_t len = 0;
@@ -419,7 +419,7 @@ int ffd_lyrics(const char *path, char *out, size_t n)
         len = strlen(v);
         if (len > n - 1) {
             len = n - 1;
-            while (len > 0 && ((unsigned char)v[len] & 0xC0) == 0x80) len--;   /* ne pas couper un caractere UTF-8 */
+            while (len > 0 && ((unsigned char)v[len] & 0xC0) == 0x80) len--;   /* do not cut a UTF-8 character */
         }
         memcpy(out, v, len);
         out[len] = 0;

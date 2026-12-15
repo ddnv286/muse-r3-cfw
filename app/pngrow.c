@@ -1,21 +1,21 @@
-/* pngrow.c : voir pngrow.h. « Inflate » a fenetre de 32 Ko (RFC 1951), filtres PNG sur deux lignes, moyenne dans des cumuls. */
+/* pngrow.c: see pngrow.h. "Inflate" with a 32 KB window (RFC 1951), PNG filters on two lines, mean in accumulators. */
 #include "pngrow.h"
 #include <stdlib.h>
 #include <string.h>
 
-#define MAX_PIX 40000000L          /* au-dela : trop long a decoder sur l'appareil */
+#define MAX_PIX 40000000L          /* beyond this: too long to decode on the device */
 #define WIN 32768
 #define FAST 10
 
-typedef struct { uint16_t fast[1 << FAST]; uint16_t count[16], sym[288]; } huff_t;   /* fast : symbole << 4 | longueur ; 0 = code long */
+typedef struct { uint16_t fast[1 << FAST]; uint16_t count[16], sym[288]; } huff_t;   /* fast: symbol << 4 | length; 0 = long code */
 typedef struct {
-    const uint8_t *p, *end;        /* donnees du bloc IDAT en cours */
-    const uint8_t *next, *lim;     /* suite du fichier */
+    const uint8_t *p, *end;        /* data of the current IDAT block */
+    const uint8_t *next, *lim;     /* rest of the file */
     uint32_t bits;
-    int nb, over;                  /* over : octets lus apres la fin */
+    int nb, over;                  /* over: bytes read after the end */
     huff_t hl, hd;
     uint8_t win[WIN];
-    /* image */
+    /* picture */
     int w, h, depth, ct, ch, bpp, k, ow, oh, y, oy, npal, done;
     size_t rowlen, fill;
     uint8_t *cur, *prev, *out;
@@ -43,7 +43,7 @@ static int next_idat(png_t *z)
 static void refill(png_t *z)
 {
     while (z->nb <= 24) {
-        if (z->p == z->end && !next_idat(z)) { z->over++; z->nb += 8; continue; }     /* zeros apres la fin ; over borne l'abus */
+        if (z->p == z->end && !next_idat(z)) { z->over++; z->nb += 8; continue; }     /* zeros after the end; over limits the abuse */
         z->bits |= (uint32_t)*z->p++ << z->nb;
         z->nb += 8;
     }
@@ -97,7 +97,7 @@ static int dec(png_t *z, const huff_t *h)
     return -1;
 }
 
-/* ---------------------------------------------------------------------------------------------- lignes */
+/* ---------------------------------------------------------------------------------------------- lines */
 static int unfilter(png_t *z)
 {
     uint8_t *c = z->cur + 1, *p = z->prev + 1;
@@ -133,7 +133,7 @@ static void pixel(const png_t *z, const uint8_t *c, int x, uint8_t *o)
         return;
     }
     if (z->ct == 3) { memcpy(o, z->pal[c[x]], 3); return; }
-    int s = z->depth >> 3;                         /* 16 bits : l'octet fort suffit */
+    int s = z->depth >> 3;                         /* 16 bits: the high byte is enough */
     const uint8_t *q = c + (size_t)x * z->ch * s;
     int col = z->ch >= 3, a = 255;
     o[0] = q[0]; o[1] = col ? q[s] : q[0]; o[2] = col ? q[2 * s] : q[0];
@@ -144,7 +144,7 @@ static void pixel(const png_t *z, const uint8_t *c, int x, uint8_t *o)
     }
     if (a != 255) for (int i = 0; i < 3; i++) o[i] = (o[i] * a + 127) / 255;
 }
-static int row(png_t *z)                           /* une ligne complete est dans cur */
+static int row(png_t *z)                           /* a complete line is in cur */
 {
     if (!unfilter(z)) return 0;
     const uint8_t *c = z->cur + 1;
@@ -162,7 +162,7 @@ static int row(png_t *z)                           /* une ligne complete est dan
         uint32_t n = (uint32_t)k * k, half = n / 2;
         for (int i = 0; i < z->ow * 3; i++) o[i] = (z->acc[i] + half) / n;
         memset(z->acc, 0, (size_t)z->ow * 3 * sizeof *z->acc);
-        if (++z->oy == z->oh) z->done = 1;         /* le reste (moins de k lignes) ne sert pas */
+        if (++z->oy == z->oh) z->done = 1;         /* the rest (fewer than k lines) is not used */
     }
     uint8_t *t = z->cur; z->cur = z->prev; z->prev = t;
     z->fill = 0;
@@ -266,7 +266,7 @@ uint8_t *png_decode_scaled(const uint8_t *img, size_t len, int min_side, size_t 
     z->next = img + 33;
     z->lim = img + len;
     int ok = 0;
-    while (z->lim - z->next >= 12) {                /* PLTE et tRNS precedent toujours IDAT */
+    while (z->lim - z->next >= 12) {                /* PLTE and tRNS always come before IDAT */
         uint32_t n = be32(z->next);
         const uint8_t *t = z->next + 4, *d = z->next + 8;
         if (n > (size_t)(z->lim - d) - 4 && memcmp(t, "IDAT", 4)) break;

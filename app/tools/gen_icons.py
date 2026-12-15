@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# gen_icons.py : icones 40x40 (A8) du menu de la bibliotheque et des titres des Reglages -> icons.h ; apercu : snaps/icones_biblio.png
-# usage : python3 tools/gen_icons.py   (PIL requis ; le fichier genere est versionne)
+# gen_icons.py: 40x40 icons (A8) of the library menu and of the Settings titles -> icons.h; preview: snaps/icones_biblio.png
+# usage: python3 tools/gen_icons.py   (PIL required; the generated file is versioned)
 import math
 from PIL import Image, ImageDraw, ImageFilter
 S = 8; N = 40; W = 2.4
@@ -48,13 +48,13 @@ def wave(d):
 def network(d):
     poly(d, [(10, 9), (30, 9), (30, 18), (10, 18)], True, 2.2); poly(d, [(10, 22), (30, 22), (30, 31), (10, 31)], True, 2.2)
     circ(d, 25.5, 13.5, 1.3, 1.0, True); circ(d, 25.5, 26.5, 1.3, 1.0, True)
-def home_server(d):                      # Navidrome : la musique de la maison
+def home_server(d):                      # Navidrome: the music of the house
     poly(d, [(8, 19), (20, 8.5), (32, 19)], False); line(d, [(11, 17), (11, 31), (29, 31), (29, 17)])
     line(d, [(23, 17.5), (23, 25.5)], 2.2); d.ellipse(P(16.5, 23, 23.5, 28.5), fill=255); line(d, [(23, 17.5), (26, 20)], 2.2)
 def globe(d):
     circ(d, 20, 20, 11); ell(d, 20, 20, 4.6, 11, 2.0); line(d, [(9, 20), (31, 20)], 2.0)
 
-# titres des Reglages
+# titles of the Settings
 def wifi(d):
     for r in (15, 9.5): d.arc(P(20 - r, 28 - r, 20 + r, 28 + r), 225, 315, fill=255, width=int(2.8 * S))
     circ(d, 20, 28, 2.6, fill=True)
@@ -94,13 +94,13 @@ def chip(d):
     for v in (16.5, 23.5):
         for a, b in (((v, 8), (v, 11)), ((v, 29), (v, 32)), ((8, v), (11, v)), ((29, v), (32, v))): line(d, [a, b], 2.2)
 
-# Reglages > Lecture : lignes (sortie, filtre, ReplayGain, egaliseur) et choix des ecrans Sortie et Filtre
-def output(d):                           # un signal qui sort d'un boitier
+# Settings > Playback: lines (output, filter, ReplayGain, equalizer) and choices of the Output and Filter screens
+def output(d):                           # a signal coming out of a box
     line(d, [(19, 9.5), (9.5, 9.5), (9.5, 30.5), (19, 30.5)])
     line(d, [(16, 20), (31, 20)]); line(d, [(25.5, 14.5), (31, 20), (25.5, 25.5)])
 def funnel(d):
     poly(d, [(9, 10.5), (31, 10.5), (23, 20.5), (23, 31), (17, 27.5), (17, 20.5)])
-def levels(d):                           # titres ramenes au meme niveau
+def levels(d):                           # tracks brought to the same level
     line(d, [(8, 10), (32, 10)], 2.2)
     for x in (11.5, 20, 28.5): line(d, [(x, 17), (x, 30)], 3.6)
 def sliders(d):
@@ -109,31 +109,31 @@ def sliders(d):
 def speaker(d):
     poly(d, [(8.5, 16), (13.5, 16), (20, 10), (20, 30), (13.5, 24), (8.5, 24)])
     for r in (6.5, 12): d.arc(P(21 - r, 20 - r, 21 + r, 20 + r), -48, 48, fill=255, width=int(W * S))
-def rca(d):                              # fiche coaxiale : cable, corps, broche et collerette
+def rca(d):                              # coaxial plug: cable, body, pin and collar
     line(d, [(5, 20), (11, 20)], 2.6)
     poly(d, [(12, 14), (21, 14), (21, 26), (12, 26)])
     line(d, [(22, 20), (34, 20)], 3.2)
     for y in (12.5, 27.5): line(d, [(22, y), (29, y)], 2.4)
-def curve_sharp(d):                      # filtre net : plat jusqu'au bout puis chute
+def curve_sharp(d):                      # sharp filter: flat to the end then a drop
     line(d, [(7, 12), (24, 12), (27, 14), (29.5, 30), (33, 30)])
-def curve_soft(d):                       # filtre doux : descente progressive
+def curve_soft(d):                       # slow filter: gradual descent
     line(d, [(7, 12), (13, 12)] + [(13 + 20 * k / 12, 12 + 18 * (1 - math.cos(math.pi * k / 12)) / 2) for k in range(13)])
-def impulse(d):                          # phase minimale : rien avant le coup, l'echo vient apres
+def impulse(d):                          # minimum phase: nothing before the hit, the echo comes after
     line(d, [(5, 22), (11, 22), (14, 8), (18, 31), (22, 15), (25.5, 26.5), (29, 19.5), (32, 23), (35.5, 22)], 2.0)
 
-# une icone par ligne de la page des Reglages
+# one icon per line of the Settings page
 def bluetooth(d): line(d, [(13, 14), (27, 26), (20, 32), (20, 8), (27, 14), (13, 26)])
 def palette(d):
     circ(d, 20, 20, 12)
     for x, y in ((14.5, 16), (21, 13.5), (26.5, 19)): circ(d, x, y, 2.3, fill=True)
     circ(d, 19, 26.5, 3.0, 2.0)
-def volcap(d):                           # son arrete par une butee
+def volcap(d):                           # sound stopped by a limit
     poly(d, [(7.5, 16), (12, 16), (18.5, 10), (18.5, 30), (12, 24), (7.5, 24)])
     d.arc(P(15, 14, 27, 26), -50, 50, fill=255, width=int(W * S)); line(d, [(32, 10), (32, 30)], 3.2)
 def sortaz(d):
     line(d, [(11, 9), (11, 30)]); line(d, [(6.5, 25.5), (11, 30), (15.5, 25.5)])
     for y, x in ((12, 33), (20, 29), (28, 25)): line(d, [(19.5, y), (x, y)])
-def tower(d):                            # emetteur
+def tower(d):                            # transmitter
     circ(d, 20, 15, 2.6, fill=True); line(d, [(14, 32), (20, 16), (26, 32)]); line(d, [(16.5, 26), (23.5, 26)], 2.0)
     for r in (6.5, 11.5):
         for a, b in ((140, 220), (-40, 40)): d.arc(P(20 - r, 15 - r, 20 + r, 15 + r), a, b, fill=255, width=int(2.2 * S))
@@ -147,7 +147,7 @@ def trash(d):
     line(d, [(9, 12.5), (31, 12.5)]); line(d, [(16, 12), (17, 8.5), (23, 8.5), (24, 12)])
     line(d, [(12.5, 13), (14, 31.5), (26, 31.5), (27.5, 13)])
     for x in (17.5, 22.5): line(d, [(x, 18), (x, 26)], 2.0)
-def resume(d):                           # reprendre : fleche qui boucle autour d'un triangle
+def resume(d):                           # resume: arrow looping around a triangle
     d.arc(P(8, 8, 32, 32), -35, 260, fill=255, width=int(W * S)); line(d, [(12.5, 6.5), (18, 8.3), (15, 13.5)])
     d.polygon([tuple(P(*p)) for p in ((17, 14.5), (27, 20), (17, 25.5))], fill=255)
 def moon(d):
@@ -177,11 +177,11 @@ def eye(d):
     line(d, [(6 + 28 * k / 16, 20 + 9 * math.sin(math.pi * k / 16)) for k in range(17)])
     circ(d, 20, 20, 4.2, fill=True)
 
-def bubble(d):                           # langue : une bulle avec une lettre
+def bubble(d):                           # language: a bubble with a letter
     poly(d, [(7, 8), (33, 8), (33, 27), (18, 27), (11, 33), (11, 27), (7, 27)])
     line(d, [(14.5, 23), (20, 12), (25.5, 23)], 2.4); line(d, [(16.6, 19.5), (23.4, 19.5)], 2.4)
 
-def star(d):                             # radios les plus ecoutees
+def star(d):                             # most listened radios
     pts = []
     for k in range(10):
         r = 12.5 if k % 2 == 0 else 5.4
@@ -191,7 +191,7 @@ def star(d):                             # radios les plus ecoutees
 
 ICONS = [("R_JAM", globe), ("R_AU", wave), ("R_NET", network), ("R_ART", artist), ("R_ALB", album), ("R_GEN", genre), ("R_TIT", titre),
          ("R_PL", playlist), ("R_NEW", added), ("R_HIST", played), ("R_DIR", folder), ("R_NAVI", home_server), ("RL_TOP", star)]
-SN = 30                                                  # titres des Reglages : plus petites, traits un peu epaissis
+SN = 30                                                  # titles of the Settings: smaller, slightly thicker strokes
 SICONS = [("SI_GLOBE", globe), ("SI_WIFI", wifi), ("SI_SUN", sun), ("SI_HEAD", headphones), ("SI_BOOKS", books), ("SI_POWER", power),
           ("SI_GEAR", gear), ("SI_BATT", battery), ("SI_DEVICE", device), ("SI_FLASK", flask), ("SI_CHIP", chip),
           ("SI_OUT", output), ("SI_FILTER", funnel), ("SI_LEVELS", levels), ("SI_EQ", sliders), ("SI_LINE", speaker), ("SI_COAX", rca),
@@ -200,12 +200,12 @@ SICONS = [("SI_GLOBE", globe), ("SI_WIFI", wifi), ("SI_SUN", sun), ("SI_HEAD", h
           ("SI_WAIT", hourglass), ("SI_PICTURE", picture), ("SI_TRASH", trash), ("SI_FOLDER", folder), ("SI_RESUME", resume), ("SI_MOON", moon),
           ("SI_WIFIOFF", wifioff), ("SI_CLOCK", played), ("SI_REFRESH", refresh), ("SI_INFO", info), ("SI_BOLT", bolt), ("SI_SHEET", sheet_),
           ("SI_GAUGE", gauge), ("SI_UPLOAD", upload), ("SI_UTURN", uturn), ("SI_EYE", eye), ("SI_LANG", bubble)]
-out = ["/* icons.h : GENERE par tools/gen_icons.py : ne pas editer. Icones en A8 (couverture), teintees par image_recolor. */",
+out = ["/* icons.h: GENERATED by tools/gen_icons.py: do not edit. A8 icons (coverage), tinted by image_recolor. */",
        "#ifndef ICONS_H", "#define ICONS_H", "#include <stdint.h>"]
 sheet = Image.new("RGB", (max(len(ICONS), len(SICONS)) * 48 * 3 + 8, 2 * 48 * 3 + 24), (0x1C, 0x1C, 0x1C))
 for row, (prefix, n, icons, thick, comment) in enumerate((
-        ("ICON", N, ICONS, 0, "menu de la bibliotheque : jamendo, audius, reseau, artistes, albums, genres, titres, playlists, ajoutes, joues, dossiers, navidrome, radios les plus ecoutees"),
-        ("SICON", SN, SICONS, 5, "titres des Reglages, dans l'ordre des SI_* de ui.c"))):
+        ("ICON", N, ICONS, 0, "library menu: jamendo, audius, network, artists, albums, genres, tracks, playlists, added, played, folders, navidrome, most listened radios"),
+        ("SICON", SN, SICONS, 5, "titles of the Settings, in the order of the SI_* of ui.c"))):
     out += [f"#define {prefix}_PX {n}", f"#define {prefix}_N {len(icons)}", f"/* {comment} */",
             f"static const uint8_t {prefix}_DATA[{prefix}_N][{prefix}_PX * {prefix}_PX] = {{"]
     for i, (name, fn) in enumerate(icons):

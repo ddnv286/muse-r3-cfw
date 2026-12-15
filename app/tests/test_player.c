@@ -1,6 +1,6 @@
-/* test_player.c : tests hote de volscale.c et mp3idx.c (make test-host).
- * MP3 : flux de couche III fabrique ici (informations laterales valides, donnees aleatoires, reservoir de bits utilise) ; un saut
- * guide par l'index doit rendre exactement les memes echantillons qu'une lecture continue depuis le debut. */
+/* test_player.c: host tests of volscale.c and mp3idx.c (make test-host).
+ * MP3: layer III stream made here (valid side information, random data, bit reservoir used); a seek
+ * guided by the index must return exactly the same samples as a continuous read from the start. */
 #define DR_MP3_IMPLEMENTATION
 #include "../../third_party/dr_libs/dr_mp3.h"
 #include "mp3idx.h"
@@ -15,7 +15,7 @@ static int fails, checks;
 /* -------------------------------------------------------------- volume */
 static void t_volume(void)
 {
-    /* releves de ot_devices.json : HDB 35 = 74, MDB = +12, LDB = +24 */
+    /* read from ot_devices.json: HDB 35 = 74, MDB = +12, LDB = +24 */
     CHECK(vs_att(VG_HIGH, 35) == 74, "HDB 35 = %d", vs_att(VG_HIGH, 35));
     CHECK(vs_att(VG_MID, 35) == 86, "MDB 35 = %d", vs_att(VG_MID, 35));
     CHECK(vs_att(VG_LOW, 35) == 98, "LDB 35 = %d", vs_att(VG_LOW, 35));
@@ -32,7 +32,7 @@ static void t_volume(void)
                 CHECK(a >= cap || p == 0, "plafond %d depasse : %d", cap, a);
                 CHECK(vs_pct(g, a, cap) == p, "aller-retour gain %d plafond %d : %d -> %d -> %d", g, cap, p, a, vs_pct(g, a, cap));
             }
-            /* n'importe quelle valeur enregistree : les crans ne bloquent jamais et restent dans les bornes */
+            /* whatever the saved value: the steps never get stuck and stay within the bounds */
             for (int a = 0; a <= 255; a++) {
                 int up = vs_step(g, a, cap, 1), dn = vs_step(g, a, cap, -1), p = vs_pct(g, a, cap);
                 CHECK(up >= lo && dn <= 255 && up <= dn, "cran gain %d plafond %d att %d", g, cap, a);
@@ -56,7 +56,7 @@ static void bits(unsigned char *b, int *at, int n, unsigned v)
 {
     for (int i = n - 1; i >= 0; i--, ++*at) if (v >> i & 1) b[*at >> 3] |= (unsigned char)(0x80 >> (*at & 7));
 }
-/* une trame 44,1 kHz ; mpeg1 stereo ou mpeg2 (22,05 kHz) mono */
+/* one 44.1 kHz frame; mpeg1 stereo or mpeg2 (22.05 kHz) mono */
 static void frame(out_t *o, int m1, int br, int pad, int *resv)
 {
     static const int B1[] = {0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320}, B2[] = {0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160};
@@ -125,7 +125,7 @@ static void t_mp3(const char *name, int m1, int vbr, int id3, int junk, int hole
     printf("  %-28s %d sauts guides sur %d, %d exacts\n", name, guided, tries, exact);
     if (!irregular) CHECK(guided == tries, "%s : %d sauts sans index", name, tries - guided);
     else CHECK(guided < tries && exact == guided, "%s : un flux irregulier doit repasser par la methode d'origine", name);
-    /* fin de fichier et fichier absent */
+    /* end of file and missing file */
     uint64_t a, b, c; unsigned s;
     CHECK(mp3idx_find(path, m.streamStartOffset, (uint64_t)nf * 1152 * 10, &a, &b, &c, &s) < 0, "%s : au-dela de la fin", name);
     CHECK(mp3idx_find("build/host/absent.mp3", 0, 0, &a, &b, &c, &s) < 0, "fichier absent");

@@ -1,10 +1,10 @@
-/* pngrow.h : decodage PNG ligne par ligne, reduit en meme temps (moyenne de k x k pixels). La memoire suit la taille REDUITE :
- * un fond d'ecran de 5568 x 3132 tient dans ~1,7 Mo au lieu de ~100 Mo avec stb_image. */
+/* pngrow.h: PNG decoding line by line, reduced at the same time (mean of k x k pixels). The memory follows the REDUCED size:
+ * a 5568 x 3132 wallpaper fits in ~1.7 MB instead of ~100 MB with stb_image. */
 #ifndef PNGROW_H
 #define PNGROW_H
 #include <stddef.h>
 #include <stdint.h>
-/* renvoie un tampon RGB888 (a liberer par free) dont le petit cote vaut au moins min_side si l'image le permet ; la transparence
- * est posee sur du noir. NULL : pas un PNG, entrelace (stb s'en charge), corrompu, resultat de plus de max_out octets, memoire */
+/* returns an RGB888 buffer (to be freed with free) whose small side is at least min_side if the picture allows it; transparency
+ * is laid on black. NULL: not a PNG, interlaced (stb takes care of it), corrupted, result larger than max_out bytes, memory */
 uint8_t *png_decode_scaled(const uint8_t *img, size_t len, int min_side, size_t max_out, int *w, int *h);
 #endif

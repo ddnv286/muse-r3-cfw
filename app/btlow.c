@@ -1,10 +1,10 @@
-/* btlow.c : copie modifiee du module ALSA Bluetooth d'origine : option « debit reduit » (RAPPORT §33.8) et choix du codec (§37).
- * L'encodeur AAC est dans le module ALSA d'origine, qui prend le debit negocie avec le casque (environ 300 kbit/s).
- * On en fait une copie dans /tmp ; /usr et /etc ne sont jamais modifies.
- *  - debit reduit : 3 instructions changees dans aac_start_encode ;
- *  - choix du codec : le module lit « DefaultCodec= » dans /etc/bluetooth/audio.conf (chaine a 0xcec9c, verifie a l'essai : un seul
- *    open() de ce fichier a l'ouverture) ; la copie lit /tmp/hibyui_home/bt.conf a la place, que l'application ecrit.
- * Si le module n'est pas exactement celui attendu (autre firmware), on ne fait rien. */
+/* btlow.c: modified copy of the original Bluetooth ALSA module: "lower bitrate" option (RAPPORT §33.8) and codec choice (§37).
+ * The AAC encoder is in the original ALSA module, which takes the bitrate negotiated with the headphones (about 300 kbit/s).
+ * A copy is made in /tmp; /usr and /etc are never modified.
+ *  - lower bitrate: 3 instructions changed in aac_start_encode;
+ *  - codec choice: the module reads "DefaultCodec=" in /etc/bluetooth/audio.conf (string at 0xcec9c, checked by trial: a single
+ *    open() of this file at opening); the copy reads /tmp/hibyui_home/bt.conf instead, written by the application.
+ * If the module is not exactly the expected one (another firmware), nothing is done. */
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -12,18 +12,18 @@
 #include <unistd.h>
 #include "btlow.h"
 
-#define SRC_SIZE 1074008                        /* module du firmware 3.7 */
+#define SRC_SIZE 1074008                        /* module of firmware 3.7 */
 static const struct { long off; uint32_t was, now; } patch[] = {
-    {0x1fd94, 0x8e060008, 0x3c060003},          /* debit :          lw a2,8(s0)  -> lui a2,3     (196608 bit/s) */
-    {0x1fe40, 0x8e020018, 0x00001021},          /* debit variable : lw v0,24(s0) -> move v0,zero (constant) */
-    {0x1ffb8, 0x8e06000c, 0x3c060003},          /* debit de pointe : lw a2,12(s0) -> lui a2,3 */
+    {0x1fd94, 0x8e060008, 0x3c060003},          /* bitrate:          lw a2,8(s0)  -> lui a2,3     (196608 bit/s) */
+    {0x1fe40, 0x8e020018, 0x00001021},          /* variable bitrate: lw v0,24(s0) -> move v0,zero (constant) */
+    {0x1ffb8, 0x8e06000c, 0x3c060003},          /* peak bitrate:     lw a2,12(s0) -> lui a2,3 */
 };
 #define NPATCH ((int)(sizeof patch / sizeof patch[0]))
 #define CONF_OFF 0xcec9c
-static const char conf_was[26] = BTMOD_CONF_ORIG;                /* avec son octet nul */
-static const char conf_now[26] = BTMOD_CONF;                      /* 24 caracteres + 2 octets nuls */
+static const char conf_was[26] = BTMOD_CONF_ORIG;                /* with its null byte */
+static const char conf_now[26] = BTMOD_CONF;                      /* 24 characters + 2 null bytes */
 
-/* 1 si le fichier a la bonne taille et les mots attendus (d'origine ou modifies) ; low : debit, conf : chemin du fichier de configuration */
+/* 1 if the file has the right size and the expected words (original or modified); low: bitrate, conf: path of the configuration file */
 static int matches(const char *path, int low, int conf)
 {
     struct stat st;
@@ -43,13 +43,13 @@ static int matches(const char *path, int low, int conf)
 
 int btlow_available(const char *src) { return matches(src, 0, 0); }
 
-/* nom de la copie pour cette combinaison */
+/* name of the copy for this combination */
 void btmod_path(int low, int conf, char *out, size_t n)
 {
     snprintf(out, n, "/tmp/hibyui_home/libasound_module_pcm_bluetooth_%s%s.so", low ? "low" : "std", conf ? "_c" : "");
 }
 
-/* cree (ou reutilise) la copie modifiee ; 0 si elle est prete. Les autres copies de /tmp sont retirees (1 Mo de memoire chacune). */
+/* creates (or reuses) the modified copy; 0 if it is ready. The other copies in /tmp are removed (1 MB of memory each). */
 int btmod_make(const char *src, const char *dst, int low, int conf)
 {
     if (matches(dst, low, conf)) return 0;

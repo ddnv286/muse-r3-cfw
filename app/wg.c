@@ -1,6 +1,6 @@
-/* wg.c : WireGuard (wireguard-lwip) sur la pile lwIP, dans un seul fil. Chaque connexion demandee est une paire de
- * prises locales : l'application garde un bout, le fil relie l'autre a une connexion TCP dans le tunnel.
- * Le fichier de configuration contient des cles : rien n'en est ecrit dans le journal. */
+/* wg.c: WireGuard (wireguard-lwip) on the lwIP stack, in a single thread. Each requested connection is a pair of
+ * local sockets: the application keeps one end, the thread links the other to a TCP connection in the tunnel.
+ * The configuration file contains keys: nothing of it is written to the log. */
 #include <errno.h>
 #include <fcntl.h>
 #include <netdb.h>
@@ -29,7 +29,7 @@
 #include "wg.h"
 
 #define NCONN 8
-#define IDLE_OFF_MS 120000          /* sans connexion depuis ce delai : plus de negociation (batterie) */
+#define IDLE_OFF_MS 120000          /* no connection for this long: no more handshakes (battery) */
 
 typedef struct {
     char key[64], pub[64], psk[64], host[128];
@@ -38,11 +38,11 @@ typedef struct {
 } conf_t;
 
 typedef struct {
-    int used, fd;                   /* fd : bout tenu par le fil */
+    int used, fd;                   /* fd: end held by the thread */
     ip4_addr_t ip;
-    int port, connected, eof;       /* eof : le serveur a fini d'envoyer */
+    int port, connected, eof;       /* eof: the server has finished sending */
     struct tcp_pcb *pcb;
-    struct pbuf *rx;                /* recu, pas encore transmis a l'application */
+    struct pbuf *rx;                /* received, not handed to the application yet */
     u16_t rxoff;
 } conn_t;
 
@@ -56,16 +56,16 @@ static char state_path[128];
 static ask_t ask[NCONN];
 static int nask;
 static conn_t cn[NCONN];
-/* propres au fil */
+/* private to the thread */
 static struct netif nif;
 static int nif_up, udp_fd = -1;
 static u8_t peer = WIREGUARDIF_INVALID_INDEX;
 static udp_recv_fn udp_cb;
 static void *udp_cb_arg;
 static struct udp_pcb udp_dummy;
-static volatile int n_sent, n_answers, n_data, send_err, why;       /* diagnostic */
+static volatile int n_sent, n_answers, n_data, send_err, why;       /* diagnostics */
 
-/* ---- ce que la bibliotheque attend de la plateforme ---------------------------------------------- */
+/* ---- what the library expects from the platform ------------------------------------------------- */
 static uint32_t mono_ms(void)
 {
     struct timespec t;
@@ -81,13 +81,13 @@ void wireguard_random_bytes(void *b, size_t n)
     uint8_t *p = b;
     while (n) {
         ssize_t r = fd < 0 ? -1 : read(fd, p, n);
-        if (r <= 0) { if (r < 0 && errno == EINTR) continue; abort(); }     /* sans hasard, pas de cles */
+        if (r <= 0) { if (r < 0 && errno == EINTR) continue; abort(); }     /* without randomness, no keys */
         p += r; n -= (size_t)r;
     }
 }
 unsigned wg_rand(void) { unsigned v; wireguard_random_bytes(&v, sizeof v); return v; }
 bool wireguard_is_under_load(void) { return false; }
-/* le serveur refuse un horodatage plus ancien que le dernier vu : on le garde, pour une horloge remise a zero */
+/* the server refuses a timestamp older than the last one seen: it is kept, in case the clock is reset */
 void wireguard_tai64n_now(uint8_t *o)
 {
     static uint64_t last;
@@ -113,7 +113,7 @@ void wireguard_tai64n_now(uint8_t *o)
     for (int i = 0; i < 4; i++) o[8 + i] = (uint8_t)(ns >> (24 - 8 * i));
 }
 
-/* ---- « UDP lwIP » de wireguardif, sur une prise Linux (noms rediriges a la compilation) ----------- */
+/* ---- "lwIP UDP" of wireguardif, on a Linux socket (names redirected at compile time) -------------- */
 struct udp_pcb *wgs_udp_new(void) { return &udp_dummy; }
 err_t wgs_udp_bind(struct udp_pcb *p, const ip_addr_t *a, u16_t port) { (void)p; (void)a; (void)port; return ERR_OK; }
 void wgs_udp_bind_netif(struct udp_pcb *p, const struct netif *n) { (void)p; (void)n; }
@@ -126,7 +126,7 @@ err_t wgs_udp_sendto(struct udp_pcb *p, struct pbuf *q, const ip_addr_t *ip, u16
     if (udp_fd < 0 || q->tot_len > sizeof b) return ERR_IF;
     pbuf_copy_partial(q, b, q->tot_len, 0);
     struct sockaddr_in a = {.sin_family = AF_INET, .sin_port = htons(port), .sin_addr.s_addr = ip4_addr_get_u32(ip)};
-    if (b[0] == 1) n_sent++;                        /* demande de negociation */
+    if (b[0] == 1) n_sent++;                        /* handshake request */
     if (sendto(udp_fd, b, q->tot_len, MSG_NOSIGNAL, (struct sockaddr *)&a, sizeof a) == q->tot_len) return ERR_OK;
     send_err = errno;
     return ERR_IF;
@@ -145,7 +145,7 @@ static void udp_input_all(void)
         pbuf_take(p, b, (u16_t)n);
         ip_addr_t ip;
         ip4_addr_set_u32(&ip, a.sin_addr.s_addr);
-        if (udp_cb) udp_cb(udp_cb_arg, &udp_dummy, p, &ip, ntohs(a.sin_port));    /* libere p */
+        if (udp_cb) udp_cb(udp_cb_arg, &udp_dummy, p, &ip, ntohs(a.sin_port));    /* frees p */
         else pbuf_free(p);
     }
 }
@@ -171,7 +171,7 @@ static int parse(const char *path, conf_t *c)
         s[strcspn(s, "\r\n#")] = 0;
         if (*s == '[') { inpeer = !strncasecmp(s, "[peer]", 6); if (inpeer) npeer++; continue; }
         char *eq = strchr(s, '=');
-        if (!eq || npeer > 1) continue;                     /* un seul correspondant */
+        if (!eq || npeer > 1) continue;                     /* a single peer */
         char *k = s, *v = eq + 1, *e = eq;
         while (e > k && (e[-1] == ' ' || e[-1] == '\t')) e--;
         *e = 0;
@@ -181,7 +181,7 @@ static int parse(const char *path, conf_t *c)
         else if (inpeer && !strcasecmp(k, "PublicKey")) snprintf(c->pub, sizeof c->pub, "%s", v);
         else if (inpeer && !strcasecmp(k, "PresharedKey")) snprintf(c->psk, sizeof c->psk, "%s", v);
         else if (inpeer && !strcasecmp(k, "PersistentKeepalive")) c->keepalive = atoi(v);
-        else if (!inpeer && !strcasecmp(k, "Address")) {    /* premiere adresse IPv4 de la liste */
+        else if (!inpeer && !strcasecmp(k, "Address")) {    /* first IPv4 address of the list */
             char *save = NULL;
             for (char *t = strtok_r(v, ", ", &save); t && !have_addr; t = strtok_r(NULL, ", ", &save)) {
                 t[strcspn(t, "/")] = 0;
@@ -197,7 +197,7 @@ static int parse(const char *path, conf_t *c)
     return c->key[0] && c->pub[0] && c->host[0] && c->port > 0 && c->port < 65536 && have_addr ? 0 : -2;
 }
 
-/* ---- connexions --------------------------------------------------------------------------------- */
+/* ---- connections -------------------------------------------------------------------------------- */
 static void conn_free(conn_t *c, int abort_it)
 {
     if (c->pcb) {
@@ -209,14 +209,14 @@ static void conn_free(conn_t *c, int abort_it)
     memset(c, 0, sizeof *c);
     c->fd = -1;
 }
-/* vide ce qui est recu vers l'application ; la fenetre TCP ne se rouvre qu'a mesure */
+/* empties what was received towards the application; the TCP window only reopens as this goes on */
 static void conn_flush(conn_t *c)
 {
     while (c->rx) {
         struct pbuf *p = c->rx;
         ssize_t n = send(c->fd, (char *)p->payload + c->rxoff, p->len - c->rxoff, MSG_DONTWAIT | MSG_NOSIGNAL);
         if (n < 0) {
-            if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) conn_free(c, 1);   /* application partie */
+            if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) conn_free(c, 1);   /* application gone */
             return;
         }
         if (c->pcb) tcp_recved(c->pcb, (u16_t)n);
@@ -238,14 +238,14 @@ static err_t on_recv(void *arg, struct tcp_pcb *pcb, struct pbuf *p, err_t err)
     if (!p) c->eof = c->eof ? c->eof : 1;
     else if (!c->rx) { c->rx = p; c->rxoff = 0; }
     else pbuf_cat(c->rx, p);
-    return ERR_OK;                              /* transmis par la boucle */
+    return ERR_OK;                              /* forwarded by the loop */
 }
 static void on_err(void *arg, err_t err)
 {
     conn_t *c = arg;
     (void)err;
     if (!c) return;
-    c->pcb = NULL;                              /* deja libere par lwIP */
+    c->pcb = NULL;                              /* already freed by lwIP */
     if (!c->connected || !c->rx) conn_free(c, 0);
     else c->eof = c->eof ? c->eof : 1;
 }
@@ -255,7 +255,7 @@ static err_t on_connected(void *arg, struct tcp_pcb *pcb, err_t err)
     (void)pcb;
     if (!c || err != ERR_OK) return ERR_OK;
     c->connected = 1;
-    if (send(c->fd, "k", 1, MSG_DONTWAIT | MSG_NOSIGNAL) != 1) c->eof = 1;    /* l'appelant attend cet octet */
+    if (send(c->fd, "k", 1, MSG_DONTWAIT | MSG_NOSIGNAL) != 1) c->eof = 1;    /* the caller is waiting for this byte */
     return ERR_OK;
 }
 static void conn_open(conn_t *c)
@@ -278,9 +278,9 @@ static void conn_upload(conn_t *c)
     tcp_output(c->pcb);
 }
 
-/* ---- le fil ------------------------------------------------------------------------------------- */
+/* ---- the thread --------------------------------------------------------------------------------- */
 static err_t ip_in(struct pbuf *p, struct netif *n) { return ip_input(p, n); }
-/* (re)charge cles et correspondant ; l'interface lwIP n'est creee qu'une fois */
+/* (re)loads keys and peer; the lwIP interface is only created once */
 static int tunnel_setup(void)
 {
     ip4_addr_t ep, gw;
@@ -347,7 +347,7 @@ static void *run(void *arg)
         int busy = 0, waiting = 0;
         for (int k = 0; k < NCONN; k++) if (cn[k].used) { busy = 1; if (waiting_conn(&cn[k])) waiting = 1; }
         if (busy) last_use = mono_ms();
-        if (busy && !ready) {                       /* a la premiere demande : resolution du nom puis cles */
+        if (busy && !ready) {                       /* at the first request: name lookup then keys */
             ready = tunnel_setup() == 0;
             resolved_at = mono_ms();
             if (!ready) { for (int k = 0; k < NCONN; k++) if (cn[k].used) conn_free(&cn[k], 1); busy = waiting = 0; }
@@ -357,7 +357,7 @@ static void *run(void *arg)
         int up = active && wireguardif_peer_is_up(&nif, peer, NULL, NULL) == ERR_OK;
         set_state(up ? WG_UP : active ? WG_WAIT : WG_IDLE);
         if (up && waiting) for (int k = 0; k < NCONN; k++) if (waiting_conn(&cn[k])) conn_open(&cn[k]);
-        if (waiting && !up && mono_ms() - resolved_at > 30000) {    /* serveur muet : son adresse a pu changer */
+        if (waiting && !up && mono_ms() - resolved_at > 30000) {    /* silent server: its address may have changed */
             ip4_addr_t ep;
             if (!resolve(cf.host, &ep)) { wireguardif_update_endpoint(&nif, peer, &ep, (u16_t)cf.port); wireguardif_connect(&nif, peer); }
             resolved_at = mono_ms();
@@ -373,7 +373,7 @@ static void *run(void *arg)
             short ev = 0;
             if (cn[k].connected && cn[k].pcb && tcp_sndbuf(cn[k].pcb)) ev |= POLLIN;
             if (cn[k].rx) ev |= POLLOUT;
-            if (!cn[k].connected) ev |= POLLIN;     /* abandon de l'appelant */
+            if (!cn[k].connected) ev |= POLLIN;     /* given up by the caller */
             pf[np] = (struct pollfd){cn[k].fd, ev, 0}; map[np++] = k;
         }
         if (poll(pf, (nfds_t)np, active || busy ? 100 : -1) < 0 && errno != EINTR) break;
@@ -383,7 +383,7 @@ static void *run(void *arg)
             conn_t *c = &cn[map[i]];
             if (!c->used || c->fd != pf[i].fd) continue;
             if (pf[i].revents & (POLLERR | POLLNVAL)) conn_free(c, 1);
-            else if (!c->connected && (pf[i].revents & (POLLIN | POLLHUP))) conn_free(c, 1);   /* l'appelant renonce */
+            else if (!c->connected && (pf[i].revents & (POLLIN | POLLHUP))) conn_free(c, 1);   /* the caller gives up */
             else if (c->connected && (pf[i].revents & (POLLIN | POLLHUP))) {
                 if (c->pcb) conn_upload(c);
                 else if (pf[i].revents & POLLHUP) conn_free(c, 1);
@@ -395,7 +395,7 @@ static void *run(void *arg)
     return NULL;
 }
 
-/* ---- appels de l'application -------------------------------------------------------------------- */
+/* ---- calls from the application ---------------------------------------------------------------- */
 static pthread_mutex_t api = PTHREAD_MUTEX_INITIALIZER;
 static void kick(void)
 {
@@ -478,7 +478,7 @@ int wg_connect(const char *host, const char *port, int timeout_ms, const volatil
             break;
         }
     }
-    if (mono_ms() - t0 >= 5000 && !(stop && *stop))        /* assez attendu pour conclure */
+    if (mono_ms() - t0 >= 5000 && !(stop && *stop))        /* waited long enough to conclude */
         why = wg_state() == WG_UP ? WG_UP_MUTE : n_answers ? WG_REFUSED : WG_SILENT;
     close(fd[0]);
     kick();

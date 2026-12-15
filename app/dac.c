@@ -1,8 +1,8 @@
-/* dac.c : mode DAC USB. Protocole de /dev/uac_sa deduit de hiby_player et verifie avec Windows 10 (RAPPORT §39) :
- *   ioctl(fd,0,x) : changement d'etat ; ioctl(fd,1,p) : p = {format (1 = PCM), frequence, bits (conteneur 32)} ;
- *   read(fd) : PCM stereo 32 bits cadre a gauche (EPERM tant que l'hote n'a pas ouvert le flux).
- * Sortie : ES9028 par ALSA (carte 0, S24_LE), meme volume materiel que le lecteur (attenuation du statut audio, plafond respecte).
- * Le fil est sans appel au moteur audio : celui-ci est verrouille (audio_lock) pendant le mode. */
+/* dac.c: USB DAC mode. Protocol of /dev/uac_sa deduced from hiby_player and checked with Windows 10 (RAPPORT §39):
+ *   ioctl(fd,0,x): state change; ioctl(fd,1,p): p = {format (1 = PCM), rate, bits (container 32)};
+ *   read(fd): stereo 32-bit left-aligned PCM (EPERM until the host opens the stream).
+ * Output: ES9028 through ALSA (card 0, S24_LE), same hardware volume as the player (attenuation of the audio state, cap respected).
+ * The thread does not call the audio engine: it is locked (audio_lock) during the mode. */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
@@ -39,7 +39,7 @@ static void set_st(int streaming, int rate, int bits, int fmt, int xr)
 static void *loop(void *arg)
 {
     (void)arg;
-    struct rlimit rl = {3000000, 3000000};              /* meme garde-fou que le moteur audio */
+    struct rlimit rl = {3000000, 3000000};              /* same safeguard as the audio engine */
     setrlimit(RLIMIT_RTTIME, &rl);
     struct sched_param sp = {.sched_priority = 20};
     if (sched_setscheduler(0, SCHED_FIFO, &sp)) L("dac : temps reel refuse (%s)", strerror(errno));
@@ -56,7 +56,7 @@ static void *loop(void *arg)
     pthread_mutex_lock(&mx); S.running = 1; pthread_mutex_unlock(&mx);
 
     static unsigned char buf[65536];
-    static int out[16384 * 2];                         /* 8192 trames max par lecture (384 kHz : 3840 trames/10 ms) */
+    static int out[16384 * 2];                         /* 8192 frames at most per read (384 kHz: 3840 frames/10 ms) */
     int p[4] = {1, 44100, 32, 0}, x[4] = {0}, lastx[4] = {-99, -99, -99, -99};
     struct pcm *pcm = NULL;
     int pcm_rate = 0, att_set = -1, idle = 0, xr = 0;
@@ -73,7 +73,7 @@ static void *loop(void *arg)
                 int q[4] = {0};
                 if (ioctl(fd, 1, q) == 0) { memcpy(p, q, sizeof p); L("dac : format %d, %d Hz, %d bits", p[0], p[1], p[2]); }
             }
-            if (pcm) {                                  /* volume : celui de l'interface (touches, barre) */
+            if (pcm) {                                  /* volume: the one of the interface (keys, bar) */
                 astatus_t s;
                 audio_get_status(&s);
                 int a = s.att < s.att_cap ? s.att_cap : s.att;
@@ -87,7 +87,7 @@ static void *loop(void *arg)
         if (n > 0) {
             idle = 0;
             int rate = p[1], bits = p[2];
-            if (p[0] != 1 || rate < 8000 || rate > 384000 || bits != 32) { set_st(0, rate, bits, p[0], xr); usleep(20000); continue; }   /* DSD natif etc. : non pris en charge */
+            if (p[0] != 1 || rate < 8000 || rate > 384000 || bits != 32) { set_st(0, rate, bits, p[0], xr); usleep(20000); continue; }   /* native DSD etc.: not supported */
             if (!pcm || pcm_rate != rate) {
                 if (pcm) { ctl("Hardware Mute", 1); pcm_close(pcm); pcm = NULL; }
                 unsigned per = rate > 48000 ? 8192 : 4096;
@@ -99,11 +99,11 @@ static void *loop(void *arg)
                 audio_get_status(&s);
                 att_set = s.att < s.att_cap ? s.att_cap : s.att;
                 vol(att_set);
-                ctl("Output Port Switch", audio_out_port());     /* la prise a pu changer depuis l'entree dans le mode */
+                ctl("Output Port Switch", audio_out_port());     /* the jack may have changed since the mode was entered */
                 pcm = pcm_open(0, 0, PCM_OUT | PCM_NORESTART, &c);
                 if (!pcm || !pcm_is_ready(pcm)) { L("dac : pcm_open %d Hz : %s", rate, pcm ? pcm_get_error(pcm) : "?"); if (pcm) pcm_close(pcm); pcm = NULL; usleep(100000); continue; }
                 pcm_prepare(pcm);
-                memset(out, 0, per * 8);                 /* une periode de silence : l'amorce de la lecture ne manque pas de donnees */
+                memset(out, 0, per * 8);                 /* one period of silence: the start of playback does not run out of data */
                 if (pcm_writei(pcm, out, per) < 0) pcm_prepare(pcm);
                 ctl("Hardware Mute", 0);
                 pcm_rate = rate;
@@ -120,7 +120,7 @@ static void *loop(void *arg)
             usleep(100000);
         } else {
             if (!idle) { idle = 1; tidle = now; }
-            if (pcm && now - tidle > 0.4) {              /* l'hote a ferme le flux : on coupe proprement */
+            if (pcm && now - tidle > 0.4) {              /* the host closed the stream: cut cleanly */
                 ctl("Hardware Mute", 1); usleep(30000); pcm_stop(pcm); pcm_close(pcm); pcm = NULL; pcm_rate = 0; vol(255);
                 set_st(0, p[1], p[2], p[0], xr);
                 L("dac : flux arrete (erreurs d'ecriture : %d)", xr);

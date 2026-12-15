@@ -1,8 +1,8 @@
-/* audio.c : moteur audio (fil dedie) : tinyalsa + dr_flac/dr_mp3/dr_wav, sequence HiBy (RAPPORT §14/§15).
- *  - file de commandes (play/pause/stop/seek/volume/next/prev) ; une seule structure d'etat publiee sous mutex
- *  - gapless : meme PCM ouvert tant que la frequence ne change pas ; sinon fermeture/reouverture propre
- *  - pause = Hardware Mute + pcm_stop (DROP) comme HiBy ; la queue non jouee est rejouee a la reprise (historique)
- *  - volume : ATTENUATION (255 = silence, 0 = max), plafond `cap`, remise a 255 a l'arret
+/* audio.c: audio engine (dedicated thread): tinyalsa + dr_flac/dr_mp3/dr_wav, HiBy sequence (RAPPORT §14/§15).
+ *  - command queue (play/pause/stop/seek/volume/next/prev); a single state structure published under a mutex
+ *  - gapless: same PCM kept open as long as the rate does not change; otherwise clean close/reopen
+ *  - pause = Hardware Mute + pcm_stop (DROP) like HiBy; the unplayed tail is played again on resume (history)
+ *  - volume: ATTENUATION (255 = silence, 0 = max), cap `cap`, back to 255 on stop
  */
 #define _GNU_SOURCE
 #include "app.h"
@@ -50,22 +50,22 @@
 #include <limits.h>
 
 #define PAUSE_CLOSE_S 30.0
-#define HIST_FR 65536                 /* au moins le tampon de sortie : 8 periodes de 8192 en DSD256 et 512 */
+#define HIST_FR 65536                 /* at least the output buffer: 8 periods of 8192 in DSD256 and 512 */
 #define MAXBLK 4096
 
-/* ------------------------------------------------------------------ decodeur */
+/* ------------------------------------------------------------------ decoder */
 typedef struct {
-    int kind;                      /* FMT_* ; 0 = ferme */
+    int kind;                      /* FMT_*; 0 = closed */
     drflac *fl; drmp3 mp3; drwav wav;
     ffd_t *ff;                     /* FMT_ALAC..FMT_DSD */
-    nf_t *nf;                      /* titre en ligne (netfile.c) : rate = 0 tant que rien n'est pret */
+    nf_t *nf;                      /* online track (netfile.c): rate = 0 until something is ready */
     rg_t rg;
     unsigned ch, rate, bits;
-    uint64_t total, pos;           /* total : UINT64_MAX si inconnu */
-    int dsd;                       /* DSD sans conversion : rate = horloge DSD / 32, une trame = 32 bits par canal */
+    uint64_t total, pos;           /* total: UINT64_MAX if unknown */
+    int dsd;                       /* DSD without conversion: rate = DSD clock / 32, one frame = 32 bits per channel */
 } dec_t;
-static int dsd_refused;            /* DSD128 et plus demande en Bluetooth ou coaxial */
-static int native_ok(void);        /* la sortie du moment accepte-t-elle le DSD brut (prises, pas Bluetooth ni coaxial) */
+static int dsd_refused;            /* DSD128 and above requested over Bluetooth or coaxial */
+static int native_ok(void);        /* does the current output accept raw DSD (jacks, not Bluetooth nor coaxial) */
 
 static void dec_close(dec_t *d)
 {
@@ -100,14 +100,14 @@ static int dec_open(dec_t *d, const char *path)
         if (!d->ff) return -1;
         d->kind = fi.fmt; d->ch = fi.ch; d->rate = fi.rate; d->bits = fi.bits;
         if (fi.fmt == FMT_DSD) {
-            unsigned clk = fi.rate * 8;                        /* DSD64 a 512 : l'horloge du R3 ne connait que la famille 44,1 */
+            unsigned clk = fi.rate * 8;                        /* DSD64 to 512: the clock of the R3 only knows the 44.1 family */
             if (native_ok() && (clk == 2822400 || clk == 5644800 || clk == 11289600 || clk == 22579200) && ffd_raw(d->ff) == clk) {
                 d->dsd = 1; d->rate = clk / 32; d->bits = 1;
                 d->total = fi.dur_ms ? (uint64_t)fi.dur_ms * d->rate / 1000 : UINT64_MAX;
                 if (d->ch < 1) { dec_close(d); return -1; }
                 return 0;
             }
-            /* sinon converti en PCM : le processeur ne suit qu'en DSD64 (au-dela, refus plus bas) */
+            /* otherwise converted to PCM: the processor only keeps up with DSD64 (above that, refused below) */
             if (d->rate > 384000 && !native_ok()) dsd_refused = 1;
         }
         d->total = fi.dur_ms ? (uint64_t)fi.dur_ms * d->rate / 1000 : UINT64_MAX;
@@ -120,7 +120,7 @@ static int dec_open(dec_t *d, const char *path)
 }
 
 static int tmp32[MAXBLK * 2];
-/* lit n trames -> stereo, entiers 24 bits dans un conteneur 32 bits (S24_LE), renvoie le nombre de trames */
+/* reads n frames -> stereo, 24-bit integers in a 32-bit container (S24_LE), returns the number of frames */
 static unsigned dec_read(dec_t *d, int *out, unsigned n)
 {
     unsigned got = 0;
@@ -156,8 +156,8 @@ static unsigned dec_read(dec_t *d, int *out, unsigned n)
     d->pos += got;
     return got;
 }
-/* MP3 : sans table, dr_mp3 decode tout depuis le debut du fichier. Un seul repere, calcule pour la cible, le fait partir
- * MP3IDX_LEAD trames avant. Flux irregulier : methode d'origine, lente mais exacte */
+/* MP3: without a table, dr_mp3 decodes everything from the start of the file. A single mark, computed for the target, makes it start
+ * MP3IDX_LEAD frames before. Irregular stream: original method, slow but exact */
 static void mp3_seek(drmp3 *m, uint64_t fr, const char *path)
 {
     static drmp3_seek_point sp;
@@ -177,7 +177,7 @@ static void mp3_seek(drmp3 *m, uint64_t fr, const char *path)
 static void dec_seek(dec_t *d, uint64_t fr, const char *path)
 {
     dsp_reset();
-    if (d->nf) return;                       /* un titre en ligne se rouvre a la position voulue */
+    if (d->nf) return;                       /* an online track is reopened at the wanted position */
     if (d->ff) ffd_seek(d->ff, fr);
     else if (d->kind == FMT_FLAC) drflac_seek_to_pcm_frame(d->fl, fr);
     else if (d->kind == FMT_MP3) mp3_seek(&d->mp3, fr, path);
@@ -185,7 +185,7 @@ static void dec_seek(dec_t *d, uint64_t fr, const char *path)
     d->pos = fr;
 }
 
-/* ---------------------------------------------------------------- commandes */
+/* ---------------------------------------------------------------- commands */
 enum { C_PLAY, C_PAUSE, C_RESUME, C_TOGGLE, C_STOP, C_NEXT, C_PREV, C_SEEK, C_VOL, C_QUIT, C_SHUF, C_REP, C_CAP, C_LOCK, C_RESTORE, C_JUMP, C_QADD, C_QDEL, C_QMOVE, C_QCLEAR, C_ROUTE, C_BTLOW, C_RADIO, C_TIMER, C_BTCODEC, C_VOLSET, C_FILTER, C_OUT };
 typedef struct { int type, a; uint32_t u; lib_t *lib; int *idx; int n; int *rank; } cmd_t;
 static cmd_t cq[32];
@@ -194,16 +194,16 @@ static pthread_mutex_t cmx = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t ccv = PTHREAD_COND_INITIALIZER;
 static pthread_t th;
 static int g_evfd[2] = {-1, -1}, g_rt, g_started;
-static int g_btlow;                       /* valeur demandee, lue par l'interface */
-static volatile int g_btcodec_fell;       /* l'imposition a echoue : l'interface le dit une fois */
-static volatile int g_btcodec;            /* codec Bluetooth demande (0 = automatique), lu par l'interface */
+static int g_btlow;                       /* requested value, read by the interface */
+static volatile int g_btcodec_fell;       /* the forced codec failed: the interface says it once */
+static volatile int g_btcodec;            /* requested Bluetooth codec (0 = automatic), read by the interface */
 
 static astatus_t S;
 static pthread_mutex_t smx = PTHREAD_MUTEX_INITIALIZER;
-static int seeks_due;                     /* sauts demandes et pas encore pris par le moteur (sous smx). Tant qu'il en reste, S.pos_ms montre la
-                                           * cible : le moteur, encore sur l'ancien passage, ne doit pas y remettre l'ancienne position */
+static int seeks_due;                     /* seeks requested and not yet taken by the engine (under smx). While some remain, S.pos_ms shows the
+                                           * target: the engine, still on the old passage, must not put the old position back */
 
-static int push_cmd(cmd_t c)                   /* 0 : file pleine, ordre perdu */
+static int push_cmd(cmd_t c)                   /* 0: queue full, command lost */
 {
     pthread_mutex_lock(&cmx);
     int nt = (cq_t + 1) & 31;
@@ -232,7 +232,7 @@ void audio_set_cap(int cap) { simple(C_CAP, cap, 0); }
 void audio_lock(int on)
 {
     simple(C_LOCK, on, 0);
-    for (int i = 0; i < 400; i++) {                    /* attend l'acquittement (<= 4 s) : fichiers fermes, PCM ferme */
+    for (int i = 0; i < 400; i++) {                    /* waits for the acknowledgement (<= 4 s): files closed, PCM closed */
         astatus_t s;
         audio_get_status(&s);
         if (s.locked == on && (!on || s.state == AS_IDLE)) return;
@@ -271,7 +271,7 @@ void audio_jump(int qpos) { simple(C_JUMP, qpos, 0); }
 static void seek_taken(void) { pthread_mutex_lock(&smx); if (seeks_due) seeks_due--; pthread_mutex_unlock(&smx); }
 void audio_seek_ms(uint32_t ms)
 {
-    pthread_mutex_lock(&smx);                /* la barre montre tout de suite la position demandee, meme si le saut prend du temps */
+    pthread_mutex_lock(&smx);                /* the bar shows the requested position at once, even if the seek takes time */
     if (S.state != AS_IDLE && !S.radio && (!S.dur_ms || ms <= S.dur_ms)) S.pos_ms = ms;
     seeks_due++;
     pthread_mutex_unlock(&smx);
@@ -283,12 +283,12 @@ void audio_get_status(astatus_t *s) { pthread_mutex_lock(&smx); *s = S; pthread_
 int audio_event_fd(void) { return g_evfd[0]; }
 void audio_drain_events(void) { char b[32]; while (read(g_evfd[0], b, sizeof b) > 0) {} }
 
-/* ------------------------------------------------------ etat du moteur (fil audio) */
+/* ------------------------------------------------------ engine state (audio thread) */
 typedef struct { int qpos; uint64_t start; uint32_t base_ms, rate; } seg_t;
 static lib_t *qlib;
 static int *qidx, *qrank, qn;
 static int shuffle_on, repeat_mode, locked;
-static uint32_t rest_ms;                 /* position de reprise quand st==PAUSED sans PCM ouvert */
+static uint32_t rest_ms;                 /* resume position when st==PAUSED without an open PCM */
 static double paused_since;
 static unsigned queue_rev;
 static pthread_mutex_t qmx = PTHREAD_MUTEX_INITIALIZER;
@@ -296,10 +296,10 @@ static dec_t dec;
 static int dec_qpos = -1, aud_qpos = -1;
 static struct mixer *mxr;
 static struct pcm *pcm;
-/* sortie Bluetooth (jalon 6) : le moteur ecrit du S16 dans un tube vers `aplay -D <pcm bluetooth>` ; position par horloge virtuelle */
+/* Bluetooth output (milestone 6): the engine writes S16 into a pipe to `aplay -D <bluetooth pcm>`; position from a virtual clock */
 static int bt_on, bt_open, bt_att = 255, bt_fd = -1;
-static int bt_low;                        /* debit AAC reduit (reglage experimental, btlow.c) */
-static int bt_codec;                      /* codec impose au module Bluetooth (0 = choix du module), vu par le fil audio */
+static int bt_low;                        /* lower AAC bitrate (experimental setting, btlow.c) */
+static int bt_codec;                      /* codec forced on the Bluetooth module (0 = the module chooses), as seen by the audio thread */
 static char bt_mac[18], bt_dev[24], route_mac[18];
 static pid_t bt_pid;
 static double bt_end, bt_t0;
@@ -307,33 +307,33 @@ static unsigned bt_rate_o;
 static uint32_t bt_rng = 0x2468ace1u;
 #define SNK_OK() (pcm || bt_open)
 static unsigned pcm_rate, pcm_period;
-static int pcm_dsd;                        /* sortie DSD ouverte : une trame du moteur = 2 trames ALSA */
-static int dsd_sil[MAXBLK * 2];            /* silence DSD (motif 0x69) : des zeros seraient une tension continue */
+static int pcm_dsd;                        /* DSD output open: one engine frame = 2 ALSA frames */
+static int dsd_sil[MAXBLK * 2];            /* DSD silence (pattern 0x69): zeros would be a DC voltage */
 static int att = 160, cap = 90, st = AS_IDLE;
-static volatile int g_gain = VG_LOW;       /* echelle de volume (volscale.h), lue par l'interface */
-static int dfilter = 1;                    /* filtre du DAC : 0 net, 1 doux, 2 phase minimale */
-static int outm = AOUT_PHONES;             /* casque, sortie ligne ou coaxial ; jamais memorise */
+static volatile int g_gain = VG_LOW;       /* volume scale (volscale.h), read by the interface */
+static int dfilter = 1;                    /* DAC filter: 0 sharp, 1 slow, 2 minimum phase */
+static int outm = AOUT_PHONES;             /* headphones, line output or coaxial; never remembered */
 static int native_ok(void) { return !bt_on && outm != AOUT_COAX; }
 static void unmute(void);
-static int jack_ref;                       /* un casque etait-il branche (coaxial) */
+static int jack_ref;                       /* were headphones plugged in (coaxial) */
 static volatile int g_out_msg, g_dfilter = 1;
 static uint64_t written;
 static seg_t segs[16];
 static int nsegs;
 static int *hist, hist_n, hist_pos, *tailbuf, tail_n;
 static int obuf[MAXBLK * 2], silence[MAXBLK * 2];
-/* radio en direct (stream.c) : quand radio_on >= 0, la file locale attend dessous */
+/* live radio (stream.c): when radio_on >= 0, the local queue waits underneath */
 static stream_t *rs;
-static int radio_on = -1, radio_idle;      /* radio_idle : PCM arrete faute de donnees */
+static int radio_on = -1, radio_idle;      /* radio_idle: PCM stopped for lack of data */
 static sinfo_t rsi;
-/* titre en ligne : le suivant est prepare des que le courant est entierement recu */
+/* online track: the next one is prepared as soon as the current one is fully received */
 static nf_t *pre;
 static char pre_path[320];
-static int net_ss, net_idle, net_gone;     /* etat publie ; PCM arrete faute de donnees ; refus de suite */
-static double mp3_until;                   /* reseau trop faible : MP3 pendant dix minutes */
-/* minuterie de sommeil : le volume baisse pendant les 30 dernieres secondes, puis la lecture s'arrete */
+static int net_ss, net_idle, net_gone;     /* published state; PCM stopped for lack of data; refusals in a row */
+static double mp3_until;                   /* network too weak: MP3 for ten minutes */
+/* sleep timer: the volume goes down during the last 30 seconds, then playback stops */
 #define SLEEP_FADE_S 30.0
-#define SLEEP_FADE_STEPS 90                /* pas d'attenuation de 0,5 dB : 45 dB */
+#define SLEEP_FADE_STEPS 90                /* attenuation steps of 0.5 dB: 45 dB */
 static double sleep_at;
 static int sleep_fade;
 
@@ -354,17 +354,17 @@ static void rt_off(void)
 
 static void ctl(const char *name, int v)
 {
-    if (bt_on) return;                       /* sortie Bluetooth : le DAC n'est pas utilise */
+    if (bt_on) return;                       /* Bluetooth output: the DAC is not used */
     struct mixer_ctl *c = mxr ? mixer_get_ctl_by_name(mxr, name) : NULL;
     if (!c) { L("mixer : controle %s absent", name); return; }
     if (mixer_ctl_set_value(c, 0, v)) L("mixer : echec %s=%d", name, v);
 }
 static void hw_vol(int v)
 {
-    if (!bt_on && v < 255) {                 /* ligne : niveau fixe, plein ; coaxial : le DAC reste muet */
+    if (!bt_on && v < 255) {                 /* line: fixed, full level; coaxial: the DAC stays muted */
         if (outm == AOUT_LINE) v = 0;
         else if (outm == AOUT_COAX) v = 255;
-        else if (v < vs_floor(g_gain, cap)) v = vs_floor(g_gain, cap);       /* 100 % de l'echelle, ex. retour du Bluetooth */
+        else if (v < vs_floor(g_gain, cap)) v = vs_floor(g_gain, cap);       /* 100 % of the scale, e.g. coming back from Bluetooth */
     }
     if (v < 255 && sleep_fade) v = v + sleep_fade > 255 ? 255 : v + sleep_fade;
     if (bt_on) { bt_att = v; return; }
@@ -408,8 +408,8 @@ static void publish_track(int qpos, uint32_t pos_ms)
     }
     if (qlib && qpos >= 0 && qpos < qn && lib_is_online(S.path)) {
         const track_t *t = &qlib->tr[qidx[qpos]];
-        snprintf(S.artist, sizeof S.artist, "%s", LS(qlib, t->artist));       /* aartist porte ici la page du titre */
-        snprintf(S.art, sizeof S.art, "%s", LS(qlib, t->genre));              /* et genre l'adresse de la pochette */
+        snprintf(S.artist, sizeof S.artist, "%s", LS(qlib, t->artist));       /* aartist holds the track page here */
+        snprintf(S.art, sizeof S.art, "%s", LS(qlib, t->genre));              /* and genre the address of the cover */
         S.rstate = st == AS_PLAYING ? net_ss : 0;
     }
     if (dec.kind && dec_qpos == qpos) {
@@ -424,7 +424,7 @@ static void publish_track(int qpos, uint32_t pos_ms)
     notify();
 }
 
-/* ------------------------------------------------------------- file / aleatoire */
+/* ------------------------------------------------------------- queue / shuffle */
 static void shuffle_tail(int from)
 {
     for (int i = qn - 1; i > from; i--) {
@@ -449,7 +449,7 @@ static void unshuffle_tail(int from)
     for (int i = 0; i < n; i++) { qidx[from + i] = p[2 * i]; qrank[from + i] = p[2 * i + 1]; }
     free(p);
 }
-/* installe une file (prend la possession de idx et rank) */
+/* installs a queue (takes ownership of idx and rank) */
 static void set_queue(lib_t *l, int *idx, int *rank, int n)
 {
     pthread_mutex_lock(&qmx);
@@ -481,11 +481,11 @@ int audio_get_queue(int **idx, int **rank, unsigned *rev, lib_t **l)
     return n;
 }
 
-/* ------------------------------------------------------------------- sortie Bluetooth */
+/* ------------------------------------------------------------------- Bluetooth output */
 static void bt_kill(void)
 {
     if (bt_pid > 0) {
-        kill(bt_pid, SIGTERM);                /* aplay : abandonne le PCM (drop) puis quitte */
+        kill(bt_pid, SIGTERM);                /* aplay: drops the PCM (drop) then quits */
         if (bt_fd >= 0) { close(bt_fd); bt_fd = -1; }
         for (int i = 0; i < 40; i++) {
             if (waitpid(bt_pid, NULL, WNOHANG) == bt_pid) { bt_pid = 0; break; }
@@ -498,7 +498,7 @@ static void bt_kill(void)
 }
 static int bt_mac_valid(const char *m)
 {
-    if (!strcmp(m, "TEST")) return 1;                  /* banc d'essai : aplay vers le DAC local, pour verifier le tube et la position */
+    if (!strcmp(m, "TEST")) return 1;                  /* test bench: aplay to the local DAC, to check the pipe and the position */
     if (strlen(m) != 17) return 0;
     for (int i = 0; i < 17; i++) {
         if (i % 3 == 2) { if (m[i] != ':') return 0; }
@@ -506,12 +506,12 @@ static int bt_mac_valid(const char *m)
     }
     return 1;
 }
-const char *audio_bt_codec_name(int c)           /* nom attendu par le module et par /usr/bin/bt_codec ; NULL pour « automatique » */
+const char *audio_bt_codec_name(int c)           /* name expected by the module and by /usr/bin/bt_codec; NULL for "automatic" */
 {
     static const char *const n[] = {NULL, "SBC", "AAC", "APTX", "LDAC_ABR", "LDAC_HQ"};
     return c > 0 && c < BTC_N ? n[c] : NULL;
 }
-/* copie de /etc/bluetooth/audio.conf dans /tmp avec DefaultCodec= (a la suite de MPEG12Sources=, comme le fait /usr/bin/bt_codec) */
+/* copy of /etc/bluetooth/audio.conf into /tmp with DefaultCodec= (after MPEG12Sources=, as /usr/bin/bt_codec does) */
 static int bt_write_conf(const char *codec)
 {
     FILE *in = fopen(BTMOD_CONF_ORIG, "r"), *out = fopen(BTMOD_CONF ".tmp", "w");
@@ -522,7 +522,7 @@ static int bt_write_conf(const char *codec)
         if (fputs(ln, out) == EOF) ok = 0;
         if (!done && !strncmp(ln, "MPEG12Sources=", 14)) { done = 1; if (fprintf(out, "DefaultCodec=%s\n", codec) < 0) ok = 0; }
     }
-    if (ok && !done) ok = 0;                                  /* fichier inattendu : on n'impose rien */
+    if (ok && !done) ok = 0;                                  /* unexpected file: nothing is forced */
     if (in) fclose(in);
     if (out && fclose(out)) ok = 0;
     if (ok && !rename(BTMOD_CONF ".tmp", BTMOD_CONF)) return 0;
@@ -545,7 +545,7 @@ static int bt_start(unsigned rate)
         if (bt_low && !low) L("bt : debit reduit impossible, module d'origine");
         if (cn && !conf) L("bt : codec %s impossible a imposer (module different de celui attendu)", cn);
     }
-    if (!bt_low && !cn) for (int l = 0; l < 2; l++) for (int c = 0; c < 2; c++) { char o[256]; btmod_path(l, c, o, sizeof o); unlink(o); }   /* plus de copie (1 Mo de memoire chacune) */
+    if (!bt_low && !cn) for (int l = 0; l < 2; l++) for (int c = 0; c < 2; c++) { char o[256]; btmod_path(l, c, o, sizeof o); unlink(o); }   /* no copy any more (1 MB of memory each) */
     FILE *f = fopen("/tmp/hibyui_home/.asoundrc", "w");
     if (!f) return -1;
     if (own) fprintf(f, "pcm_type.bluetooth { lib \"%s\" }\n", mod);
@@ -557,7 +557,7 @@ static int bt_start(unsigned rate)
     if (pid < 0) { close(p[0]); close(p[1]); return -1; }
     if (pid == 0) {
         struct sched_param sp = {.sched_priority = 0};
-        sched_setscheduler(0, SCHED_OTHER, &sp);       /* le fil audio est en temps reel : le fils ne doit pas l'heriter */
+        sched_setscheduler(0, SCHED_OTHER, &sp);       /* the audio thread is real time: the child must not inherit it */
         struct rlimit rl = {RLIM_INFINITY, RLIM_INFINITY};
         setrlimit(RLIMIT_RTTIME, &rl);
         setsid();
@@ -574,7 +574,7 @@ static int bt_start(unsigned rate)
         _exit(127);
     }
     close(p[0]);
-    fcntl(p[1], 1031, 4096);                           /* F_SETPIPE_SZ : tube court, le moteur reste au rythme de la lecture */
+    fcntl(p[1], 1031, 4096);                           /* F_SETPIPE_SZ: short pipe, the engine stays at the pace of playback */
     fcntl(p[1], F_SETFL, fcntl(p[1], F_GETFL) | O_NONBLOCK);
     bt_fd = p[1]; bt_pid = pid; bt_t0 = mono(); bt_end = 0;
     L("bt : aplay -D %s %u Hz S16 (pid %d)%s%s%s", bt_dev, rate, pid, low ? ", debit reduit" : "", conf ? ", codec impose : " : "", conf ? cn : "");
@@ -583,7 +583,7 @@ static int bt_start(unsigned rate)
 static void bt_fail(const char *why)
 {
     char b[400] = "";
-    for (int k = 0; k < 10 && bt_pid > 0; k++) {                  /* laisse a aplay le temps d'ecrire son message complet */
+    for (int k = 0; k < 10 && bt_pid > 0; k++) {                  /* leaves aplay time to write its whole message */
         int s;
         if (waitpid(bt_pid, &s, WNOHANG) == bt_pid) { bt_pid = 0; break; }
         usleep(50000);
@@ -592,15 +592,15 @@ static void bt_fail(const char *why)
     if (f) { size_t n = fread(b, 1, sizeof b - 1, f); b[n] = 0; fclose(f); }
     for (char *p = b; *p; p++) if (*p == '\n') *p = ' ';
     L("bt : %s (%s)", why, b);
-    int early = bt_fd >= 0 && mono() - bt_t0 < 5.0 && b[0] && !strstr(b, "BT_GET_CAPABILITIES");   /* echec des l'ouverture, avec un message du module, mais pas casque injoignable */
+    int early = bt_fd >= 0 && mono() - bt_t0 < 5.0 && b[0] && !strstr(b, "BT_GET_CAPABILITIES");   /* failure right at opening, with a message from the module, but not unreachable headphones */
     bt_kill();
-    if (early && bt_codec) {                                       /* le casque n'accepte pas le codec impose : retour au choix automatique */
+    if (early && bt_codec) {                                       /* the headphones do not accept the forced codec: back to the automatic choice */
         L("bt : codec %s refuse, retour au choix automatique", audio_bt_codec_name(bt_codec));
         bt_codec = 0; g_btcodec = 0;
         g_btcodec_fell = 1;
     }
 }
-/* ecrit n trames int (S24 dans 32 bits) : volume numerique (0,5 dB par pas comme le DAC, 0 dB au plafond) + dither TPDF -> S16 */
+/* writes n int frames (S24 in 32 bits): digital volume (0.5 dB per step like the DAC, 0 dB at the cap) + TPDF dither -> S16 */
 static int bt_write(const int *b, unsigned n)
 {
     static int16_t o[MAXBLK * 2];
@@ -645,8 +645,8 @@ static long snk_delay(void)
 }
 
 /* ------------------------------------------------------------------- PCM */
-/* Sortie filaire selon la prise. Table du pilote : 0 S/PDIF, 1 LineOut, 2 Headset (3,5 mm), 3 Balance (2,5 mm symetrique).
- * Les deux prises occupees : la 3,5 mm (tension moindre). */
+/* Wired output from the jack in use. Driver table: 0 S/PDIF, 1 LineOut, 2 Headset (3.5 mm), 3 Balance (2.5 mm balanced).
+ * Both jacks in use: the 3.5 mm one (lower voltage). */
 static int jack_in(const char *name)
 {
     char p[64];
@@ -663,8 +663,8 @@ static int cur_port;
 static const char *port_name(int p) { return p == 3 ? "symetrique 2,5 mm" : p == 2 ? "casque 3,5 mm" : p == 1 ? "ligne 3,5 mm" : "coaxial"; }
 static void dac_silent(void) { ctl("Left Playback Volume", 255); ctl("Right Playback Volume", 255); }
 static void out_apply(int m, int pause);
-/* prises : en ligne, le moindre retrait du cable rend la main au casque (volume habituel) ; en coaxial, brancher un casque aussi.
- * En mode casque, une prise changee pendant que la sortie est ouverte bascule le port, son coupe. */
+/* jacks: on line output, the slightest removal of the cable goes back to headphones (usual volume); on coaxial, so does plugging headphones in.
+ * In headphone mode, a jack changed while the output is open switches the port, with the sound cut. */
 static void port_check(void)
 {
     static double t;
@@ -701,8 +701,8 @@ static void close_pcm(void)
     pcm_close(pcm);
     pcm = NULL;
 }
-/* Le DSD du R3 passe par la seconde voie (pcmC0D1p) au format ALSA numero 53, que tinyalsa ignore : la voie est ouverte
- * en 16 bits (meme taille de trame) puis reconfiguree directement. Frequence = horloge DSD / 32. */
+/* The DSD of the R3 goes through the second path (pcmC0D1p) in ALSA format number 53, unknown to tinyalsa: the path is opened
+ * in 16 bits (same frame size) then reconfigured directly. Rate = DSD clock / 32. */
 static int dsd_force(int fd, unsigned rate, unsigned period, unsigned periods)
 {
     struct snd_pcm_hw_params p;
@@ -725,7 +725,7 @@ static int dsd_force(int fd, unsigned rate, unsigned period, unsigned periods)
     }
     ioctl(fd, SNDRV_PCM_IOCTL_HW_FREE);
     if (ioctl(fd, SNDRV_PCM_IOCTL_HW_PARAMS, &p)) return -1;
-    struct snd_pcm_sw_params s;                              /* remis a zero par HW_PARAMS */
+    struct snd_pcm_sw_params s;                              /* reset by HW_PARAMS */
     memset(&s, 0, sizeof s);
     s.period_step = 1; s.avail_min = 1;
     s.start_threshold = 2 * period; s.stop_threshold = periods * period;
@@ -752,7 +752,7 @@ static int open_pcm(unsigned rate, int dsd)
     struct pcm_config c;
     memset(&c, 0, sizeof c);
     unsigned per = dsd ? 2 * pcm_period : pcm_period;
-    /* DSD256 / 512 : 4 periodes ne font que 46 ms, et la carte peut mettre 22 ms a repondre : 8 periodes */
+    /* DSD256 / 512: 4 periods are only 46 ms, and the card may take 22 ms to answer: 8 periods */
     unsigned nper = dsd && rate >= 352800 ? 8 : 4;
     c.channels = 2; c.rate = rate; c.period_size = per; c.period_count = nper; c.format = dsd ? PCM_FORMAT_S16_LE : PCM_FORMAT_S24_LE;
     c.start_threshold = 2 * per; c.stop_threshold = nper * per; c.avail_min = 1;
@@ -833,7 +833,7 @@ static void update_pos(void)
     pthread_mutex_unlock(&smx);
 }
 
-/* ecrit n trames ; gere l'underrun (EPIPE) ; renvoie -1 en cas d'erreur fatale */
+/* writes n frames; handles the underrun (EPIPE); returns -1 on a fatal error */
 static int wr(const int *b, unsigned n)
 {
     if (bt_open) {
@@ -849,7 +849,7 @@ static int wr(const int *b, unsigned n)
             pthread_mutex_lock(&smx); S.xruns++; pthread_mutex_unlock(&smx);
             L("UNDERRUN (EPIPE) a %.1f s, piste %d", segs[0].base_ms / 1000.0, aud_qpos);
             pcm_prepare(pcm);
-            /* tout ce qui etait en tampon est perdu : on rebase sur la position du decodeur */
+            /* everything buffered is lost: start again from the decoder position */
             written = 0; hist_n = 0;
             uint32_t ms = dec.rate ? (uint32_t)((dec.pos > n ? dec.pos - n : 0) * 1000 / dec.rate) : 0;
             segs[0].qpos = dec_qpos; segs[0].start = 0; segs[0].base_ms = ms; segs[0].rate = dec.rate; nsegs = 1;
@@ -873,7 +873,7 @@ static void pre_drop(void)
 static nf_t *net_new(const char *path, uint32_t start_ms, uint32_t dur_ms)
 {
     char flac[320], mp3[320];
-    if (path[0] == 'n') {                              /* Navidrome « nv:<genre>:<id> » : le serveur peut toujours transcoder */
+    if (path[0] == 'n') {                              /* Navidrome "nv:<kind>:<id>": the server can always transcode */
         const char *id = path + 5;
         int kind = path[3], low = kind == 't' || mono() < mp3_until;
         if (nv_stream_url(id, 0, flac, sizeof flac) || nv_stream_url(id, 1, mp3, sizeof mp3)) return NULL;
@@ -881,13 +881,13 @@ static nf_t *net_new(const char *path, uint32_t start_ms, uint32_t dur_ms)
         if (kind == 'o' && !low) return nf_open_ff(flac, start_ms, dur_ms);
         return nf_open_cbr(flac, mp3, start_ms, dur_ms, low, 320);
     }
-    if (path[0] == 'd') {                              /* DLNA : un fichier du reseau local, pas de repli */
+    if (path[0] == 'd') {                              /* DLNA: a file of the local network, no fallback */
         int kind;
         if (dn_track_url(path, flac, sizeof flac, &kind)) return NULL;
         if (kind == 'o') return nf_open_ff(flac, start_ms, dur_ms);          /* WAV, AAC/M4A, ALAC, OGG, WMA... */
         return nf_open(flac, kind == 'm' ? flac : "", start_ms, dur_ms, kind == 'm');
     }
-    if (path[0] == 'a') {                              /* Audius : un seul fichier, MP3 */
+    if (path[0] == 'a') {                              /* Audius: a single file, MP3 */
         if (au_stream_url(path + 3, mp3, sizeof mp3)) return NULL;
         return nf_open(mp3, mp3, start_ms, dur_ms, 1);
     }
@@ -907,7 +907,7 @@ static void stop_all(void)
     nsegs = 0;
     publish_state();
 }
-/* envoi impossible. Casque Bluetooth parti : on reste en pause a la meme position ; sinon arret */
+/* cannot send. Bluetooth headphones gone: stay paused at the same position; otherwise stop */
 static void radio_pause(void);
 static void output_lost(void)
 {
@@ -921,7 +921,7 @@ static void output_lost(void)
     publish_state();
 }
 
-/* net_ms : position de depart d'un titre en ligne (un fichier local se positionne apres l'ouverture) */
+/* net_ms: start position of an online track (a local file is positioned after opening) */
 static int open_dec(int qpos, uint32_t net_ms)
 {
     dec_close(&dec);
@@ -939,25 +939,25 @@ static int open_dec(int qpos, uint32_t net_ms)
         dec_qpos = qpos;
         if (p[0] == 'n' || p[0] == 'd') reach_ask(p);
         net_ss = SS_CONNECT;
-        dsp_track_open(NULL);                          /* pas d'etiquette ReplayGain en ligne */
+        dsp_track_open(NULL);                          /* no ReplayGain tag online */
         if (p[0] == 'd') L("dlna : titre%s", net_ms ? " (reprise)" : "");
         else if (p[0] == 'n') L("navidrome : titre %c%s", p[3], net_ms ? " (reprise)" : "");
         else L("jamendo : titre %s%s", p + 3, net_ms ? " (reprise)" : "");
         return 0;
     }
     rt_off();
-    pre_drop();                                      /* un titre prepare qui n'est plus le suivant */
+    pre_drop();                                      /* a prepared track that is no longer the next one */
     hang_note("ouverture", p, 0);
     int r = dec_open(&dec, p);
     rt_on();
     if (r) { L("lecture impossible : %s", p); return -1; }
     dec_qpos = qpos;
-    if (!dec.ff) rg_probe(p, dec.kind, &dec.rg);              /* FLAC / MP3 : etiquettes ReplayGain ; FFmpeg : deja lues a l'ouverture */
+    if (!dec.ff) rg_probe(p, dec.kind, &dec.rg);              /* FLAC / MP3: ReplayGain tags; FFmpeg: already read at opening */
     dsp_track_open(&dec.rg);
     return 0;
 }
 
-/* coupe net ce qui joue encore (DAC ferme, tampon vide), pret a recevoir la suite */
+/* cuts what is still playing at once (DAC closed, buffer empty), ready for what follows */
 static void cut_sound(void)
 {
     ctl("Hardware Mute", 1);
@@ -977,7 +977,7 @@ static void seek_dec(int qpos, uint32_t ms)
     if (mono() - t0 > 0.5) L("saut a %u ms : %.1f s", ms, mono() - t0);
     hang_note("lecture", p, ms);
 }
-/* sortie vide et decodeur en place a ms : la lecture (re)part de la */
+/* output empty and decoder in place at ms: playback (re)starts from there */
 static void begin_at(int qpos, uint32_t ms, int paused_after)
 {
     written = 0; hist_n = 0; hist_pos = 0; tail_n = 0;
@@ -987,19 +987,19 @@ static void begin_at(int qpos, uint32_t ms, int paused_after)
     else { unmute(); st = AS_PLAYING; }
     publish_track(qpos, ms);
 }
-/* saut dans le fichier deja ouvert, sans le rouvrir ni relire ses etiquettes. L'ancien passage continue de sortir du tampon
- * pendant que la carte cherche, et n'est coupe qu'une fois la suite prete. 0 : pas possible ici, passer par start_track. */
+/* seek in the file already open, without reopening it or reading its tags again. The old passage keeps coming out of the buffer
+ * while the card is searching, and is only cut once the new one is ready. 0: not possible here, use start_track. */
 static int seek_here(uint32_t ms, int paused_after)
 {
     if (dec.nf || !dec.kind || dec_qpos < 0 || dec_qpos != aud_qpos || !qlib) return 0;
     if (!SNK_OK() || bt_open || pcm_rate != dec.rate || pcm_dsd != dec.dsd) return 0;
-    if (dec.dsd) { cut_sound(); seek_dec(dec_qpos, ms); }     /* DSD : tampon trop court, et une fin de tampon claque */
+    if (dec.dsd) { cut_sound(); seek_dec(dec_qpos, ms); }     /* DSD: buffer too short, and a buffer that runs dry clicks */
     else { seek_dec(dec_qpos, ms); cut_sound(); }
     begin_at(dec_qpos, ms, paused_after);
     return 1;
 }
 
-/* (re)demarre la piste qpos a seek_ms ; paused_after : reste en pause (mute) */
+/* (re)starts track qpos at seek_ms; paused_after: stays paused (mute) */
 static void start_track(int qpos, uint32_t seek_ms, int paused_after)
 {
     int tries = 0;
@@ -1011,8 +1011,8 @@ static void start_track(int qpos, uint32_t seek_ms, int paused_after)
         if (++qpos >= qn || ++tries > 20) { stop_all(); return; }
         seek_ms = 0;
     }
-    dsp_reset();                                     /* depart ou saut manuel (pas d'enchainement) : filtres remis a zero */
-    if (dec.nf) {                                    /* en ligne : la sortie s'ouvrira aux premieres trames (net_step) */
+    dsp_reset();                                     /* manual start or seek (no gapless): filters reset */
+    if (dec.nf) {                                    /* online: the output will open with the first frames (net_step) */
         close_pcm();
         written = 0; hist_n = 0; hist_pos = 0; tail_n = 0; nsegs = 0;
         aud_qpos = qpos; rest_ms = seek_ms;
@@ -1025,19 +1025,19 @@ static void start_track(int qpos, uint32_t seek_ms, int paused_after)
     if (!SNK_OK()) {
         if (open_pcm(dec.rate, dec.dsd)) { set_err(N_("PCM indisponible")); stop_all(); return; }
     } else if (bt_open) {
-        bt_kill();                                  /* repart d'un tube vide : aplay est relance a la premiere ecriture */
+        bt_kill();                                  /* start again with an empty pipe: aplay is relaunched at the first write */
         hw_vol(att);
     } else cut_sound();
     if (seek_ms) seek_dec(qpos, seek_ms);
     begin_at(qpos, seek_ms, paused_after);
 }
 
-/* reouvre le DAC. En DSD, le motif de silence doit deja circuler : il est ecrit hors compte (`written`), la position
- * reste a zero tant qu'il joue */
+/* reopens the DAC. In DSD, the silence pattern must already be flowing: it is written outside the count (`written`), the position
+ * stays at zero while it plays */
 static void unmute(void)
 {
     if (pcm && pcm_dsd) {
-        /* DSD256 / 512 : plus de silence d'avance (46 a 93 ms), les premieres lectures apres un saut sont lentes */
+        /* DSD256 / 512: more silence in advance (46 to 93 ms), the first reads after a seek are slow */
         for (unsigned left = (pcm_rate >= 352800 ? 4 : 2) * pcm_period; left; ) {
             unsigned c = left > MAXBLK ? MAXBLK : left;
             if (pcm_writei(pcm, dsd_sil, 2 * c) < 0) break;
@@ -1050,7 +1050,7 @@ static void unmute(void)
 
 static void do_pause(void)
 {
-    if (st == AS_PLAYING && !SNK_OK() && dec.nf) {           /* pause pendant la mise en memoire */
+    if (st == AS_PLAYING && !SNK_OK() && dec.nf) {           /* paused during buffering */
         pthread_mutex_lock(&smx); rest_ms = S.pos_ms; pthread_mutex_unlock(&smx);
         st = AS_PAUSED;
         paused_since = mono();
@@ -1064,7 +1064,7 @@ static void do_pause(void)
     uint64_t aud = audible();
     int unpl = (int)d;
     if (unpl > hist_n) unpl = hist_n;
-    /* rebase des segments sur l'instant de pause */
+    /* moves the segments to the moment of the pause */
     int k = cur_seg(aud);
     uint32_t ms = segs[k].base_ms + (uint32_t)((aud - segs[k].start) * 1000 / segs[k].rate);
     seg_t ns[16];
@@ -1103,10 +1103,10 @@ static void do_resume(void)
     publish_state();
 }
 
-/* attend que les donnees reelles soient jouees : `pad` trames de silence ont ete ajoutees apres */
+/* waits for the real data to be played: `pad` frames of silence were added after it */
 static void drain_with_pad(void)
 {
-    if (!SNK_OK()) return;                     /* un titre en ligne peut finir avant que la sortie ait ete ouverte */
+    if (!SNK_OK()) return;                     /* an online track may end before the output was opened */
     unsigned pad = 2 * pcm_period;
     unsigned left = pad;
     while (left) {
@@ -1142,7 +1142,7 @@ static void finish_queue(void)
 }
 
 /* ------------------------------------------------------------------- radio */
-static int radio_qoff;                                /* premiere adresse utilisee : l'adaptation reste entre elle et la plus legere */
+static int radio_qoff;                                /* first address used: the adaptation stays between this one and the lightest */
 static void publish_radio(void)
 {
     const station_t *x = radio_station(radio_on);
@@ -1154,7 +1154,7 @@ static void publish_radio(void)
     S.rsong = !rsi.title[0] ? 0 : strstr(rsi.title, " - ") ? 1 : 2;
     snprintf(S.art, sizeof S.art, "%s", rsi.art);
     const char *dash = strstr(rsi.title, " - ");
-    if (rsi.title[0] && dash) {                    /* « Artiste - Titre » */
+    if (rsi.title[0] && dash) {                    /* "Artist - Title" */
         snprintf(S.title, sizeof S.title, "%s", dash + 3);
         snprintf(S.artist, sizeof S.artist, "%.*s", (int)(dash - rsi.title), rsi.title);
         snprintf(S.album, sizeof S.album, "%s", x->name);
@@ -1171,7 +1171,7 @@ static void publish_radio(void)
     pthread_mutex_unlock(&smx);
     notify();
 }
-static void radio_halt(void)                /* coupe le flux et la sortie, sans changer de station */
+static void radio_halt(void)                /* cuts the stream and the output, without changing station */
 {
     radio_meta_want(-1);
     stream_stop(rs);
@@ -1180,7 +1180,7 @@ static void radio_halt(void)                /* coupe le flux et la sortie, sans 
     if (mxr) hw_vol(255);
     radio_idle = 0;
 }
-static void radio_pause(void)               /* un direct ne se met pas en pause : on se deconnecte */
+static void radio_pause(void)               /* a live stream cannot be paused: disconnect */
 {
     L("radio : arretee");
     radio_halt();
@@ -1188,7 +1188,7 @@ static void radio_pause(void)               /* un direct ne se met pas en pause 
     paused_since = mono();
     publish_radio();
 }
-/* reglage « qualite radio » : 0 Max (la meilleure adresse), 1 Haute (sans le sans-perte), 2 Economie (la plus legere) */
+/* "radio quality" setting: 0 Max (the best address), 1 High (without lossless), 2 Saver (the lightest) */
 static volatile int rq_mode;
 void audio_set_rq(int m) { rq_mode = m < 0 || m > 2 ? 0 : m; }
 static unsigned qual_bps(const char *label)
@@ -1202,7 +1202,7 @@ static void radio_start(int i)
 {
     const station_t *x = radio_station(i);
     if (!x) return;
-    if (radio_on < 0) {                      /* la musique locale s'efface ; sa position est gardee */
+    if (radio_on < 0) {                      /* the local music steps aside; its position is kept */
         pthread_mutex_lock(&smx); rest_ms = st != AS_IDLE ? S.pos_ms : 0; pthread_mutex_unlock(&smx);
     }
     radio_halt();
@@ -1223,11 +1223,11 @@ static void radio_start(int i)
     if (!rs) { st = AS_PAUSED; publish_radio(); set_err(N_("memoire insuffisante")); return; }
     rsi.state = SS_CONNECT;
     st = AS_PLAYING;
-    radio_meta_want(i);                      /* KEXP, NTS : titre lu dans leur API */
+    radio_meta_want(i);                      /* KEXP, NTS: title read from their API */
     L("radio : %s", x->id);
     publish_radio();
 }
-static void radio_leave(void)               /* retour a la musique locale */
+static void radio_leave(void)               /* back to the local music */
 {
     if (radio_on < 0) return;
     radio_halt();
@@ -1240,7 +1240,7 @@ static void radio_run(void)
     sinfo_t in;
     stream_info(rs, &in);
     if (in.state == SS_FAILED) { radio_pause(); set_err(N_("Hors ligne")); return; }
-    if (!in.title[0]) {                              /* pas de metadonnees dans le flux : API de la station, si elle en a une */
+    if (!in.title[0]) {                              /* no metadata in the stream: API of the station, if it has one */
         char mtx[200], mar[160];
         unsigned mrev;
         if (radio_meta_get(radio_on, mtx, sizeof mtx, mar, sizeof mar, &mrev)) {
@@ -1258,7 +1258,7 @@ static void radio_run(void)
         if (!SNK_OK()) {
             if (open_pcm(rate, 0)) { radio_pause(); set_err(N_("PCM indisponible")); return; }
             dsp_reset();
-            dsp_track_open(NULL);            /* pas de ReplayGain sur les radios ; l'egaliseur s'applique */
+            dsp_track_open(NULL);            /* no ReplayGain on radios; the equalizer applies */
             ctl("Hardware Mute", 0);
         } else if (radio_idle) {
             if (pcm_prepare(pcm)) L("pcm_prepare : %s", pcm_get_error(pcm));
@@ -1269,7 +1269,7 @@ static void radio_run(void)
         if (wr(obuf, n)) { output_lost(); return; }
         nsegs = 0;
     } else {
-        if (pcm && !radio_idle && snk_delay() < (long)pcm_period) {      /* presque a sec : on coupe proprement */
+        if (pcm && !radio_idle && snk_delay() < (long)pcm_period) {      /* almost dry: cut cleanly */
             ctl("Hardware Mute", 1);
             pcm_stop(pcm);
             radio_idle = 1;
@@ -1284,7 +1284,7 @@ static void radio_run(void)
     }
 }
 
-/* la piste en cours est finie : suivante, avec ou sans enchainement ; 1 si la position reste a mettre a jour */
+/* the current track is finished: next one, gapless or not; 1 if the position still has to be updated */
 static int next_track(void)
 {
     int nq = repeat_mode == 2 ? dec_qpos : dec_qpos + 1, wrapped = 0;
@@ -1303,7 +1303,7 @@ static int next_track(void)
         nfinfo_t in;
         nf_info(dec.nf, &in);
         unsigned r = nf_rate(dec.nf);
-        if (r && r == pcm_rate && !pcm_dsd && SNK_OK()) {            /* prepare a temps et meme cadence : gapless */
+        if (r && r == pcm_rate && !pcm_dsd && SNK_OK()) {            /* prepared in time and same rate: gapless */
             dec.rate = r; dec.bits = in.bits; dec.kind = in.fmt;
             net_ss = in.state;
             if (nsegs < 16) segs[nsegs++] = (seg_t){nq, written, 0, r};
@@ -1313,7 +1313,7 @@ static int next_track(void)
         if (nsegs < 16) segs[nsegs++] = (seg_t){nq, written, 0, dec.rate};
         return 1;
     }
-    drain_with_pad();                                    /* changement de format, ou titre en ligne pas encore pret */
+    drain_with_pad();                                    /* format change, or online track not ready yet */
     close_pcm();
     written = 0; hist_n = 0; hist_pos = 0; nsegs = 0;
     aud_qpos = nq;
@@ -1324,7 +1324,7 @@ static int next_track(void)
     publish_track(nq, 0);
     return 0;
 }
-/* titre suivant en ligne : ouvert en avance une fois le courant entierement recu */
+/* next track online: opened in advance once the current one is fully received */
 static void prepare_next(void)
 {
     int nq = repeat_mode == 2 ? dec_qpos : dec_qpos + 1;
@@ -1337,7 +1337,7 @@ static void prepare_next(void)
     if (lib_is_online(p) && (pre = net_new(p, 0, qlib->tr[qidx[nq]].dur_ms))) snprintf(pre_path, sizeof pre_path, "%s", p);
     rt_on();
 }
-/* assez tot pour un reseau faible : quand le courant est recu en entier, ou 20 s avant sa fin */
+/* early enough for a weak network: when the current one is fully received, or 20 s before its end */
 #define PREPARE_MS 20000
 static void prepare_near(int downloaded)
 {
@@ -1358,8 +1358,8 @@ static void net_publish(int state)
     pthread_mutex_unlock(&smx);
     notify();
 }
-/* titre en ligne : chaque appel ecrit un bloc ou dort 10 ms (fil en temps reel) */
-/* prochain titre qu'on peut esperer lire : fichier de la carte, ou serveur qui n'est pas connu comme muet */
+/* online track: each call writes a block or sleeps 10 ms (real time thread) */
+/* next track that can be expected to play: file of the card, or server not known to be silent */
 static int next_playable(int from)
 {
     for (int k = 1; k < qn; k++) {
@@ -1375,11 +1375,11 @@ static void net_step(void)
 {
     nfinfo_t in;
     nf_info(dec.nf, &in);
-    if (!dec.rate && dec_qpos >= 0 && qlib) {            /* rien recu de ce titre : serveur Navidrome ou DLNA absent ? */
+    if (!dec.rate && dec_qpos >= 0 && qlib) {            /* nothing received for this track: Navidrome or DLNA server missing? */
         const char *p = LS(qlib, qlib->tr[qidx[dec_qpos]].path);
-        static double chk;                               /* une fois par seconde : cette boucle tourne toutes les 10 ms */
+        static double chk;                               /* once per second: this loop runs every 10 ms */
         int due = (p[0] == 'n' || p[0] == 'd') && mono() - chk >= 1.0;
-        if (due) { chk = mono(); reach_ask(p); }         /* sans effet tant que la reponse est fraiche */
+        if (due) { chk = mono(); reach_ask(p); }         /* no effect while the answer is fresh */
         if (due && !reach_state(p)) {
             int j = next_playable(dec_qpos);
             if (j >= 0) {
@@ -1390,14 +1390,14 @@ static void net_step(void)
             }
         }
     }
-    if (in.slow && dec_qpos >= 0 && qlib && LS(qlib, qlib->tr[qidx[dec_qpos]].path)[0] == 'd') {      /* DLNA : pas de MP3 de secours */
+    if (in.slow && dec_qpos >= 0 && qlib && LS(qlib, qlib->tr[qidx[dec_qpos]].path)[0] == 'd') {      /* DLNA: no fallback MP3 */
         L("dlna : fichier illisible");
         set_err(N_("Format non lu"));
         if (dec_qpos + 1 < qn) start_track(dec_qpos + 1, 0, 0);
         else stop_all();
         return;
     }
-    if (in.slow) {                                       /* FLAC illisible ou reseau trop faible */
+    if (in.slow) {                                       /* unreadable FLAC or network too weak */
         uint32_t pos = 0;
         if (dec_qpos == aud_qpos) { pthread_mutex_lock(&smx); pos = S.pos_ms; pthread_mutex_unlock(&smx); }
         L("jamendo : reprise en MP3");
@@ -1423,13 +1423,13 @@ static void net_step(void)
         set_err(in.gone ? N_("Titre indisponible") : N_("Hors ligne"));
         return;
     }
-    if (dec.rate && !SNK_OK()) {                         /* sortie fermee entre-temps : on repart au meme endroit */
+    if (dec.rate && !SNK_OK()) {                         /* output closed in the meantime: start again at the same place */
         uint32_t pos;
         pthread_mutex_lock(&smx); pos = S.pos_ms; pthread_mutex_unlock(&smx);
         start_track(aud_qpos, pos, 0);
         return;
     }
-    if (!dec.rate) {                                     /* premieres trames : ouverture de la sortie */
+    if (!dec.rate) {                                     /* first frames: opening of the output */
         unsigned r = nf_rate(dec.nf);
         if (!r) {
             if (in.ended) { next_track(); return; }
@@ -1453,7 +1453,7 @@ static void net_step(void)
     unsigned blk = pcm_rate > 48000 ? 4096 : 2048;
     unsigned got = dec_read(&dec, obuf, blk);
     if (got) {
-        if (net_idle) {                                  /* la sortie s'etait arretee a sec */
+        if (net_idle) {                                  /* the output had run dry */
             if (!bt_open && pcm_prepare(pcm)) L("pcm_prepare : %s", pcm_get_error(pcm));
             written = 0; hist_n = 0;
             segs[0] = (seg_t){dec_qpos, 0, (uint32_t)((dec.pos - got) * 1000 / dec.rate), dec.rate}; nsegs = 1;
@@ -1470,7 +1470,7 @@ static void net_step(void)
         return;
     }
     if (!got) {
-        if (pcm && !net_idle && snk_delay() < (long)pcm_period) {        /* presque a sec : on coupe proprement */
+        if (pcm && !net_idle && snk_delay() < (long)pcm_period) {        /* almost dry: cut cleanly */
             ctl("Hardware Mute", 1);
             pcm_stop(pcm);
             net_idle = 1;
@@ -1489,15 +1489,15 @@ static void play_step(void)
     unsigned blk = pcm_rate > 48000 ? 4096 : 2048;
     unsigned got = dec_read(&dec, obuf, blk);
     if (got) {
-        if (!pcm_dsd) dsp_process(obuf, got, pcm_rate);  /* en DSD brut : ni egaliseur ni ReplayGain */
-        float g = pcm_dsd ? 0.0f : dsp_current_gain_db();                 /* reglage RG change en cours de piste : rafraichit l'affichage */
+        if (!pcm_dsd) dsp_process(obuf, got, pcm_rate);  /* raw DSD: no equalizer and no ReplayGain */
+        float g = pcm_dsd ? 0.0f : dsp_current_gain_db();                 /* RG setting changed during the track: refreshes the display */
         if (g - S.rg_db > 0.05f || S.rg_db - g > 0.05f) {
             pthread_mutex_lock(&smx); S.rg_db = g; S.rev++; pthread_mutex_unlock(&smx);
         }
     }
     if (got && wr(obuf, got)) { output_lost(); return; }
-    if (got < blk && !next_track()) return;          /* fin de piste (ou erreur de decodage) */
-    if (!dec.nf) prepare_near(0);                    /* un titre en ligne qui suit un fichier local */
+    if (got < blk && !next_track()) return;          /* end of track (or decoding error) */
+    if (!dec.nf) prepare_near(0);                    /* an online track that follows a local file */
     update_pos();
 }
 
@@ -1505,12 +1505,12 @@ static void resume_any(void)
 {
     if (st != AS_PAUSED) return;
     if (SNK_OK()) do_resume();
-    else if (dec.nf && !dec.rate && dec_qpos == aud_qpos) { st = AS_PLAYING; publish_state(); }    /* encore en memoire */
-    else start_track(aud_qpos >= 0 && aud_qpos < qn ? aud_qpos : 0, rest_ms, 0);      /* pause sans PCM (restauration / pause longue) */
+    else if (dec.nf && !dec.rate && dec_qpos == aud_qpos) { st = AS_PLAYING; publish_state(); }    /* still in memory */
+    else start_track(aud_qpos >= 0 && aud_qpos < qn ? aud_qpos : 0, rest_ms, 0);      /* pause without PCM (restore / long pause) */
 }
 
-/* ---- edition de la file : seules les positions > max(piste en cours, piste deja ouverte pour l'enchainement) sont modifiees,
-   donc aud_qpos / dec_qpos / segs[] restent valides */
+/* ---- queue editing: only the positions > max(current track, track already open for gapless) are changed,
+   so aud_qpos / dec_qpos / segs[] stay valid */
 static int q_base(void)
 {
     int b = aud_qpos;
@@ -1529,12 +1529,12 @@ static void q_add(cmd_t *c)
     int *m = malloc(sizeof(int) * c->n);
     int k = 0;
     if (!m) { lib_unref(c->lib); free(c->idx); return; }
-    if (!qlib || qn == 0) {                           /* file vide : on installe celle-ci */
+    if (!qlib || qn == 0) {                           /* empty queue: install this one */
         for (int i = 0; i < c->n; i++) m[k++] = c->idx[i];
         int *rk = malloc(sizeof(int) * k);
         for (int i = 0; i < k; i++) rk[i] = i;
         aud_qpos = -1;
-        set_queue(c->lib, m, rk, k);                  /* prend la ref sur c->lib */
+        set_queue(c->lib, m, rk, k);                  /* takes the ref on c->lib */
         free(c->idx);
         publish_state();
         return;
@@ -1544,7 +1544,7 @@ static void q_add(cmd_t *c)
         int j = c->lib == qlib ? c->idx[i] : lib_find_path(qlib, LS(c->lib, c->lib->tr[c->idx[i]].path));
         if (j >= 0) m[k++] = j;
     }
-    if (k < c->n && c->lib != qlib) {                 /* pistes absentes de la file (Jamendo) : on assemble les deux */
+    if (k < c->n && c->lib != qlib) {                 /* tracks missing from the queue (Jamendo): the two are joined */
         rt_off();
         mixed = lib_compose(qlib, qidx, qn, c->lib, c->idx, c->n);
         rt_on();
@@ -1562,7 +1562,7 @@ static void q_add(cmd_t *c)
     lib_unref(c->lib);
     free(c->idx);
     if (!k) { free(m); return; }
-    pthread_mutex_lock(&qmx);                         /* realloc sous verrou : audio_get_queue lit qidx/qrank depuis le fil UI */
+    pthread_mutex_lock(&qmx);                         /* realloc under lock: audio_get_queue reads qidx/qrank from the UI thread */
     int *ni = realloc(qidx, sizeof(int) * (qn + k));
     if (ni) qidx = ni;
     int *nr = realloc(qrank, sizeof(int) * (qn + k));
@@ -1624,7 +1624,7 @@ static void timer_tick(void)
     if (left <= 0) {
         if (st == AS_PLAYING) {
             L("minuterie : lecture arretee");
-            if (radio_on >= 0) radio_pause(); else do_pause();      /* le son est coupe avant de rendre le volume */
+            if (radio_on >= 0) radio_pause(); else do_pause();      /* the sound is cut before the volume comes back */
         }
         sleep_at = 0;
         sleep_fade = 0;
@@ -1639,7 +1639,7 @@ static void timer_tick(void)
     }
 }
 
-/* casque <-> ligne <-> coaxial : sortie fermee, DAC rendu muet avant de changer de chemin, puis reprise au meme endroit */
+/* headphones <-> line <-> coaxial: output closed, DAC muted before the path changes, then resumed at the same place */
 static void out_apply(int m, int pause)
 {
     if (m == outm) return;
@@ -1666,7 +1666,7 @@ static void handle(cmd_t *c)
     }
     if (radio_on >= 0) {
         switch (c->type) {
-        case C_PLAY: case C_RESTORE: case C_JUMP: radio_leave(); break;          /* puis traitement normal */
+        case C_PLAY: case C_RESTORE: case C_JUMP: radio_leave(); break;          /* then normal handling */
         case C_TOGGLE: if (st == AS_PLAYING) radio_pause(); else radio_start(radio_on); return;
         case C_PAUSE: if (st == AS_PLAYING) radio_pause(); return;
         case C_RESUME: if (st == AS_PAUSED) radio_start(radio_on); return;
@@ -1678,7 +1678,7 @@ static void handle(cmd_t *c)
     switch (c->type) {
     case C_RADIO:
         if (c->a >= 0) radio_start(c->a);
-        else if (radio_on >= 0) {            /* « Ma musique » : la file locale revient, en pause au meme endroit */
+        else if (radio_on >= 0) {            /* "My music": the local queue comes back, paused at the same place */
             radio_leave();
             if (qlib && aud_qpos >= 0 && aud_qpos < qn) { st = AS_PAUSED; paused_since = mono(); publish_track(aud_qpos, rest_ms); }
         }
@@ -1688,7 +1688,7 @@ static void handle(cmd_t *c)
         int *rank = malloc(sizeof(int) * c->n);
         for (int i = 0; i < c->n; i++) rank[i] = i;
         set_queue(c->lib, c->idx, rank, c->n);
-        if (shuffle_on && qn > 1) {                  /* la piste choisie d'abord, le reste melange */
+        if (shuffle_on && qn > 1) {                  /* the chosen track first, the rest shuffled */
             int t = qidx[0]; qidx[0] = qidx[start]; qidx[start] = t;
             t = qrank[0]; qrank[0] = qrank[start]; qrank[start] = t;
             start = 0;
@@ -1750,7 +1750,7 @@ static void handle(cmd_t *c)
         if (want == bt_on && (!want || !strcmp(m, bt_mac))) break;
         pthread_mutex_lock(&smx); uint32_t pos = S.pos_ms; pthread_mutex_unlock(&smx);
         int was = st, was_open = SNK_OK();
-        if (was_open) close_pcm();                                   /* ferme sur l'ancienne sortie (coupe le DAC) */
+        if (was_open) close_pcm();                                   /* closes on the old output (cuts the DAC) */
         if (outm != AOUT_PHONES) { dac_silent(); outm = AOUT_PHONES; pthread_mutex_lock(&smx); S.outm = outm; pthread_mutex_unlock(&smx); }
         bt_on = want;
         snprintf(bt_mac, sizeof bt_mac, "%s", m);
@@ -1759,7 +1759,7 @@ static void handle(cmd_t *c)
         L("sortie audio : %s", want ? "Bluetooth" : "locale (DAC)");
         pthread_mutex_lock(&smx); S.bt = bt_on; S.rev++; pthread_mutex_unlock(&smx);
         notify();
-        if (radio_on >= 0) { radio_idle = 0; publish_state(); }       /* le flux continue, la sortie rouvre toute seule */
+        if (radio_on >= 0) { radio_idle = 0; publish_state(); }       /* the stream goes on, the output reopens by itself */
         else if (was != AS_IDLE && was_open) start_track(aud_qpos, pos, was == AS_PAUSED);
         else if (was == AS_PAUSED) { rest_ms = pos; publish_state(); }
         break;
@@ -1768,8 +1768,8 @@ static void handle(cmd_t *c)
         if (bt_low == c->a) break;
         bt_low = c->a;
         L("bt : debit %s", bt_low ? "reduit" : "normal");
-        if (radio_on >= 0) { if (bt_open) bt_kill(); break; }        /* aplay relance a l'ecriture suivante */
-        if (bt_open && st == AS_PLAYING) {                           /* aplay relance au meme endroit */
+        if (radio_on >= 0) { if (bt_open) bt_kill(); break; }        /* aplay relaunched at the next write */
+        if (bt_open && st == AS_PLAYING) {                           /* aplay relaunched at the same place */
             pthread_mutex_lock(&smx); uint32_t pos = S.pos_ms; pthread_mutex_unlock(&smx);
             start_track(aud_qpos, pos, 0);
         }
@@ -1823,12 +1823,12 @@ static void handle(cmd_t *c)
         break;
     case C_VOL:
     case C_VOLSET: {
-        if (!bt_on && outm != AOUT_PHONES) {         /* volume fixe ; Vol- quitte la sortie ligne */
+        if (!bt_on && outm != AOUT_PHONES) {         /* fixed volume; Vol- leaves the line output */
             if (outm == AOUT_LINE && c->type == C_VOL && c->a < 0) { out_apply(AOUT_PHONES, 1); g_out_msg = 3; notify(); }
             break;
         }
         int lo = bt_on ? cap : vs_floor(g_gain, cap);
-        int n = c->type == C_VOLSET ? c->a : bt_on ? att - 2 * c->a : c->a ? vs_step(g_gain, att, cap, c->a) : att;   /* prises : 1 % de l'echelle HiBy par cran */
+        int n = c->type == C_VOLSET ? c->a : bt_on ? att - 2 * c->a : c->a ? vs_step(g_gain, att, cap, c->a) : att;   /* jacks: 1 % of the HiBy scale per step */
         if (n < lo) n = lo;
         if (n > 255) n = 255;
         att = n;
@@ -1840,7 +1840,7 @@ static void handle(cmd_t *c)
     }
 }
 
-/* saut deja remplace par un autre arrive apres lui (doigt qui insiste) : seul le dernier compte */
+/* seek already replaced by another one that came after it (insisting finger): only the last one counts */
 static int seek_stale(const cmd_t *c, int i, int n)
 {
     if (c[i].type != C_SEEK) return 0;
@@ -1855,7 +1855,7 @@ static void *engine(void *arg)
 {
     (void)arg;
     if (g_rt) {
-        struct rlimit rl = {3000000, 3000000};       /* 3 s de CPU sans appel bloquant : securite anti-boucle */
+        struct rlimit rl = {3000000, 3000000};       /* 3 s of CPU without a blocking call: protection against endless loops */
         setrlimit(RLIMIT_RTTIME, &rl);
         rt_on();
     }
@@ -1868,13 +1868,13 @@ static void *engine(void *arg)
             if (outm != AOUT_PHONES || (st == AS_PAUSED && SNK_OK())) {
                 struct timespec ts;
                 clock_gettime(CLOCK_REALTIME, &ts);
-                if (outm != AOUT_PHONES) {                          /* ligne / coaxial : la prise est surveillee meme au repos */
+                if (outm != AOUT_PHONES) {                          /* line / coaxial: the jack is watched even at rest */
                     ts.tv_nsec += 200000000;
                     if (ts.tv_nsec >= 1000000000) { ts.tv_nsec -= 1000000000; ts.tv_sec++; }
                 } else ts.tv_sec += 1;
                 int to = pthread_cond_timedwait(&ccv, &cmx, &ts);
                 if (to && outm != AOUT_PHONES) { pthread_mutex_unlock(&cmx); port_check(); pthread_mutex_lock(&cmx); }
-                /* pause longue : ferme le PCM (DAC au repos), reprise par reouverture */
+                /* long pause: closes the PCM (DAC at rest), resume by reopening */
                 if (to && st == AS_PAUSED && SNK_OK() && mono() - paused_since > PAUSE_CLOSE_S) {
                     pthread_mutex_unlock(&cmx);
                     pthread_mutex_lock(&smx); rest_ms = S.pos_ms; pthread_mutex_unlock(&smx);
@@ -1892,15 +1892,15 @@ static void *engine(void *arg)
         while (cq_h != cq_t) { local[nl++] = cq[cq_h]; cq_h = (cq_h + 1) & 31; }
         pthread_mutex_unlock(&cmx);
         hang_audio(1);
-        timer_tick();                       /* avant les commandes : une echeance passee ne doit pas arreter une reprise */
+        timer_tick();                       /* before the commands: a past deadline must not stop a resume */
         for (int i = 0; i < nl; i++) {
             if (local[i].type == C_QUIT) { quit = 1; break; }
             if (local[i].type == C_SEEK) seek_taken();
             if (!seek_stale(local, i, nl)) handle(&local[i]);
         }
         if (quit) break;
-        /* en radio la sortie ne s'ouvre qu'une fois le tampon rempli : play_step doit tourner avant (il dort alors 10 ms),
-         * sans quoi ce fil en temps reel boucle a vide et RLIMIT_RTTIME tue le programme */
+        /* on radio the output only opens once the buffer is filled: play_step must run before (it then sleeps 10 ms),
+         * otherwise this real time thread spins and RLIMIT_RTTIME kills the program */
         port_check();
         if (st == AS_PLAYING && (SNK_OK() || radio_on >= 0 || dec.nf)) play_step();
     }
@@ -1913,7 +1913,7 @@ static void *engine(void *arg)
 void audio_set_filter(int f) { g_dfilter = f < 0 || f > 2 ? 1 : f; simple(C_FILTER, g_dfilter, 0); }
 int audio_get_filter(void) { return g_dfilter; }
 void audio_set_out(int m) { simple(C_OUT, m, 0); }
-/* changer de gain ne change que l'echelle : le niveau sonore reste le meme (ou baisse jusqu'au 100 % de la nouvelle) */
+/* changing the gain only changes the scale: the sound level stays the same (or drops to the 100 % of the new one) */
 void audio_set_gain(int g) { g_gain = g < 0 || g >= VG_N ? VG_LOW : g; simple(C_VOL, 0, 0); }
 int audio_get_gain(void) { return g_gain; }
 int audio_out_msg(void) { int m = g_out_msg; g_out_msg = 0; return m; }

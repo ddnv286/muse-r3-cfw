@@ -1,4 +1,4 @@
-/* btcaps.c : voir btcaps.h */
+/* btcaps.c: see btcaps.h */
 #include "btcaps.h"
 #include "app.h"
 #include <pthread.h>
@@ -13,9 +13,9 @@ struct __attribute__((packed)) hdr { uint8_t type, name; uint16_t length; };
 struct __attribute__((packed)) req { struct hdr h; char source[18], destination[18], object[128]; uint8_t transport, flags, seid; };
 struct __attribute__((packed)) cap { uint8_t seid, transport, type, length, configured, lock; };
 
-/* codec_capabilities_t de BlueZ 4 : type = 2 x codec + 1 pour un recepteur. Releves du 2026-12-13 (RAPPORT §87), chaque
- * correspondance verifiee en imposant le codec : 0x01 SBC, 0x05 AAC, 0x0b aptX, 0x0d LDAC. 0x09 : autre codec de fabricant
- * (un octet, identifiant fabricant 32 bits, codec 16 bits, petit-boutiste) : aptX HD, aptX LL, absents du menu. */
+/* codec_capabilities_t of BlueZ 4: type = 2 x codec + 1 for a receiver. Read on 2026-12-13 (RAPPORT §87), each
+ * match checked by forcing the codec: 0x01 SBC, 0x05 AAC, 0x0b aptX, 0x0d LDAC. 0x09: other vendor codec
+ * (one byte, 32-bit vendor id, 16-bit codec, little-endian): aptX HD, aptX LL, not in the menu. */
 unsigned btcaps_parse(const uint8_t *b, long n, int *act, char *dbg, size_t dn)
 {
     unsigned mask = 0;
@@ -26,7 +26,7 @@ unsigned btcaps_parse(const uint8_t *b, long n, int *act, char *dbg, size_t dn)
     if (n < (long)sizeof(struct hdr)) return 0;
     struct hdr h;
     memcpy(&h, b, sizeof h);
-    if (h.type != 1) { if (dbg) snprintf(dbg, dn, "type de message %u", h.type); return 0; }    /* reponse attendue ; 3 = erreur */
+    if (h.type != 1) { if (dbg) snprintf(dbg, dn, "type de message %u", h.type); return 0; }    /* expected answer; 3 = error */
     size_t off = sizeof(struct hdr) + 18 + 18 + 128, end = h.length < (size_t)n ? h.length : (size_t)n;
     while (off + sizeof(struct cap) <= end) {
         struct cap c;
@@ -58,12 +58,12 @@ unsigned btcaps_parse(const uint8_t *b, long n, int *act, char *dbg, size_t dn)
     return ent ? mask : 0;
 }
 
-/* ---- lecture dans un fil : jusqu'a 3 essais espaces de 3 s (la liaison A2DP n'est pas toujours prete a la connexion) */
+/* ---- read in a thread: up to 3 tries 3 s apart (the A2DP link is not always ready at connection) */
 static pthread_mutex_t mx = PTHREAD_MUTEX_INITIALIZER;
 static char want[18], have_mac[18];
 static unsigned have_mask;
 static int have_act, changed;
-static int running, have, runs;                /* runs : lectures lancees pour l'appareil actuel (3 au plus tant qu'aucune n'aboutit) */
+static int running, have, runs;                /* runs: reads started for the current device (3 at most while none succeeds) */
 
 static int query(const char *mac, unsigned *mask, int *act, char *dbg, size_t dn)
 {
@@ -77,9 +77,9 @@ static int query(const char *mac, unsigned *mask, int *act, char *dbg, size_t dn
     setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
     struct req q;
     memset(&q, 0, sizeof q);
-    q.h.type = 0; q.h.name = 0; q.h.length = sizeof q;           /* requete BT_GET_CAPABILITIES */
+    q.h.type = 0; q.h.name = 0; q.h.length = sizeof q;           /* BT_GET_CAPABILITIES request */
     memcpy(q.destination, mac, 17);
-    q.transport = 0; q.flags = 0;                                /* A2DP, pas de connexion automatique */
+    q.transport = 0; q.flags = 0;                                /* A2DP, no automatic connection */
     uint8_t buf[2048];
     ssize_t r = -1;
     if (!connect(fd, (struct sockaddr *)&a, sizeof a) && send(fd, &q, sizeof q, 0) == sizeof q) r = recv(fd, buf, sizeof buf, 0);
@@ -88,7 +88,7 @@ static int query(const char *mac, unsigned *mask, int *act, char *dbg, size_t dn
     *mask = btcaps_parse(buf, r, act, dbg, dn);
     return *mask ? 0 : -1;
 }
-static void store(const char *mac, unsigned mask, int act, const char *dbg)      /* mx tenu */
+static void store(const char *mac, unsigned mask, int act, const char *dbg)      /* mx held */
 {
     if (have && !strcmp(have_mac, mac) && have_mask == mask && have_act == act) return;
     snprintf(have_mac, sizeof have_mac, "%s", mac);
@@ -113,7 +113,7 @@ static void *worker(void *arg)
             pthread_mutex_unlock(&mx);
             break;
         }
-        if (known) break;                                        /* simple relecture : garder le resultat precedent */
+        if (known) break;                                        /* simple new read: keep the previous result */
         if (t == 2) L("bt : capacites du casque illisibles (%s)", dbg);
         sleep(3);
     }
@@ -122,7 +122,7 @@ static void *worker(void *arg)
     pthread_mutex_unlock(&mx);
     return NULL;
 }
-static void start(void)                        /* running deja pose a 1 */
+static void start(void)                        /* running already set to 1 */
 {
     pthread_t t;
     pthread_attr_t at;
@@ -165,7 +165,7 @@ int btcaps_get(const char *mac, unsigned *mask, int *act)
     pthread_mutex_unlock(&mx);
     return ok;
 }
-void btcaps_fake(unsigned v)                     /* banc d'essai : pour l'appareil voulu */
+void btcaps_fake(unsigned v)                     /* test bench: for the wanted device */
 {
     pthread_mutex_lock(&mx);
     snprintf(have_mac, sizeof have_mac, "%s", want);

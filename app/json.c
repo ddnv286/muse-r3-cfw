@@ -1,4 +1,4 @@
-/* json.c : voir json.h */
+/* json.c: see json.h */
 #include "json.h"
 #include <stdlib.h>
 #include <string.h>
@@ -19,7 +19,7 @@ static int hex4(const char *p)
     }
     return v;
 }
-/* p sur le guillemet ouvrant ; ecrit au plus n octets (caracteres entiers seulement) ; renvoie ce qui suit */
+/* p on the opening quote; writes at most n bytes (whole characters only); returns what follows */
 static const char *string(const char *p, char *out, size_t n)
 {
     size_t j = 0;

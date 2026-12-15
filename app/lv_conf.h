@@ -1,4 +1,4 @@
-/* lv_conf.h : LVGL 9.2.2 sur HiBy R3 (X1000, 57 Mo RAM). Seuls les ecarts avec les valeurs par defaut. */
+/* lv_conf.h: LVGL 9.2.2 on HiBy R3 (X1000, 57 MB RAM). Only the differences from the default values. */
 #ifndef LV_CONF_H
 #define LV_CONF_H
 
@@ -7,7 +7,7 @@
 #define LV_USE_STDLIB_MALLOC  LV_STDLIB_BUILTIN
 #define LV_USE_STDLIB_STRING  LV_STDLIB_BUILTIN
 #define LV_USE_STDLIB_SPRINTF LV_STDLIB_BUILTIN
-/* pool TLSF en .bss : seules les pages touchees deviennent residentes */
+/* TLSF pool in .bss: only the touched pages become resident */
 #define LV_MEM_SIZE (3 * 1024 * 1024)
 
 #define LV_DEF_REFR_PERIOD 16
@@ -34,7 +34,7 @@
 #define LV_THEME_DEFAULT_GROW 0
 #define LV_THEME_DEFAULT_TRANSITION_TIME 80
 
-/* rien de superflu */
+/* nothing superfluous */
 #define LV_USE_PERF_MONITOR 0
 #define LV_USE_SYSMON 0
 #define LV_USE_PROFILER 0

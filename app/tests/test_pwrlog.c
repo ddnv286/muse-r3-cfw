@@ -1,4 +1,4 @@
-/* test_pwrlog.c : test hote de pwrlog.c, horloge simulee (make test-host) */
+/* test_pwrlog.c: host test of pwrlog.c, simulated clock (make test-host) */
 #include "pwrlog.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,7 +10,7 @@
 static int fails;
 #define CHECK(c, m) do { if (!(c)) { fails++; printf("ECHEC l.%d : %s\n", __LINE__, m); } } while (0)
 static time_t now = 1797300000;
-static double up;                                  /* horloge monotone : repart a zero au demarrage */
+static double up;                                  /* monotonic clock: starts again from zero at startup */
 static pl_sample_t s = {.pct = 100, .raw = 90, .mv = 4180, .ma = 100, .status = "Discharging", .out = "phones", .fmt = "flac-44100-16", .bl = 128};
 static char text[200000];
 static const char *rd(const char *f)
@@ -31,7 +31,7 @@ static void boot(const char *id, int src, int relaunch)
     pl_open_t o = {.data_dir = D, .diag_dir = D "/diag", .boot_log = D "/diag/boot.log", .boot_id = id, .version = "test", .src = src, .relaunch = relaunch, .uptime = up};
     pwrlog_open(&o, now, up, &s);
 }
-/* n secondes d'utilisation, la charge descendant jusqu'a `to` */
+/* n seconds of use, the charge going down to `to` */
 static void use(int sec, int to)
 {
     int from = s.pct, mv = s.mv;
@@ -49,19 +49,19 @@ int main(void)
     if (system("rm -rf " D " && mkdir -p " D "/diag")) return 1;
     blog("5.9 player: UI HiBy d'origine (ancien)\n");
     { FILE *f = fopen(D "/diag/battery.csv", "w"); fputs("time,epoch,pct,mv,ma,mw\nold\n", f); fclose(f); }     /* file of an earlier version */
-    /* premier lancement, branche et plein, puis debranche */
+    /* first launch, plugged in and full, then unplugged */
     s.plugged = 1; s.status = "Full"; boot("a", PB_OTHER, 0);
     CHECK(line_has(last("POWER_ON"), "by=unknown") && line_has(last("POWER_ON"), "hiby_sessions=0"), "premier lancement");
     CHECK(!count(evs(), "CYCLE_START"), "pas de decharge tant que c'est branche");
     use(600, 100); s.plugged = 0; s.status = "Discharging"; use(30, 100);
     CHECK(line_has(last("CYCLE_START"), "pct=100") && !line_has(last("CYCLE_START"), "not_full"), "decharge depuis 100 %");
-    /* 100 -> 75 sans interruption : 2 h de lecture, ecran allume la premiere heure */
+    /* 100 -> 75 without interruption: 2 h of playback, screen on during the first hour */
     s.play = 2; s.screen = 1; pwrlog_state(up, &s); use(3600, 88); s.screen = 0; pwrlog_state(up, &s); use(3600, 75);
     const char *l = last("level=75% leg");
     CHECK(*l && line_has(l, "continuous=yes") && line_has(l, "power_cycles=0"), "palier 75 continu");
     CHECK(line_has(l, "from=100% to=75%") && line_has(l, "playing=2:00:00") && line_has(l, "screen=1:00:00") && line_has(l, "drain_per_on_hour=12."), "palier 75 : durees");
     CHECK(line_has(l, "kernel=90%>90%"), "kernel percentage");
-    /* 75 -> 50 : arret par le menu, rallumage au bouton 1 h apres, redemarrage, puis veille */
+    /* 75 -> 50: power off from the menu, turned on with the button 1 h later, restart, then sleep */
     use(1800, 70); off("user_power_off", "power_menu", 3600);
     CHECK(line_has(last("POWER_OFF"), "reason=user_power_off from=power_menu"), "arret par le menu");
     boot("b", PB_OTHER, 0);
@@ -73,18 +73,18 @@ int main(void)
     off("auto_off", "idle_timer", 7200);
     boot("d", PB_USB, 0);
     CHECK(line_has(last("POWER_ON"), "by=usb_power") && line_has(last("POWER_ON"), "previous_off=auto_off from=idle_timer"), "extinction automatique puis cable");
-    /* arret sans adieu */
+    /* unclean shutdown */
     use(900, 60); now += 5000; boot("e", PB_OTHER, 0);
     l = last("POWER_ON");
     CHECK(line_has(l, "by=power_button_or_reset") && line_has(l, "previous_off=unclean"), "arret brutal reconnu");
     CHECK(line_has(last("LAST_SIGN_OF_LIFE"), "guess=forced_off"), "cause probable");
-    /* jauge a 0 % alors que la tension est bonne : ni palier ni arret de la decharge */
+    /* gauge at 0 % while the voltage is good: no milestone and no end of the discharge */
     int p = s.pct, mv = s.mv; s.pct = 0; now += 30; up += 30; pwrlog_tick(now, up, &s);
     CHECK(line_has(last("GAUGE_JUMP"), "suspect=yes") && !count(evs(), "level=50%"), "0 % suspect ignore");
     s.pct = p; s.mv = mv; use(1800, 50);
     l = last("level=50% leg");
     CHECK(line_has(l, "from=75% to=50%") && line_has(l, "continuous=no") && line_has(l, "power_cycles=4") && line_has(l, "unclean=1") && line_has(l, "sleeps=1") && line_has(l, "sleep=0:25:00"), "palier 50 interrompu");
-    /* branchement bref (lecture du journal sur le PC), interface relancee, passage par HiBy */
+    /* short plug (reading the log on the PC), interface relaunched, HiBy session */
     s.plugged = 1; use(120, 50); s.plugged = 0; use(30, 50);
     off("ui_restart", "language_setting", 2); boot("e", PB_OTHER, 1);
     CHECK(count(evs(), "UI_RESTART") == 1 && !strstr(last("UI_RESTART"), "POWER_ON"), "relance de l'interface");
@@ -94,24 +94,24 @@ int main(void)
     l = last("level=25% total");
     CHECK(line_has(l, "from=100% to=25%") && line_has(l, "power_cycles=5") && line_has(l, "hiby_sessions=1") && line_has(l, "short_plugs=1"), "palier 25, total");
     CHECK(count(evs(), "MILESTONE") == 6 && count(evs(), "CYCLE_START") == 1, "trois paliers, une seule decharge");
-    /* batterie vide, recharge eteint */
+    /* empty battery, charged while off */
     s.pct = 8; s.mv = 3300; use(600, 2); now += 9000; s.pct = 90; s.mv = 4050; boot("g", PB_USB, 0);
     CHECK(line_has(last("LAST_SIGN_OF_LIFE"), "guess=battery_empty"), "batterie vide");
     CHECK(line_has(last("CYCLE_START"), "why=level_rose_while_off note=not_full"), "recharge eteint : nouvelle decharge");
-    /* plantage : meme demarrage du noyau */
+    /* crash: same kernel boot */
     boot("g", PB_USB, 1); CHECK(1, "");
     use(300, 89); { double u = up; pl_open_t o = {D, D "/diag", NULL, "g", "test", PB_USB, 0, u}; pwrlog_open(&o, now, u, &s); }
     CHECK(line_has(last("APP_RESTART"), "by=crash"), "plantage de l'application");
-    /* mesures : une par minute */
+    /* measurements: one per minute */
     int rows = count(rd(D "/diag/battery.csv"), "\n"), head = count(text, "time,epoch");
     CHECK(strstr(rd(D "/diag/battery.csv.1"), "old") != NULL && !strstr(rd(D "/diag/battery.csv"), "old"), "older columns set aside");
     CHECK(head == 1 && rows >= 285 && rows <= 310, "battery.csv");
-    /* horloge remise a l'heure en cours de decharge : les durees ne bougent pas */
+    /* clock set during a discharge: the durations do not move */
     s.pct = 77; s.mv = 3990; s.plugged = 1; use(900, 80); s.plugged = 0; use(30, 80); use(600, 78);
     now += 3 * 86400; use(600, 75); l = last("level=75% total");
     CHECK(count(evs(), "CLOCK_SET") == 1 && line_has(l, "from=80% to=75%") && line_has(l, "elapsed=0:20:") && line_has(l, "on=0:20:00"), "horloge remise a l'heure");
     rows = count(rd(D "/diag/battery.csv"), "\n");
-    /* carte retiree puis remise : rien de perdu */
+    /* card removed then put back: nothing lost */
     if (rename(D "/diag", D "/x")) return 1;
     s.plugged = 1; use(60, 89); s.plugged = 0; use(660, 88);
     CHECK(access(D "/diag", F_OK), "dossier jamais cree");

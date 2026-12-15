@@ -1,9 +1,9 @@
-/* reach.h : le serveur d'un titre Navidrome ou DLNA repond-il ? Essai de connexion court (5 s au plus) dans un fil a part,
- * reponse gardee une minute. Sert a sauter ou griser les titres injoignables sans attendre l'abandon de la lecture. */
+/* reach.h: does the server of a Navidrome or DLNA track answer? Short connection try (5 s at most) in a separate thread,
+ * answer kept for one minute. Used to skip or grey out unreachable tracks without waiting for playback to give up. */
 #ifndef REACH_H
 #define REACH_H
-void     reach_ask(const char *trkpath);          /* « nv:… » ou « dl:… » ; ne bloque pas */
-int      reach_state(const char *trkpath);        /* 1 repond, 0 ne repond pas, -1 pas (encore) su */
-unsigned reach_rev(void);                         /* change a chaque reponse recue */
-void reach_reset(void);                  /* le chemin vers les serveurs a change (WireGuard) */
+void     reach_ask(const char *trkpath);          /* "nv:…" or "dl:…"; does not block */
+int      reach_state(const char *trkpath);        /* 1 answers, 0 does not answer, -1 not known (yet) */
+unsigned reach_rev(void);                         /* changes at each answer received */
+void reach_reset(void);                  /* the way to the servers changed (WireGuard) */
 #endif

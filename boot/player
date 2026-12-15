@@ -1,18 +1,18 @@
 #!/bin/sh
-# /ui_data/player : lance sshd si une cle est installee, puis hibyui avec replis vers l'UI HiBy d'origine.
-# Lance par /etc/init.d/S92_03_start_music_player ; installe par tools/build_hibyui_upt.sh.
+# /ui_data/player: starts sshd if a key is installed, then hibyui with fallbacks to the original HiBy UI.
+# Run by /etc/init.d/S92_03_start_music_player; installed by tools/build_hibyui_upt.sh.
 #
-# UI HiBy (/usr/bin/hiby_player.sh, exactement comme avant) si :
-#   1. hibyui absent / non executable ;
-#   2. fichier $FLAG present, consomme : valable une seule fois (menu « Interface HiBy d'origine », ou repli 5) ;
-#   3. fichier /mnt/sd_0/hiby_stock present (reste tant qu'on ne l'efface pas) ;
-#   4. bouton Precedent maintenu au demarrage ;
-#   5. hibyui sort anormalement 3 fois en moins de 120 s : drapeau + redemarrage.
-# Code de sortie de hibyui : 0 = arret voulu (menu d'alimentation, mise a jour, signal) ; autre = anormal.
-# Wi-Fi : seul le player HiBy le lancait, donc on le fait ici, sauf s'il a ete coupe dans les reglages ($NOWIFI).
-# Les variables HBY_* ne servent qu'aux tests ; en production les valeurs par defaut s'appliquent.
+# HiBy UI (/usr/bin/hiby_player.sh, exactly as before) if:
+#   1. hibyui is missing / not executable;
+#   2. the file $FLAG is present, consumed: valid only once ("Original HiBy interface" menu, or fallback 5);
+#   3. the file /mnt/sd_0/hiby_stock is present (stays until it is deleted);
+#   4. the Previous button is held at startup;
+#   5. hibyui exits abnormally 3 times in less than 120 s: flag + restart.
+# Exit code of hibyui: 0 = intended stop (power menu, update, signal); other = abnormal.
+# Wi-Fi: only the HiBy player started it, so it is done here, unless it was turned off in the settings ($NOWIFI).
+# The HBY_* variables are only for the tests; in production the default values apply.
 
-# sshd en arriere-plan ; ne doit jamais empecher le player de demarrer. Image publique : pas de cle, pas de sshd.
+# sshd in the background; must never prevent the player from starting. Public image: no key, no sshd.
 if [ -z "$HBY_TEST" ] && [ -s /ui_data/authorized_keys ]; then
 ( sleep 5; exec /bin/sshd -D -e \
     -o StrictModes=no \
@@ -36,7 +36,7 @@ KEYCODE=165          # KEY_PREVIOUSSONG
 MAXCRASH=3
 WINDOW=${HBY_WINDOW:-120}
 
-# copie persistante du journal sur la carte, seulement si le dossier existe deja (jamais sur la rootfs si la carte est absente)
+# persistent copy of the log on the card, only if the folder already exists (never on the rootfs if the card is missing)
 PLOG=${HBY_PLOG:-/mnt/sd_0/R3_RESCUE/Diagnostics/boot.log}
 PLOGMAX=65536
 

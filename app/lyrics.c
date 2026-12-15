@@ -1,4 +1,4 @@
-/* lyrics.c : analyseur LRC ([mm:ss.xx], [offset:], <mot>) avec repli sur texte brut. */
+/* lyrics.c: LRC parser ([mm:ss.xx], [offset:], <word>) with a fallback to plain text. */
 #include "lyrics.h"
 #include <stdlib.h>
 #include <string.h>
@@ -12,8 +12,8 @@
 
 static int isws(int c) { return c == ' ' || c == '\t'; }
 
-/* « [mm:ss]», «[mm:ss.x..xxx]» ou « : » avant la fraction ; open/close = '[' ']' ou '<' '>'. Renvoie la suite ou NULL.
-   Calcul en 64 bits ; au-dela de UINT32_MAX ms (99999 min, par exemple), le temps est sature. */
+/* "[mm:ss]", "[mm:ss.x..xxx]" or ":" before the fraction; open/close = '[' ']' or '<' '>'. Returns the rest or NULL.
+   Computed in 64 bits; beyond UINT32_MAX ms (99999 min, for example), the time is saturated. */
 static const char *tm(const char *p, char open, char close, uint32_t *ms)
 {
     if (*p != open) return NULL;
@@ -38,7 +38,7 @@ static const char *tm(const char *p, char open, char close, uint32_t *ms)
     return p + 1;
 }
 
-/* « [offset:±ms] » : renvoie 1 et le decalage si la ligne en est une */
+/* "[offset:±ms]": returns 1 and the offset if the line is one */
 static int offset_tag(const char *p, long *off)
 {
     if (*p != '[' || strncasecmp(p + 1, "offset:", 7)) return 0;
@@ -49,7 +49,7 @@ static int offset_tag(const char *p, long *off)
     return 1;
 }
 
-/* en-tete LRC « [cle:...] », cles connues seulement (insensible a la casse) : « [Chorus: X] » reste du texte */
+/* LRC header "[key:...]", known keys only (case ignored): "[Chorus: X]" stays text */
 static int header_tag(const char *p)
 {
     static const char *const key[] = { "ar", "ti", "al", "au", "by", "length", "re", "ve", "la", "id", "tool", "offset" };
@@ -71,7 +71,7 @@ static char *trim(char *s)
     return s;
 }
 
-/* retire les balises de mot <mm:ss.xx> */
+/* removes the word tags <mm:ss.xx> */
 static void strip_words(char *s)
 {
     char *w = s;
@@ -82,7 +82,7 @@ static void strip_words(char *s)
     *w = 0;
 }
 
-/* tri fusion stable sur t_ms (l'ordre d'origine departage) */
+/* stable merge sort on t_ms (the original order decides ties) */
 static int msort(lyr_line_t *a, int n)
 {
     lyr_line_t *t = malloc((size_t)n * sizeof *t);
@@ -121,7 +121,7 @@ int lyr_parse(const char *text, size_t len, lyr_t *out)
 
     char *buf = malloc(len + 1);
     if (!buf) return -1;
-    /* une seule copie : fins de ligne \r\n, \r, \n -> NUL */
+    /* a single copy: line ends \r\n, \r, \n -> NUL */
     size_t m = 0;
     for (size_t i = 0; i < len; i++) {
         char c = text[i];
@@ -131,7 +131,7 @@ int lyr_parse(const char *text, size_t len, lyr_t *out)
     }
     buf[m] = 0;
 
-    /* passe 1 : balises horaires, lignes qui en portent, decalage, lignes */
+    /* pass 1: time tags, lines that carry some, offset, lines */
     long off = 0;
     int ntag = 0, ntl = 0, nseg = 0;
     for (char *p = buf; p < buf + m; p += strlen(p) + 1) {
@@ -145,13 +145,13 @@ int lyr_parse(const char *text, size_t len, lyr_t *out)
         ntag += k;
         if (k) ntl++;
     }
-    int synced = ntl >= 2;   /* au moins 2 LIGNES avec une balise horaire */
+    int synced = ntl >= 2;   /* at least 2 LINES with a time tag */
     int cap = synced ? ntag : nseg < LYR_MAX_LINES ? nseg : LYR_MAX_LINES;
     lyr_line_t *ln = cap ? malloc((size_t)cap * sizeof *ln) : NULL;
     if (!ln) { free(buf); return -1; }
     int n = 0, nonempty = 0;
 
-    /* passe 2 : trim() et strip_words() ecrivent des NUL dans la ligne ; la suivante se calcule donc avant */
+    /* pass 2: trim() and strip_words() write NULs into the line; so the next one is computed before */
     if (synced) {
         for (char *p = buf, *nx; p < buf + m && n < cap; p = nx) {
             nx = p + strlen(p) + 1;
@@ -176,7 +176,7 @@ int lyr_parse(const char *text, size_t len, lyr_t *out)
             }
         }
         if (nonempty && msort(ln, n) < 0) nonempty = 0;
-        if (nonempty && n > LYR_MAX_LINES) {   /* les premieres par le temps */
+        if (nonempty && n > LYR_MAX_LINES) {   /* the first ones by time */
             n = LYR_MAX_LINES;
             nonempty = 0;
             for (int i = 0; i < n && !nonempty; i++) nonempty = *ln[i].text != 0;
@@ -184,17 +184,17 @@ int lyr_parse(const char *text, size_t len, lyr_t *out)
             if (r) ln = r;
         }
     } else {
-        /* cap <= LYR_MAX_LINES : les premieres lignes du fichier */
+        /* cap <= LYR_MAX_LINES: the first lines of the file */
         for (char *p = buf, *nx; p < buf + m && n < cap; p = nx) {
             nx = p + strlen(p) + 1;
             char *t = trim(p);
             if (header_tag(t)) continue;
             if (*t) nonempty++;
-            else if (!nonempty) continue;   /* pas de blanc en tete */
+            else if (!nonempty) continue;   /* no blank at the start */
             ln[n].t_ms = 0;
             ln[n++].text = t;
         }
-        while (n > 0 && !*ln[n - 1].text) n--;   /* ni en queue */
+        while (n > 0 && !*ln[n - 1].text) n--;   /* nor at the end */
     }
     if (!nonempty || !n) { free(ln); free(buf); return -1; }
     out->synced = synced;
@@ -207,7 +207,7 @@ int lyr_parse(const char *text, size_t len, lyr_t *out)
 int lyr_line_at(const lyr_t *l, uint32_t pos_ms)
 {
     if (!l || !l->synced || l->n <= 0) return -1;
-    int lo = 0, hi = l->n;   /* premiere ligne avec t_ms > pos_ms */
+    int lo = 0, hi = l->n;   /* first line with t_ms > pos_ms */
     while (lo < hi) {
         int mid = (lo + hi) / 2;
         if (l->lines[mid].t_ms <= pos_ms) lo = mid + 1; else hi = mid;
@@ -215,8 +215,8 @@ int lyr_line_at(const lyr_t *l, uint32_t pos_ms)
     return lo - 1;
 }
 
-/* ------------------------------------------------------------------ lecture des etiquettes */
-/* USLT (v2.3/v2.4) ou ULT (v2.2) de l'etiquette ID3v2 placee en base : premiere trame non vide. Toute taille est bornee par l'etiquette et le fichier. */
+/* ------------------------------------------------------------------ reading the tags */
+/* USLT (v2.3/v2.4) or ULT (v2.2) of the ID3v2 tag placed at base: first non-empty frame. Every size is bounded by the tag and the file. */
 static int id3_uslt(int fd, off_t base, char *out, size_t n)
 {
     uint8_t h[10];
@@ -227,7 +227,7 @@ static int id3_uslt(int fd, off_t base, char *out, size_t n)
     if (ver < 2 || ver > 4) return 0;
     int64_t pos = (int64_t)base + 10, end = pos + tu_synchsafe(h + 6);
     if (end > st.st_size) end = st.st_size;
-    if (ver >= 3 && (h[5] & 0x40)) {   /* en-tete etendu */
+    if (ver >= 3 && (h[5] & 0x40)) {   /* extended header */
         uint8_t e[4];
         if (tu_pread_all(fd, e, 4, pos)) return 0;
         pos += ver == 4 ? tu_synchsafe(e) : (int64_t)tu_be32(e) + 4;
@@ -242,19 +242,19 @@ static int id3_uslt(int fd, off_t base, char *out, size_t n)
         pos = d + sz;
         if (memcmp(fh, ver == 2 ? "ULT" : "USLT", ver == 2 ? 3 : 4)) continue;
         int fl = ver == 2 ? 0 : fh[9], unsync = 0;
-        if (ver == 3 && (fl & 0xC0)) continue;                    /* compresse / chiffre */
+        if (ver == 3 && (fl & 0xC0)) continue;                    /* compressed / encrypted */
         if (ver == 4 && (fl & 0x0C)) continue;
-        if (ver == 3 && (fl & 0x20)) { d += 1; sz -= 1; }         /* identifiant de groupe */
+        if (ver == 3 && (fl & 0x20)) { d += 1; sz -= 1; }         /* group identifier */
         if (ver == 4) { int ex = ((fl & 0x40) ? 1 : 0) + ((fl & 1) ? 4 : 0); d += ex; sz -= ex; unsync = fl & 2; }
         if (sz < 5) continue;
-        size_t cap = 2 * n + 1024, rl = (size_t)sz < cap ? (size_t)sz : cap;   /* assez pour n octets UTF-8 en sortie, quel que soit le codage */
+        size_t cap = 2 * n + 1024, rl = (size_t)sz < cap ? (size_t)sz : cap;   /* enough for n bytes of UTF-8 output, whatever the encoding */
         uint8_t *b = malloc(rl);
         if (!b) return 0;
         int r = 0;
         if (tu_pread_all(fd, b, rl, d) == 0) {
             if (unsync) { size_t w = 0; for (size_t i = 0; i < rl; i++) { b[w++] = b[i]; if (b[i] == 0xFF && i + 1 < rl && !b[i + 1]) i++; } rl = w; }
             int enc = b[0];
-            size_t p = 4;   /* octet d'encodage + langue, puis le descripteur */
+            size_t p = 4;   /* encoding byte + language, then the descriptor */
             if (enc <= 3 && rl > p) {
                 if (enc == 0 || enc == 3) { while (p < rl && b[p]) p++; if (p < rl) p++; else p = 0; }
                 else { while (p + 1 < rl && (b[p] || b[p + 1])) p += 2; if (p + 1 < rl) p += 2; else p = 0; }
@@ -268,7 +268,7 @@ static int id3_uslt(int fd, off_t base, char *out, size_t n)
     return 0;
 }
 
-/* bloc VORBIS_COMMENT : LYRICS, a defaut UNSYNCEDLYRICS (cle insensible a la casse) */
+/* VORBIS_COMMENT block: LYRICS, otherwise UNSYNCEDLYRICS (key case ignored) */
 static int vc_lyrics(const uint8_t *b, uint32_t len, char *out, size_t n)
 {
     if (len < 8) return 0;
@@ -353,7 +353,7 @@ int lyr_read_tag(const char *path, char *out, size_t n)
         else r = id3_uslt(fd, 0, out, n);
     } else if (!memcmp(h, "fLaC", 4)) r = flac_lyrics(fd, 0, out, n);
     else if (!memcmp(h, "RIFF", 4) && !memcmp(h + 8, "WAVE", 4)) r = wav_lyrics(fd, out, n);
-    /* trame MPEG audio en tete (couche != 00, sinon ADTS) : MP3 sans ID3v2, donc sans USLT ; ce FFmpeg n'a pas de demultiplexeur MP3 et sonderait en vain */
+    /* MPEG audio frame at the start (layer != 00, otherwise ADTS): MP3 without ID3v2, so without USLT; this FFmpeg has no MP3 demuxer and would probe in vain */
     else if (h[0] == 0xFF && (h[1] & 0xE0) == 0xE0 && (h[1] & 0x06)) r = 0;
     else {
         close(fd);
@@ -370,7 +370,7 @@ int lyr_read_tag(const char *path, char *out, size_t n)
 int lyr_load(const char *path, lyr_t *out)
 {
     memset(out, 0, sizeof *out);
-    char *buf = malloc(LYR_MAX);   /* sur le tas : le fil d'interface a une petite pile */
+    char *buf = malloc(LYR_MAX);   /* on the heap: the interface thread has a small stack */
     if (!buf) return -1;
     int r = lyr_read_tag(path, buf, LYR_MAX), rc = -1;
     if (r > 0) rc = lyr_parse(buf, (size_t)r, out);

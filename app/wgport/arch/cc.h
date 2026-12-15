@@ -1,4 +1,4 @@
-/* portage lwIP sous Linux (NO_SYS) : le reste vient des en-tetes standard */
+/* lwIP port for Linux (NO_SYS): the rest comes from the standard headers */
 #ifndef LWIP_ARCH_CC_H
 #define LWIP_ARCH_CC_H
 #include <stdio.h>

@@ -1,4 +1,4 @@
-/* themeuser.c : voir themeuser.h. */
+/* themeuser.c: see themeuser.h. */
 #include "themeuser.h"
 #include "i18n.h"
 #include <math.h>
@@ -14,12 +14,12 @@ float tu_contrast(uint32_t a, uint32_t b)
     float x = lum(a), y = lum(b);
     return x > y ? (x + 0.05f) / (y + 0.05f) : (y + 0.05f) / (x + 0.05f);
 }
-static int grey_of(uint32_t c)                                  /* gris sRGB de meme luminance */
+static int grey_of(uint32_t c)                                  /* sRGB grey of the same luminance */
 {
     float y = lum(c), v = y <= 0.0031308f ? 12.92f * y : 1.055f * powf(y, 1 / 2.4f) - 0.055f;
     return (int)(255 * v + 0.5f);
 }
-static uint32_t mix(uint32_t a, uint32_t b, float t)            /* a vers b */
+static uint32_t mix(uint32_t a, uint32_t b, float t)            /* a towards b */
 {
     uint32_t r = 0;
     for (int s = 16; s >= 0; s -= 8) {
@@ -28,7 +28,7 @@ static uint32_t mix(uint32_t a, uint32_t b, float t)            /* a vers b */
     }
     return r;
 }
-static uint32_t to_grey(uint32_t c, int g)                      /* meme teinte, amenee au gris g (vers le blanc ou le noir) */
+static uint32_t to_grey(uint32_t c, int g)                      /* same hue, brought to grey g (towards white or black) */
 {
     g = g < 0 ? 0 : g > 255 ? 255 : g;
     uint32_t end = g > grey_of(c) ? 0xFFFFFF : 0x000000;
@@ -45,7 +45,7 @@ static int is_light(uint32_t bg) { return tu_contrast(bg, 0x000000) > tu_contras
 static void derive_text2(thuser_t *u)
 {
     uint32_t t2 = u->c[TK_TX];
-    for (float m = 0.34f; m >= 0; m -= 0.04f) {                 /* le plus attenue qui reste lisible sur les trois fonds */
+    for (float m = 0.34f; m >= 0; m -= 0.04f) {                 /* the most attenuated one that stays readable on the three backgrounds */
         t2 = mix(u->c[TK_TX], u->c[TK_BG], m);
         if (tu_contrast(t2, u->c[TK_BG]) >= 4.5f && tu_contrast(t2, u->c[TK_SF]) >= 4.5f && tu_contrast(t2, u->c[TK_SFHI]) >= 4.5f) break;
     }
@@ -66,7 +66,7 @@ void tu_derive(thuser_t *u, int token)
             u->c[TK_SEP] = to_grey(bg, g + 46);
         }
         if (tu_contrast(u->c[TK_TX], bg) < 4.5f) u->c[TK_TX] = is_light(bg) ? 0x161616 : 0xF0F0F2;
-        if (tu_contrast(u->c[TK_TX], bg) < 4.5f) u->c[TK_TX] = is_light(bg) ? 0x000000 : 0xFFFFFF;     /* fond de luminosite moyenne */
+        if (tu_contrast(u->c[TK_TX], bg) < 4.5f) u->c[TK_TX] = is_light(bg) ? 0x000000 : 0xFFFFFF;     /* background of medium brightness */
         if (tu_contrast(u->c[TK_ERR], bg) < 4.5f) u->c[TK_ERR] = is_light(bg) ? 0x96303A : 0xF77A74;
         derive_text2(u);
     } else if (token == TK_TX) {
@@ -91,7 +91,7 @@ void tu_blank(thuser_t *u)
 }
 void tu_to_theme(const thuser_t *u, hb_theme_t *t)
 {
-    /* texte pose sur l'accent : le fond ou le texte, celui qui contraste le mieux ; a defaut blanc ou noir */
+    /* text laid on the accent: the background or the text, whichever contrasts best; otherwise white or black */
     uint32_t cand[4] = {u->c[TK_BG], u->c[TK_TX], 0xFFFFFF, 0x101010}, on = cand[0];
     float best = 0;
     for (int i = 0; i < 4; i++) {
@@ -142,7 +142,7 @@ void tu_to_hsv(uint32_t c, float *h, float *s, float *v)
     float x = mx == r ? (g - b) / d + (g < b ? 6 : 0) : mx == g ? (b - r) / d + 2 : (r - g) / d + 4;
     *h = x * 60;
 }
-/* fichier : « HBTHEMES 1 », puis par ligne les 9 couleurs en hexadecimal et le nom */
+/* file: "HBTHEMES 1", then per line the 9 colours in hexadecimal and the name */
 int tu_load(const char *path, thuser_t *out, int max)
 {
     FILE *f = fopen(path, "r");

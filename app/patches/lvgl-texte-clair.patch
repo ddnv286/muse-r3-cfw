@@ -13,9 +13,9 @@
   **********************/
  
 +
-+/* hibyui : correction du lissage pour le texte CLAIR (sur fond sombre).
-+ * Le melange se fait sur les valeurs de couleur (non lineaires) : un bord a moitie couvert parait trop sombre, donc le texte clair
-+ * semble plus fin que le texte sombre. On releve la couverture : a' = a^(1/2,2). Texte sombre : inchange. Table calculee une fois. */
++/* hibyui: smoothing correction for LIGHT text (on a dark background).
++ * The blend is done on the colour values (not linear): an edge covered by half looks too dark, so light text
++ * looks thinner than dark text. The coverage is raised: a' = a^(1/2.2). Dark text: unchanged. Table computed once. */
 +#define HB_TXT_GAMMA 2.2
 +#define HB_TXT_MAXMASK 4096
 +static uint8_t hb_lut[256];
@@ -33,7 +33,7 @@
                      lv_draw_buf_t * draw_buf = glyph_draw_dsc->glyph_data;
                      blend_dsc.mask_buf = draw_buf->data;
 -                    blend_dsc.mask_area = &mask_area;
-+                    {   /* hibyui : texte clair -> couverture relevee dans une copie locale (le glyphe en cache reste intact) */
++                    {   /* hibyui: light text -> coverage raised in a local copy (the cached glyph stays intact) */
 +                        uint8_t hb_tmp[HB_TXT_MAXMASK];
 +                        uint32_t hb_stride = draw_buf->header.stride, hb_h = (uint32_t)lv_area_get_height(&mask_area);
 +                        uint32_t hb_lum = (54u * glyph_draw_dsc->color.red + 183u * glyph_draw_dsc->color.green + 19u * glyph_draw_dsc->color.blue) >> 8;

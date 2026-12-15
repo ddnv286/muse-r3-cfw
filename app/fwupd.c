@@ -1,4 +1,4 @@
-/* fwupd.c : lit l'image ISO 9660 d'un r3.upt et controle ses empreintes. Lecture seule. */
+/* fwupd.c: reads the ISO 9660 image of an r3.upt and checks its hashes. Read only. */
 #include <ctype.h>
 #include <fcntl.h>
 #include <pthread.h>
@@ -26,7 +26,7 @@ static void md5_block(md5_t *m, const uint8_t *p)
         0x6fa87e4f, 0xfe2ce6e0, 0xa3014314, 0x4e0811a1, 0xf7537e82, 0xbd3af235, 0x2ad7d2bb, 0xeb86d391};
     static const uint8_t R[16] = {7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21};
     uint32_t w[16], a = m->h[0], b = m->h[1], c = m->h[2], d = m->h[3];
-    memcpy(w, p, 64);                                   /* processeur petit-boutiste */
+    memcpy(w, p, 64);                                   /* little-endian processor */
     for (int i = 0; i < 64; i++) {
         uint32_t f;
         int g;
@@ -73,7 +73,7 @@ void md5_string(const char *s, char out[33])
     md5_hex(&m, out);
 }
 
-/* ------------------------------------------------------------------ ISO 9660 : fichiers de la racine */
+/* ------------------------------------------------------------------ ISO 9660: files of the root */
 typedef struct { char name[32]; uint64_t off; uint32_t size; } ent_t;
 static uint32_t le32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
 
@@ -96,7 +96,7 @@ static int iso_list(int fd, uint64_t total, ent_t *e, int max)
             f->name[strcspn(f->name, ";")] = 0;
             f->off = (uint64_t)le32(dir + i + 2) * 2048;
             f->size = le32(dir + i + 10);
-            if (f->off + f->size > total) return -1;        /* copie tronquee */
+            if (f->off + f->size > total) return -1;        /* truncated copy */
         }
         i += rl;
     }
@@ -113,7 +113,7 @@ static int read_text(int fd, const ent_t *f, char *out, size_t cap)
     out[f->size] = 0;
     return 0;
 }
-/* valeur de "cle=" dans [p, end) ; les espaces de debut de ligne sont ignores */
+/* value of "key=" in [p, end); leading spaces of the line are ignored */
 static int value(const char *p, const char *end, const char *key, char *out, size_t cap)
 {
     size_t k = strlen(key);
@@ -166,7 +166,7 @@ static int verify_fd(int fd, char *ver, size_t cap)
     if (value(t, t + strlen(t), "ver", ver, cap)) snprintf(ver, cap, "?");
     if (read_text(fd, find(e, n, "UPDATE.TXT"), t, sizeof t)) return FW_BAD;
     int rootfs = 0, parts = 0;
-    for (char *p = t; (p = strstr(p, "={")) != NULL;) {          /* un bloc par partie a ecrire */
+    for (char *p = t; (p = strstr(p, "={")) != NULL;) {          /* one block per part to write */
         char *end = strchr(p, '}');
         if (!end) return FW_BAD;
         char path[64], md5[40], part[32];
@@ -193,7 +193,7 @@ int fw_verify(const char *path, char *ver, size_t cap)
     return r;
 }
 
-/* ------------------------------------------------------------------ dans un fil (≈ 50 Mo a lire) */
+/* ------------------------------------------------------------------ in a thread (≈ 50 MB to read) */
 static pthread_mutex_t mx = PTHREAD_MUTEX_INITIALIZER;
 static int running, finished, result;
 static char g_path[128], g_ver[40];

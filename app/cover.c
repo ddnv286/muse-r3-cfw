@@ -1,5 +1,5 @@
-/* cover.c : pochettes (image embarquee FLAC/ID3v2 ou cover.jpg/png du dossier), reduites en 200x200 RGB565,
- * mises en cache sur /data/hibyui/cov/<hash>.rgb (fichier vide = pas de pochette). Decodage en arriere-plan. */
+/* cover.c: covers (picture embedded in FLAC/ID3v2 or cover.jpg/png of the folder), reduced to 200x200 RGB565,
+ * cached in /data/hibyui/cov/<hash>.rgb (empty file = no cover). Decoding in the background. */
 #define _GNU_SOURCE
 #include "app.h"
 #include "ffdec.h"
@@ -35,7 +35,7 @@ static pthread_mutex_t mx = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t cv = PTHREAD_COND_INITIALIZER;
 static char rq_path[400], rq_album[160], rq_artist[160];
 static int rq_pending, g_evfd[2] = {-1, -1};
-static volatile int g_block, g_busy;     /* quiesce : plus de demande acceptee ; decodage en cours */
+static volatile int g_block, g_busy;     /* quiesce: no more request accepted; decoding in progress */
 
 int cover_event_fd(void) { return g_evfd[0]; }
 int cover_drain_events(void)
@@ -50,7 +50,7 @@ int cover_drain_events(void)
 
 void cover_cache_name(const char *track_path, const char *album, const char *artist, char *out, size_t n)
 {
-    uint64_t h = 1469598103934665603ull ^ 0x21ull;   /* sel : version du cache (248 px) */
+    uint64_t h = 1469598103934665603ull ^ 0x21ull;   /* salt: version of the cache (248 px) */
     const char *sl = strrchr(track_path, '/');
     size_t dl = sl ? (size_t)(sl - track_path) : 0;
     for (size_t i = 0; i < dl; i++) h = (h ^ (unsigned char)track_path[i]) * 1099511628211ull;
@@ -104,7 +104,7 @@ static uint8_t *flac_picture(int fd, size_t *len)
                 off_t p = pos + 8 + ml;
                 if (ml < 256 && rd(fd, t4, 4, p) == 0) {
                     uint32_t dl = be32(t4);
-                    p += 4 + dl + 16;           /* description + largeur/hauteur/profondeur/couleurs */
+                    p += 4 + dl + 16;           /* description + width/height/depth/colours */
                     uint8_t t5[4];
                     if (rd(fd, t5, 4, p) == 0) {
                         uint32_t il = be32(t5);
@@ -142,11 +142,11 @@ static uint8_t *id3_picture(int fd, size_t *len)
         if (is && sz > 32 && sz <= MAX_IMG + 4096) {
             uint8_t *b = malloc(sz);
             if (b && rd(fd, b, sz, pos + hl) == 0) {
-                size_t i = 1;                    /* encodage */
-                if (ver == 2) i += 3;            /* format sur 3 octets */
-                else while (i < sz && b[i]) i++;   /* type MIME termine par 0 */
+                size_t i = 1;                    /* encoding */
+                if (ver == 2) i += 3;            /* 3-byte format */
+                else while (i < sz && b[i]) i++;   /* MIME type ended by 0 */
                 if (ver != 2) i++;
-                i++;                              /* type d'image */
+                i++;                              /* picture type */
                 int enc = b[0];                   /* description */
                 if (enc == 1 || enc == 2) { while (i + 1 < sz && (b[i] || b[i + 1])) i += 2; i += 2; }
                 else { while (i < sz && b[i]) i++; i++; }
@@ -194,14 +194,14 @@ static uint8_t *folder_image(const char *track_path, size_t *len)
     return NULL;
 }
 
-/* ------------------------------------------------------- decodage + reduction */
+/* ------------------------------------------------------- decoding + reduction */
 static void start_worker(void);
-static int g_skip;   /* dernier decodage abandonne faute de memoire : ne pas memoriser l'echec */
-/* image decodee en RGB (malloc) ou NULL ; un JPEG est reduit au passage, petit cote >= min_side */
+static int g_skip;   /* last decoding given up for lack of memory: do not remember the failure */
+/* picture decoded to RGB (malloc) or NULL; a JPEG is reduced on the way, small side >= min_side */
 static uint8_t *to_rgb(const uint8_t *img, size_t len, int min_side, int *pw, int *ph)
 {
     int w, h, n;
-    /* JPEG et PNG : reduits pendant le decodage (memoire ~ taille du resultat) ; le reste (PNG entrelace...) : stb, image entiere */
+    /* JPEG and PNG: reduced while decoding (memory ~ size of the result); the rest (interlaced PNG...): stb, whole picture */
     int png = len > 8 && img[0] == 137 && img[1] == 'P';
     uint8_t *rgb;
     if (png) {
@@ -214,7 +214,7 @@ static uint8_t *to_rgb(const uint8_t *img, size_t len, int min_side, int *pw, in
         int prog = 0;
         for (size_t i = 0; !png && i + 1 < len && i < 65536; i++)
             if (img[i] == 0xFF && img[i + 1] == 0xC2) { prog = 1; break; }
-        /* memoire transitoire de stb : ~4 o/px (baseline) ou ~9 o/px (progressif : coefficients en plus), ~7 o/px (PNG : donnees brutes en plus) */
+        /* temporary memory of stb: ~4 bytes/px (baseline) or ~9 bytes/px (progressive: coefficients on top), ~7 bytes/px (PNG: raw data on top) */
         long need_kb = (long)w * h * (prog ? 9 : png ? 7 : 4) / 1024;
         mem_t mm;
         sys_mem(&mm);
@@ -223,7 +223,7 @@ static uint8_t *to_rgb(const uint8_t *img, size_t len, int min_side, int *pw, in
             g_skip = 1;
             return NULL;
         }
-        rgb = stbi_load_from_memory(img, (int)len, &w, &h, &n, 3);      /* stb alloue avec malloc : meme free() ensuite */
+        rgb = stbi_load_from_memory(img, (int)len, &w, &h, &n, 3);      /* stb allocates with malloc: same free() afterwards */
         if (!rgb) return NULL;
     }
     *pw = w; *ph = h;
@@ -261,17 +261,17 @@ static uint16_t *make_thumb(const uint8_t *img, size_t len, int px)
 
 uint16_t *cover_decode(const uint8_t *img, size_t len, int px) { return make_thumb(img, len, px); }
 
-static volatile long g_max_bytes = 5L << 20;          /* reglage : taille maximale du cache de pochettes */
+static volatile long g_max_bytes = 5L << 20;          /* setting: maximum size of the cover cache */
 static void prune(void);
-void cover_set_max(int mb) { g_max_bytes = (long)(mb < 1 ? 1 : mb > 64 ? 64 : mb) << 20; prune(); }     /* s'applique tout de suite */
-/* La date d'une pochette en cache est celle de son dernier affichage (a 10 min pres, pour menager la flash). */
+void cover_set_max(int mb) { g_max_bytes = (long)(mb < 1 ? 1 : mb > 64 ? 64 : mb) << 20; prune(); }     /* applies at once */
+/* The date of a cached cover is the one of its last display (within 10 min, to spare the flash). */
 void cover_used(const char *cache, time_t mtime)
 {
     time_t now = time(NULL);
     if (now >= mtime && now - mtime < 600) return;
     utime(cache, NULL);
 }
-/* au-dela du maximum, on efface les pochettes affichees il y a le plus longtemps, jusqu'a 60 % */
+/* above the maximum, the covers shown the longest ago are deleted, down to 60 % */
 static void prune(void)
 {
     DIR *d = opendir(COVER_DIR);
@@ -320,7 +320,7 @@ static void rm_files(const char *dir)
     }
     if (d) closedir(d);
 }
-void cover_clear(void)                               /* « Vider le cache » : tout se refait a la demande */
+void cover_clear(void)                               /* "Clear the cache": everything is made again on demand */
 {
     cover_quiesce(1);
     rm_files(COVER_DIR);
@@ -328,7 +328,7 @@ void cover_clear(void)                               /* « Vider le cache » : t
     cover_quiesce(0);
 }
 
-static uint8_t *embedded(const char *path, size_t *len)       /* image dans le fichier audio */
+static uint8_t *embedded(const char *path, size_t *len)       /* picture in the audio file */
 {
     uint8_t *img = NULL;
     int fd = open(path, O_RDONLY);
@@ -337,7 +337,7 @@ static uint8_t *embedded(const char *path, size_t *len)       /* image dans le f
     if (e && !strcasecmp(e, ".flac")) img = flac_picture(fd, len);
     else if (e && !strcasecmp(e, ".mp3")) img = id3_picture(fd, len);
     close(fd);
-    if (!img && fmt_is_ff(fmt_by_ext(path))) img = ffd_cover(path, len);           /* m4a : atome covr */
+    if (!img && fmt_is_ff(fmt_by_ext(path))) img = ffd_cover(path, len);           /* m4a: covr atom */
     return img;
 }
 static void process(const char *path, const char *album, const char *artist)
@@ -360,7 +360,7 @@ static void process(const char *path, const char *album, const char *artist)
     }
     mkdir(DATA_DIR, 0755);
     mkdir(COVER_DIR, 0755);
-    if (!th && g_skip) {            /* echec transitoire (memoire) : pas de cache negatif */
+    if (!th && g_skip) {            /* temporary failure (memory): no negative cache */
         g_skip = 0;
         L("pochette : %s -> ignoree (pas de cache)", lib_basename(path));
         if (write(g_evfd[1], "c", 1) < 0) {}
@@ -381,7 +381,7 @@ static void process(const char *path, const char *album, const char *artist)
 }
 
 
-/* ------------------------------------------------------- miniatures de liste (TH_PX x TH_PX, un fichier par pochette) */
+/* ------------------------------------------------------- list thumbnails (TH_PX x TH_PX, one file per cover) */
 #define THQ 32
 static struct { char p[400], al[160], ar[160]; } thq[THQ];
 static int nthq;
@@ -433,7 +433,7 @@ static void process_thumb(const char *path, const char *album, const char *artis
     double t0 = mono();
     uint16_t *th = NULL;
     cover_cache_name(path, album, artist, big, sizeof big);
-    if (stat(big, &st) == 0 && st.st_size == COVER_PX * COVER_PX * 2) {          /* pochette deja en cache : simple reduction */
+    if (stat(big, &st) == 0 && st.st_size == COVER_PX * COVER_PX * 2) {          /* cover already cached: simple reduction */
         uint16_t *src = malloc(st.st_size);
         FILE *f = src ? fopen(big, "rb") : NULL;
         if (f && fread(src, 1, st.st_size, f) == (size_t)st.st_size && (th = malloc(TH_PX * TH_PX * 2))) {
@@ -473,7 +473,7 @@ static void process_thumb(const char *path, const char *album, const char *artis
     }
     mkdir(DATA_DIR, 0755);
     mkdir(THUMB_DIR, 0755);
-    if (!th && g_skip) { g_skip = 0; if (write(g_evfd[1], "t", 1) < 0) {} return; }     /* echec memoire : pas de cache negatif */
+    if (!th && g_skip) { g_skip = 0; if (write(g_evfd[1], "t", 1) < 0) {} return; }     /* memory failure: no negative cache */
     snprintf(tmp, sizeof tmp, "%s.tmp", name);
     FILE *f = fopen(tmp, "wb");
     if (f) {
@@ -488,10 +488,10 @@ static void process_thumb(const char *path, const char *album, const char *artis
     if (write(g_evfd[1], "t", 1) < 0) {}
 }
 
-/* ------------------------------------------------------- grande image de l'economiseur d'ecran : meme fil, donc jamais deux gros
- * decodages a la fois, et cover_quiesce() vaut pour elle aussi. Le resultat reste en memoire, sans cache. */
+/* ------------------------------------------------------- large picture of the screensaver: same thread, so never two large
+ * decodings at once, and cover_quiesce() covers it too. The result stays in memory, without a cache. */
 static char bg_path[512];
-static int bg_art, bg_pending, bg_state;             /* bg_state : 0 en cours, 1 prete, -1 echec */
+static int bg_art, bg_pending, bg_state;             /* bg_state: 0 in progress, 1 ready, -1 failure */
 static unsigned bg_id;
 static uint16_t *bg_px;
 
@@ -507,7 +507,7 @@ static uint16_t *big_make(int art, const char *path)
     g_skip = 0;
     uint16_t *px = rgb ? malloc(BIG_W * H * 2) : NULL;
     if (px) {
-        if (art && w != h) {                         /* meme cadrage que la petite pochette : carre central */
+        if (art && w != h) {                         /* same framing as the small cover: centre square */
             int s = w < h ? w : h, x0 = (w - s) / 2, y0 = (h - s) / 2;
             for (int y = 0; y < s; y++) memmove(rgb + (size_t)y * s * 3, rgb + ((size_t)(y + y0) * w + x0) * 3, (size_t)s * 3);
             w = h = s;
@@ -573,7 +573,7 @@ static void *worker(void *a)
             memcpy(p, bg_path, sizeof bg_path);
             big = 1; art = bg_art; id = bg_id;
             bg_pending = 0;
-        } else {                                      /* miniatures : la plus recemment demandee (= visible) d'abord */
+        } else {                                      /* thumbnails: the most recently requested (= visible) first */
             thumb = 1;
             nthq--;
             memcpy(p, thq[nthq].p, sizeof thq[nthq].p); memcpy(al, thq[nthq].al, sizeof al); memcpy(ar, thq[nthq].ar, sizeof ar);
@@ -586,7 +586,7 @@ static void *worker(void *a)
         pthread_mutex_lock(&mx);
         if (big) {
             if (id == bg_id) { bg_px = px; bg_state = px ? 1 : -1; if (write(g_evfd[1], "b", 1) < 0) {} }
-            else free(px);                            /* une autre image a ete demandee entre-temps */
+            else free(px);                            /* another picture was requested in the meantime */
         }
         th_cur[0] = 0;
         pthread_mutex_unlock(&mx);
@@ -632,7 +632,7 @@ int cover_thumb(const char *track_path, const char *album, const char *artist, u
     start_worker();
     pthread_mutex_lock(&mx);
     int dup = th_cur[0] && !strcmp(th_cur, track_path);
-    for (int i = 0; i < nthq && !dup; i++) if (!strcmp(thq[i].p, track_path)) {          /* deja en attente : la remonter en tete */
+    for (int i = 0; i < nthq && !dup; i++) if (!strcmp(thq[i].p, track_path)) {          /* already waiting: move it to the head */
         char a[400], b[160], c[160];
         memcpy(a, thq[i].p, sizeof a); memcpy(b, thq[i].al, sizeof b); memcpy(c, thq[i].ar, sizeof c);
         memmove(&thq[i], &thq[i + 1], sizeof thq[0] * (nthq - i - 1));

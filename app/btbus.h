@@ -1,12 +1,12 @@
-/* btbus.h : etat reel du flux audio Bluetooth, lu sur le bus D-Bus systeme (BlueZ 4, org.bluez.AudioSink).
- * La propriete Connected d'un appareil ne dit que le lien radio, qui peut exister sans aucun flux audio (cle refusee). */
+/* btbus.h: real state of the Bluetooth audio stream, read on the system D-Bus (BlueZ 4, org.bluez.AudioSink).
+ * The Connected property of a device only tells about the radio link, which can exist without any audio stream (refused key). */
 #ifndef BTBUS_H
 #define BTBUS_H
 
 enum { SINK_UNKNOWN = -1, SINK_NONE, SINK_PENDING, SINK_UP };
 
-int  btbus_sink(const char *mac);       /* question ponctuelle (300 ms au plus par echange) ; SINK_* */
-void btbus_watch_start(void);           /* s'abonne aux changements d'etat des flux audio */
-int  btbus_watch_fd(void);              /* a surveiller avec poll ; -1 si pas d'abonnement */
-int  btbus_watch_poll(void);            /* lit ce qui attend ; 1 si un flux audio a change d'etat */
+int  btbus_sink(const char *mac);       /* one-off question (300 ms at most per exchange); SINK_* */
+void btbus_watch_start(void);           /* subscribes to the state changes of the audio streams */
+int  btbus_watch_fd(void);              /* to watch with poll; -1 if not subscribed */
+int  btbus_watch_poll(void);            /* reads what is waiting; 1 if an audio stream changed state */
 #endif

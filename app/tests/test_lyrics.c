@@ -1,4 +1,4 @@
-/* test_lyrics.c : tests hote (gcc) de lyrics.c ; main renvoie le nombre d'echecs. */
+/* test_lyrics.c: host tests (gcc) of lyrics.c; main returns the number of failures. */
 #include "../lyrics.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -36,7 +36,7 @@ static void test_time_formats(void)
     lyr_t l;
     CHECK(P("[1:02.5]a\n[01:02]b\n[01:02.123]c\n[01:02:50]d\n[123:00.00]e", &l) == 0);
     CHECK(l.n == 5);
-    /* tri stable : 62000(b) 62123(c) 62500(a) 62500(d) 7380000(e) */
+    /* stable sort: 62000(b) 62123(c) 62500(a) 62500(d) 7380000(e) */
     CHECK(T(&l, 0, 62000, "b") && T(&l, 1, 62123, "c") && T(&l, 2, 62500, "a"));
     CHECK(T(&l, 3, 62500, "d") && T(&l, 4, 7380000, "e"));
     lyr_free(&l);
@@ -133,7 +133,7 @@ static void test_static_long_line(void)
     CHECK(lyr_parse(s, 60000, &l) == 0);
     CHECK(l.synced == 0 && l.n == 1 && strlen(l.lines[0].text) == 60000);
     lyr_free(&l);
-    /* au-dela de LYR_MAX : tronque, jamais de debordement */
+    /* beyond LYR_MAX: truncated, never an overflow */
     char *big = malloc(100000);
     memset(big, 'b', 100000);
     CHECK(lyr_parse(big, 100000, &l) == 0);
@@ -180,7 +180,7 @@ static void test_free_twice(void)
     lyr_free(&l);
 }
 
-/* trim() ecrit des NUL en fin de ligne : la ligne suivante ne doit pas en etre deduite */
+/* trim() writes NULs at the end of the line: the next line must not be derived from it */
 static void test_trailing_space_static(void)
 {
     lyr_t l;
@@ -199,9 +199,9 @@ static void test_trailing_ws_blank(void)
     lyr_free(&l);
 }
 
-/* strip_words() decale le texte et laisse une queue « [0:00.00] » apres le NUL.
-   Analyse correcte : 2 lignes, une balise chacune -> n == 2 ; la balise apres le texte
-   n'est pas en tete de ligne, elle reste du texte : (1000 "x[0:00.00]") puis (2000 "y"). */
+/* strip_words() shifts the text and leaves a tail "[0:00.00]" after the NUL.
+   Correct parsing: 2 lines, one tag each -> n == 2; the tag after the text
+   is not at the start of the line, it stays text: (1000 "x[0:00.00]") then (2000 "y"). */
 static void test_word_tag_shift_synced(void)
 {
     lyr_t l;
@@ -216,7 +216,7 @@ static void test_line_cap(void)
     lyr_t l;
     char *s = malloc(3000 * 16 + 1);
     size_t k = 0;
-    /* 3000 lignes synchronisees, temps croissants de 100 ms en 100 ms */
+    /* 3000 synchronized lines, times increasing by 100 ms */
     for (int i = 0; i < 3000; i++) {
         int t = i * 100;
         k += (size_t)sprintf(s + k, "[%02d:%02d.%02d]x\n", t / 60000, t / 1000 % 60, t / 10 % 100);
@@ -225,7 +225,7 @@ static void test_line_cap(void)
     CHECK(l.synced == 1 && l.n == LYR_MAX_LINES);
     CHECK(T(&l, 0, 0, "x") && T(&l, LYR_MAX_LINES - 1, (LYR_MAX_LINES - 1) * 100, "x"));
     lyr_free(&l);
-    /* memes temps en ordre decroissant : tri d'abord, puis les 1000 premiers par le temps */
+    /* same times in decreasing order: sort first, then the first 1000 by time */
     k = 0;
     for (int i = 2999; i >= 0; i--) {
         int t = i * 100;
@@ -235,7 +235,7 @@ static void test_line_cap(void)
     CHECK(l.synced == 1 && l.n == LYR_MAX_LINES);
     CHECK(T(&l, 0, 0, "x") && T(&l, LYR_MAX_LINES - 1, (LYR_MAX_LINES - 1) * 100, "x"));
     lyr_free(&l);
-    /* 3000 lignes de texte brut : les 1000 premieres, dans l'ordre */
+    /* 3000 lines of plain text: the first 1000, in order */
     k = 0;
     for (int i = 0; i < 3000; i++) k += (size_t)sprintf(s + k, "x%d\n", i);
     CHECK(lyr_parse(s, k, &l) == 0);
@@ -252,13 +252,13 @@ static void test_section_label_kept(void)
     CHECK(l.synced == 0 && l.n == 2);
     CHECK(T(&l, 0, 0, "[Chorus: Drake]") && T(&l, 1, 0, "La la"));
     lyr_free(&l);
-    /* les vraies cles d'en-tete restent ignorees, sans egard a la casse */
+    /* the real header keys stay ignored, whatever their case */
     CHECK(P("[AR:X]\n[Length:3:20]\n[offset:+5]\nLa", &l) == 0);
     CHECK(l.synced == 0 && l.n == 1 && T(&l, 0, 0, "La"));
     lyr_free(&l);
 }
 
-/* synchronise = au moins 2 LIGNES avec une balise horaire, pas 2 balises */
+/* synchronized = at least 2 LINES with a time tag, not 2 tags */
 static void test_one_line_two_tags_static(void)
 {
     lyr_t l;
@@ -268,7 +268,7 @@ static void test_one_line_two_tags_static(void)
     lyr_free(&l);
 }
 
-/* 99999 min = 5 999 940 000 ms > UINT32_MAX : sature a UINT32_MAX (choix : saturer, pas rejeter) */
+/* 99999 min = 5 999 940 000 ms > UINT32_MAX: saturated to UINT32_MAX (choice: saturate, not reject) */
 static void test_huge_minutes(void)
 {
     lyr_t l;
@@ -276,19 +276,19 @@ static void test_huge_minutes(void)
     CHECK(l.synced == 1 && l.n == 2);
     CHECK(T(&l, 0, 1000, "B") && T(&l, 1, UINT32_MAX, "A"));
     lyr_free(&l);
-    /* decalage negatif : t - off depasse encore UINT32_MAX, toujours sature */
+    /* negative offset: t - off still exceeds UINT32_MAX, still saturated */
     CHECK(P("[offset:-3600000]\n[99999:00.00]A\n[00:01.00]B", &l) == 0);
     CHECK(l.n == 2 && T(&l, 0, 3601000, "B") && T(&l, 1, UINT32_MAX, "A"));
     lyr_free(&l);
 }
 
-/* ---------------------------------------------------------------- lecteurs d'etiquettes */
+/* ---------------------------------------------------------------- tag readers */
 #include "../ffdec.h"
 #include <unistd.h>
 
 static char ffd_path[512];
 static int ffd_calls;
-int ffd_lyrics(const char *path, char *out, size_t n)   /* bouchon : remplace ffdec.c */
+int ffd_lyrics(const char *path, char *out, size_t n)   /* stub: replaces ffdec.c */
 {
     const char *s = "[00:01.00]a\n[00:02.00]b";
     ffd_calls++;
@@ -311,7 +311,7 @@ static void bbe32(B *b, uint32_t v) { bb(b, v >> 24); bb(b, v >> 16); bb(b, v >>
 static void ble32(B *b, uint32_t v) { bb(b, v); bb(b, v >> 8); bb(b, v >> 16); bb(b, v >> 24); }
 static void bsync(B *b, uint32_t v) { bb(b, (v >> 21) & 0x7f); bb(b, (v >> 14) & 0x7f); bb(b, (v >> 7) & 0x7f); bb(b, v & 0x7f); }
 
-/* trame ID3 v2.3 / v2.4 ; payload de plen octets */
+/* ID3 v2.3 / v2.4 frame; payload of plen bytes */
 static void frame(B *t, int ver, const char *id, const void *pl, size_t plen)
 {
     bs(t, id);
@@ -319,7 +319,7 @@ static void frame(B *t, int ver, const char *id, const void *pl, size_t plen)
     bb(t, 0); bb(t, 0);
     bput(t, pl, plen);
 }
-/* USLT : enc, lang, descripteur (desclen octets, terminateur compris), texte */
+/* USLT: enc, lang, descriptor (desclen bytes, terminator included), text */
 static B uslt(int enc, const void *desc, size_t dl, const void *txt, size_t tl)
 {
     B p = {0};
@@ -333,7 +333,7 @@ static B id3tag(int ver, const B *frames)
     bput(&t, frames->p, frames->n);
     return t;
 }
-/* fichier temporaire : $TMPDIR (ou /tmp) ; le chemin est dans path */
+/* temporary file: $TMPDIR (or /tmp); the path is in path */
 static void wfile(char *path, size_t pn, const char *name, const B *b)
 {
     const char *d = getenv("TMPDIR");
@@ -351,7 +351,7 @@ static int rd(const B *b, const char *name, char *out, size_t n)
 }
 static void bfree(B *b) { free(b->p); b->p = NULL; b->n = b->cap = 0; }
 
-/* un fichier mp3 : une trame TIT2 puis les trames donnees */
+/* an mp3 file: a TIT2 frame then the given frames */
 static int mp3_read(int ver, const B *f1, const B *f2, const char *id, char *out, size_t n, int trunc)
 {
     B fr = {0}, t;
@@ -378,7 +378,7 @@ static void test_uslt_latin1(void)
 static void test_uslt_utf16_bom(void)
 {
     char out[256];
-    /* BOM FF FE, descripteur « d » + 00 00 ; texte BOM + ド(30C9) ア(30A2) */
+    /* BOM FF FE, descriptor "d" + 00 00; text BOM + ド(30C9) ア(30A2) */
     B p = uslt(1, "\xFF\xFE" "d\0\0\0", 6, "\xFF\xFE\xC9\x30\xA2\x30", 6);
     int r = mp3_read(3, &p, NULL, "USLT", out, sizeof out, 0);
     CHECK(r == 6 && !strcmp(out, "\xE3\x83\x89\xE3\x82\xA2"));
@@ -388,7 +388,7 @@ static void test_uslt_utf16_bom(void)
 static void test_uslt_utf16be(void)
 {
     char out[256];
-    /* enc 2 : sans BOM, grand-boutiste ; T o U+00F4 i */
+    /* enc 2: without BOM, big-endian; T o U+00F4 i */
     B p = uslt(2, "\0\0", 2, "\0T\0o\0\xF4\0i", 8);
     int r = mp3_read(3, &p, NULL, "USLT", out, sizeof out, 0);
     CHECK(r == 5 && !strcmp(out, "To\xC3\xB4i"));
@@ -417,22 +417,22 @@ static void test_uslt_truncated(void)
 {
     char out[256];
     B p = uslt(3, "\0", 1, "some lyrics text", 16);
-    /* fichier coupe au milieu de la trame : la taille de trame depasse le fichier */
+    /* file cut in the middle of the frame: the frame size exceeds the file */
     CHECK(mp3_read(3, &p, NULL, "USLT", out, sizeof out, 8) == 0);
-    /* trame plus grande que l'etiquette : on forge la taille */
+    /* frame larger than the tag: the size is forged */
     B fr = {0}, t;
     bs(&fr, "USLT"); bbe32(&fr, 0x7fffff); bb(&fr, 0); bb(&fr, 0); bput(&fr, p.p, p.n);
     t = id3tag(3, &fr);
     CHECK(rd(&t, "b.mp3", out, sizeof out) == 0);
     bfree(&fr); bfree(&t);
-    /* descripteur sans terminateur */
+    /* descriptor without a terminator */
     B q = uslt(0, "abc", 3, "", 0);
     CHECK(mp3_read(3, &q, NULL, "USLT", out, sizeof out, 0) == 0);
     bfree(&p); bfree(&q);
 }
 
 static void vc_add(B *b, const char *kv) { ble32(b, (uint32_t)strlen(kv)); bs(b, kv); }
-/* fLaC + STREAMINFO + VORBIS_COMMENT (dernier) avec les commentaires donnes */
+/* fLaC + STREAMINFO + VORBIS_COMMENT (last) with the given comments */
 static B flac(const char *const *kv, int nkv, int fake_len)
 {
     B v = {0}, f = {0};
@@ -535,7 +535,7 @@ static void test_ffmpeg_dispatch(void)
     bfree(&f);
 }
 
-/* MP3 sans ID3v2 (synchro de trame MPEG en tete) : pas d'USLT possible, FFmpeg n'est pas sollicite */
+/* MP3 without ID3v2 (MPEG frame sync at the start): no USLT possible, FFmpeg is not called */
 static void test_bare_mpeg_no_ffmpeg(void)
 {
     char out[256];
@@ -546,7 +546,7 @@ static void test_bare_mpeg_no_ffmpeg(void)
     CHECK(rd(&f, "bare.mp3", out, sizeof out) == 0 && out[0] == 0);
     CHECK(ffd_calls == 0);
     bfree(&f);
-    /* AAC ADTS (couche 00, reservee en MPEG audio) : reste confie a FFmpeg (etiquettes APE) */
+    /* AAC ADTS (layer 00, reserved in MPEG audio): still handed to FFmpeg (APE tags) */
     bput(&f, "\xFF\xF1\x50\x80", 4);
     for (int i = 0; i < 412; i++) bb(&f, 0);
     ffd_calls = 0;

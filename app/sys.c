@@ -1,6 +1,6 @@
-/* sys.c : batterie, evenements noyau (uevent), carte SD, mode stockage USB (android_usb), veille, etat persistant.
- * Ecritures : /data/hibyui (etat), sysfs android_usb (mode stockage), /sys/power/state (veille, optionnelle), mount/umount de /mnt/sd_0.
- * Jamais /dev/mtd*, jamais /ui_data. */
+/* sys.c: battery, kernel events (uevent), SD card, USB storage mode (android_usb), sleep, persistent state.
+ * Writes: /data/hibyui (state), sysfs android_usb (storage mode), /sys/power/state (sleep, optional), mount/umount of /mnt/sd_0.
+ * Never /dev/mtd*, never /ui_data. */
 #define _GNU_SOURCE
 #include "app.h"
 #include "pwrlog.h"
@@ -53,7 +53,7 @@ static int wr_str(const char *p, const char *s)
     return 0;
 }
 
-/* ------------------------------------------------------------------ batterie */
+/* ------------------------------------------------------------------ battery */
 void sys_battery(bat_t *b)
 {
     memset(b, 0, sizeof *b);
@@ -77,7 +77,7 @@ int sys_rtc_alarm(int s)
 {
     static const char f[] = "/sys/class/rtc/rtc0/wakealarm";
     char v[16];
-    int r = wr_str(f, "0");                  /* une alarme deja armee ferait refuser la nouvelle */
+    int r = wr_str(f, "0");                  /* an alarm already set would make the new one refused */
     if (s <= 0 || r) return r;
     snprintf(v, sizeof v, "+%d", s);
     return wr_str(f, v);
@@ -144,11 +144,11 @@ int sd_mount(void)
     if (sd_mounted()) return 0;
     const char *d = sd_dev();
     if (!d) { errno = ENODEV; return -1; }
-    for (int i = 0; i < 20 && access(d, F_OK); i++) usleep(100000);       /* noeud cree par mdev */
+    for (int i = 0; i < 20 && access(d, F_OK); i++) usleep(100000);       /* node created by mdev */
     mkdir(SD_MNT, 0755);
     if (mount(d, SD_MNT, "vfat", MS_RELATIME, "fmask=0022,dmask=0022,codepage=936,iocharset=utf8,shortname=mixed,errors=remount-ro")) {
         int e = errno;
-        /* carte exFAT : meme montage que early_mount d'origine (mount -t vfat,exfat, sans option) */
+        /* exFAT card: same mount as the original early_mount (mount -t vfat,exfat, without options) */
         if (mount(d, SD_MNT, "exfat", MS_RELATIME, NULL) == 0) {
             L("SD montee (exfat) : %s -> " SD_MNT, d);
             return 0;
@@ -175,13 +175,13 @@ int sd_umount(int lazy)
     return -1;
 }
 
-/* ----------------------------------------------------- mode stockage USB */
-void usb_gadget_init(void)       /* au demarrage a froid rien n'est configure (HiBy le faisait) : l'hote ne verrait rien */
+/* ----------------------------------------------------- USB storage mode */
+void usb_gadget_init(void)       /* after a cold start nothing is configured (HiBy did it): the host would see nothing */
 {
     char f[64];
-    if (rd_str(USBG "functions", f, sizeof f) || (f[0] && f[0] != '\n')) return;     /* absent, ou deja regle */
+    if (rd_str(USBG "functions", f, sizeof f) || (f[0] && f[0] != '\n')) return;     /* missing, or already set */
     wr_str(USBG "enable", "0");
-    wr_str(USBG "idVendor", "32bb");                            /* memes valeurs que le lecteur d'origine */
+    wr_str(USBG "idVendor", "32bb");                            /* same values as the original player */
     wr_str(USBG "idProduct", "0101");
     wr_str(USBG "iManufacturer", "HiBy");
     wr_str(USBG "iProduct", "R3");
@@ -206,16 +206,16 @@ int usb_storage_off(void)
     return r;
 }
 
-int usb_dac_on(void)             /* port en DAC (fonction HiBy uac_sa) : l'hote voit une carte son ; /dev/uac_sa apparait */
+int usb_dac_on(void)             /* port as a DAC (HiBy uac_sa function): the host sees a sound card; /dev/uac_sa appears */
 {
     wr_str(USBG "enable", "0");
     int r = wr_str(USBG "functions", "uac_sa");
-    wr_str(USBG "f_uac_sa/string_assoc", "HiBy R3");           /* nom vu par l'hote (defaut du pilote : « usb dac ») */
+    wr_str(USBG "f_uac_sa/string_assoc", "HiBy R3");           /* name seen by the host (driver default: "usb dac") */
     r |= wr_str(USBG "enable", "1");
     L("USB : port en DAC (%s)", r ? strerror(errno) : "ok");
     return r ? -1 : 0;
 }
-int usb_dac_off(void)            /* retour au stockage seul */
+int usb_dac_off(void)            /* back to storage only */
 {
     wr_str(USBG "enable", "0");
     int r = wr_str(USBG "functions", "mass_storage");
@@ -224,7 +224,7 @@ int usb_dac_off(void)            /* retour au stockage seul */
     return r ? -1 : 0;
 }
 
-/* ------------------------------------------------------------------- veille */
+/* ------------------------------------------------------------------- sleep */
 int sys_suspend(double *dur)
 {
     struct timespec a, b;
@@ -236,7 +236,7 @@ int sys_suspend(double *dur)
     return r;
 }
 
-/* ----------------------------------------------------------- etat persistant */
+/* ----------------------------------------------------------- persistent state */
 #define STATE_FILE DATA_DIR "/state"
 #define QUEUE_FILE DATA_DIR "/state.q"
 
@@ -367,7 +367,7 @@ int queue_load(int **idx, int **rank, uint32_t *sig)
     return n;
 }
 
-/* ------------------------------------------------------------------------------------------------ memoire */
+/* ------------------------------------------------------------------------------------------------ memory */
 void sys_mem(mem_t *m)
 {
     memset(m, 0, sizeof *m);

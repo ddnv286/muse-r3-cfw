@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
-"""Générateur de thèmes hibyui (méthode de THEMES.md). Usage : themes.py [--out DIR]
+"""Theme generator of hibyui (method of THEMES.md). Usage: themes.py [--out DIR]
 
-1. gris d'abord : une valeur de gris sRGB (0-255) par jeton et par thème (GREY) ;
-2. familles HSB : S fixe par famille, B contraint pour les jetons « accent » ; seule la teinte varie ;
-3. ajustement tonal : B est résolu pour que la luminance de la couleur retombe sur son gris de l'étape 1 ;
-4. contrastes WCAG vérifiés ; un thème qui échoue est REFUSÉ (absent de themes.h, code retour 1) ;
-5. aplats seulement.
-Sorties : themes.h (couleurs + variante niveaux de gris), THEMES_report.md (tableau et résultats).
+1. grey first: one sRGB grey value (0-255) per token and per theme (GREY);
+2. HSB families: S fixed per family, B constrained for the "accent" tokens; only the hue varies;
+3. tonal adjustment: B is solved so that the luminance of the colour falls back on its grey of step 1;
+4. WCAG contrasts checked; a theme that fails is REFUSED (missing from themes.h, return code 1);
+5. flat colours only.
+Outputs: themes.h (colours + greyscale variant), THEMES_report.md (table and results).
 """
 import colorsys, sys, os
 
 TOKENS = ["bg", "surface", "surface_hi", "text", "text2", "accent", "accent_pressed", "sep", "error"]
-ACCENT_CLASS = {"accent", "accent_pressed"}   # B contraint à la plage de la famille (thèmes sombres seulement, voir THEMES.md §2)
-# error : S fixe par famille, B libre (lisibilité d'un message d'erreur prioritaire : un rouge à B<=76 n'atteint pas 4,5:1 sur fond sombre)
-TEXT_CLASS = {"text", "text2"}                          # teinte très faible (lisibilité)
+ACCENT_CLASS = {"accent", "accent_pressed"}   # B constrained to the range of the family (dark themes only, see THEMES.md §2)
+# error: S fixed per family, B free (readability of an error message comes first: a red at B<=76 does not reach 4.5:1 on a dark background)
+TEXT_CLASS = {"text", "text2"}                          # very weak tint (readability)
 
-# S, B en % (HSB). « Neutres », « Jewel », « Fluo » : plages de la spécification.
-# « Earth » : B « modérée » = 35-75 ; « Pastel » : S faible 10-30, B haute 88-100 (valeurs choisies, non imposées).
+# S, B in % (HSB). "Neutres", "Jewel", "Fluo": ranges of the specification.
+# "Earth": "moderate" B = 35-75; "Pastel": low S 10-30, high B 88-100 (chosen values, not imposed).
 FAMILIES = {
     "neutre": dict(S=(1, 4),    B=(58, 99),  s_tone=2,  s_text=1,  s_acc=3),
     "jewel":  dict(S=(73, 83),  B=(56, 76),  s_tone=76, s_text=8,  s_acc=78),
@@ -24,9 +24,9 @@ FAMILIES = {
     "fluo":   dict(S=(63, 100), B=(82, 100), s_tone=70, s_text=8,  s_acc=90),
     "pastel": dict(S=(10, 30),  B=(88, 100), s_tone=7,  s_text=4,  s_acc=26),
 }
-ERR_S = {"neutre": 58, "jewel": 62, "earth": 55, "fluo": 62, "pastel": 70}   # saturation du rouge d'erreur par famille
+ERR_S = {"neutre": 58, "jewel": 62, "earth": 55, "fluo": 62, "pastel": 70}   # saturation of the error red per family
 
-# gris cibles (sRGB 0-255) : étape 1, à valider sur la dalle réelle.
+# target greys (sRGB 0-255): step 1, to be validated on the real panel.
 LIGHT = dict(bg=240, surface=252, surface_hi=225, sep=202, text=26, text2=84)
 
 THEMES = [
@@ -44,8 +44,8 @@ THEMES = [
       grey=dict(bg=24, surface=38, surface_hi=52, sep=74, text=236, text2=174, accent=170, accent_pressed=136, error=164)),
  dict(id="pastel", polarity="light", name="Pastel", family="pastel", hue_tone=330, hue_acc=262, err_hue=350,
       grey=dict(bg=230, surface=243, surface_hi=216, sep=196, text=42, text2=92, accent=96, accent_pressed=70, error=92)),
- # 10 retenus le 2026-12-10 : fond et accent peuvent venir de deux familles (acc_family), voir THEMES.md E6
- # clairs
+ # 10 kept on 2026-12-10: background and accent may come from two families (acc_family), see THEMES.md E6
+ # light
  dict(id="cerise", name="Cerise", polarity="light", family="neutre", acc_family="jewel", hue_tone=20, hue_acc=355, err_hue=330,
       grey=dict(LIGHT, accent=84, accent_pressed=60, error=86)),
  dict(id="lie", name="Lie de vin", polarity="light", family="pastel", acc_family="jewel", hue_tone=36, hue_acc=336, err_hue=8, s_tone=12,
@@ -58,7 +58,7 @@ THEMES = [
       grey=dict(bg=224, surface=235, surface_hi=210, sep=188, text=34, text2=80, accent=98, accent_pressed=76, error=82)),
  dict(id="sorbet", name="Sorbet citron", polarity="light", family="pastel", acc_family="fluo", hue_tone=55, hue_acc=262, err_hue=350, s_tone=22,
       grey=dict(bg=238, surface=247, surface_hi=223, sep=200, text=28, text2=84, accent=90, accent_pressed=66, error=86)),
- # sombres colorés
+ # coloured dark
  dict(id="sunset", name="Sunset", polarity="dark", family="fluo", acc_family="fluo", hue_tone=325, hue_acc=27, err_hue=350, s_acc=80,
       grey=dict(bg=26, surface=36, surface_hi=48, sep=72, text=240, text2=184, accent=170, accent_pressed=150, error=151)),
  dict(id="grenat", name="Grenat", polarity="dark", family="jewel", acc_family="jewel", hue_tone=348, hue_acc=40, err_hue=20,
@@ -68,7 +68,7 @@ THEMES = [
  dict(id="corail", name="Corail", polarity="dark", family="neutre", acc_family="fluo", hue_tone=220, hue_acc=8, err_hue=345, s_acc=63,
       grey=dict(bg=30, surface=40, surface_hi=52, sep=78, text=240, text2=184, accent=159, accent_pressed=140, error=156)),
 
- # 3 de plus (2026-12-10), colores
+ # 3 more (2026-12-10), coloured
  dict(id="lagon", name="Lagon", polarity="light", family="pastel", acc_family="fluo", hue_tone=178, hue_acc=345, err_hue=12, s_tone=18,
       grey=dict(bg=232, surface=243, surface_hi=218, sep=194, text=30, text2=80, accent=100, accent_pressed=78, error=86)),
  dict(id="cobalt", name="Cobalt", polarity="dark", family="jewel", acc_family="fluo", hue_tone=226, hue_acc=48, err_hue=10,
@@ -76,17 +76,17 @@ THEMES = [
  dict(id="flamant", name="Flamant", polarity="dark", family="jewel", acc_family="fluo", hue_tone=188, hue_acc=325, err_hue=28, s_acc=66,
       grey=dict(bg=26, surface=36, surface_hi=48, sep=76, text=238, text2=184, accent=154, accent_pressed=136, error=160)),
 
- # Tierce (2026-12-11) : couleurs fixes, au jaune du logo. Ajoutes A LA FIN (le theme choisi est enregistre par son numero),
- # affiches en tete de liste. « fill » : couleur des aplats (boutons, pastilles) ; en clair, le jaune est illisible en texte,
- # « accent » (texte et icones) y est un or fonce.
+ # Tierce (2026-12-11): fixed colours, from the yellow of the logo. Added AT THE END (the chosen theme is saved by its number),
+ # shown at the head of the list. "fill": colour of the flat areas (buttons, pills); in the light theme, yellow is unreadable as text,
+ # so "accent" (text and icons) is a dark gold there.
  dict(id="tierce", name="Tierce", polarity="light", family="fixe",
       fixed=dict(bg="F4F2EC", surface="FFFEF9", surface_hi="E6E3DA", text="161614", text2="55534D", accent="865F00", accent_pressed="624500",
                  sep="CFCCC2", error="9C3B36", on_accent="161614", fill="F3C62B", fill_pressed="DCB01C")),
  dict(id="tierce_dark", name="Dark Tierce", polarity="dark", family="fixe",
       fixed=dict(bg="0B0B0A", surface="171612", surface_hi="26241D", text="F4F1E6", text2="B0AB9C", accent="F3C62B", accent_pressed="D2AA22",
                  sep="39362B", error="F36B66", on_accent="0B0B0A", fill="F3C62B", fill_pressed="D2AA22")),
- # M.U.S.E. (2026-12-15) : Obsidian, argent, or champagne. L'argent porte les aplats (boutons, pastilles), l'or est reserve
- # aux petits reperes (texte et icones d'accent) : il ne doit pas dominer. Toujours A LA FIN, pour la meme raison.
+ # M.U.S.E. (2026-12-15): Obsidian, silver, champagne gold. Silver carries the flat areas (buttons, pills), gold is reserved
+ # for the small marks (accent text and icons): it must not dominate. Again AT THE END, for the same reason.
  dict(id="muse", name="M.U.S.E.", polarity="dark", family="fixe",
       fixed=dict(bg="171717", surface="212122", surface_hi="2F3031", text="F1F2F3", text2="A9ACB0", accent="C6A16C", accent_pressed="A88755",
                  sep="3F4042", error="F3766F", on_accent="171717", fill="BFC2C5", fill_pressed="9CA0A4")),
@@ -99,7 +99,7 @@ def lin(c):
 def lum(rgb):
     r, g, b = rgb
     return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
-def grey_of(rgb):               # gris sRGB de même luminance relative
+def grey_of(rgb):               # sRGB grey of the same relative luminance
     y = lum(rgb); v = 12.92 * y if y <= 0.0031308 else 1.055 * y ** (1 / 2.4) - 0.055
     return round(255 * v)
 def y_of_grey(g): return lin(g)
@@ -115,7 +115,7 @@ def to_hsb(rgb):
     h, s, v = colorsys.rgb_to_hsv(*[c / 255.0 for c in rgb]); return round(h * 360), round(s * 100), round(v * 100)
 
 def solve_b(h, s, ytarget, brange=None):
-    """B (0..100, pas 0,05) dont la luminance est la plus proche de ytarget ; borné à brange si donné."""
+    """B (0..100, steps of 0.05) whose luminance is the closest to ytarget; bounded to brange if given."""
     lo, hi = (0.0, 100.0) if brange is None else (float(brange[0]), float(brange[1]))
     best = None
     steps = int((hi - lo) / 0.05) + 1
@@ -146,7 +146,7 @@ def build(theme):
         if abs(ga - g) > 3:
             notes.append(f"{t}: gris visé {g}, atteint {ga} (B={b:.1f} borné à {br}) -> hors tolérance ±3")
         out[t] = rgb
-    # texte sur accent : dérivé (bg ou text selon le meilleur contraste), non libre
+    # text on accent: derived (bg or text depending on the best contrast), not free
     cand = [out["bg"], out["text"]]
     on = max(cand, key=lambda c: min(contrast(c, out["accent"]), contrast(c, out["accent_pressed"])))
     out["on_accent"] = on
@@ -154,7 +154,7 @@ def build(theme):
     return out, notes
 
 def checks(c, label=""):
-    """(nom, valeur, seuil) ; échec si valeur < seuil."""
+    """(name, value, threshold); failure if value < threshold."""
     R = []
     for bgn in ("bg", "surface", "surface_hi"):
         R.append((f"texte/{bgn}", contrast(c["text"], c[bgn]), 4.5))
@@ -195,15 +195,15 @@ def main():
         else:
             ok_themes.append((th, c)); print(f"OK     {th['id']}: contraste min {min(v / s for _, v, s in res):.2f}× seuil")
     if ok_themes:
-        L = ["/* themes.h : GÉNÉRÉ par design/tools/themes.py : ne pas éditer. Aplats 0x00RRGGBB. */",
+        L = ["/* themes.h: GENERATED by design/tools/themes.py: do not edit. Flat colours 0x00RRGGBB. */",
              "#ifndef THEMES_H", "#define THEMES_H", "#include <stdint.h>",
              "typedef struct { const char *id, *name; uint32_t bg, surface, surface_hi, text, text2, accent, accent_pressed, sep, error, on_accent, fill, fill_pressed; } hb_theme_t;",
              f"#define HB_NTHEMES {len(ok_themes)}",
-             f"#define HB_DEFAULT {[th['id'] for th, _ in ok_themes].index(DEFAULT_ID)}      /* theme d'un appareil neuf */",
-             "#define HB_NFEATURED 3          /* les 3 derniers (Tierce, Dark Tierce, M.U.S.E.) s'affichent en tete de liste, le dernier d'abord */", "static const hb_theme_t HB_THEMES[HB_NTHEMES] = {"]
+             f"#define HB_DEFAULT {[th['id'] for th, _ in ok_themes].index(DEFAULT_ID)}      /* theme of a new device */",
+             "#define HB_NFEATURED 3          /* the last 3 (Tierce, Dark Tierce, M.U.S.E.) are shown at the head of the list, the last one first */", "static const hb_theme_t HB_THEMES[HB_NTHEMES] = {"]
         def row(c): return ", ".join("0x%02X%02X%02X" % c[k] for k in TOKENS + ["on_accent", "fill", "fill_pressed"])
         for th, c in ok_themes: L.append(f'  {{"{th["id"]}", "{th["name"]}", {row(c)}}},')
-        L += ["};", "/* variante de débogage : mêmes jetons convertis en niveaux de gris (même luminance) */",
+        L += ["};", "/* debug variant: same tokens converted to shades of grey (same luminance) */",
               "static const hb_theme_t HB_THEMES_GRAY[HB_NTHEMES] = {"]
         for th, c in ok_themes: L.append(f'  {{"{th["id"]}", "{th["name"]}", {row(gray_variant(c))}}},')
         L += ["};", "#endif", ""]

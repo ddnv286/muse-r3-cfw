@@ -1,8 +1,8 @@
-/* dac.h : mode DAC USB (le R3 joue ce que l'ordinateur lui envoie par /dev/uac_sa). RAPPORT §39. */
+/* dac.h: USB DAC mode (the R3 plays what the computer sends through /dev/uac_sa). RAPPORT §39. */
 #ifndef DAC_H
 #define DAC_H
 typedef struct { int running, streaming, rate, bits, fmt, xruns; } dacst_t;
-int  dac_start(void);                  /* bascule le port en uac_sa et lance le fil ; 0 ok */
-void dac_stop(void);                   /* arrete, coupe le son, remet le port en stockage */
+int  dac_start(void);                  /* switches the port to uac_sa and starts the thread; 0 ok */
+void dac_stop(void);                   /* stops, cuts the sound, puts the port back to storage */
 void dac_status(dacst_t *s);
 #endif

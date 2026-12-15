@@ -1,4 +1,4 @@
-/* i18n.c : recherche dans la table triee. Voir i18n.h. */
+/* i18n.c: lookup in the sorted table. See i18n.h. */
 #include "i18n.h"
 #include <stdio.h>
 #include <stdlib.h>

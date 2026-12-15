@@ -1,8 +1,8 @@
-/* stream.c : radio en direct (FLAC, Ogg et AAC par FFmpeg, MP3 par dr_mp3).
- * Tampon reseau (compresse) -> fil de decodage -> tampon PCM -> moteur audio.
- * Une connexion = un decodeur : apres une coupure, ce qui reste du tampon est joue, puis le decodeur repart sur la
- * nouvelle connexion. Si le tampon se vide deux fois en 90 s, on passe a l'adresse plus legere ; apres 5 minutes sans
- * incident on retente la meilleure (delai double a chaque rechute). */
+/* stream.c: live radio (FLAC, Ogg and AAC by FFmpeg, MP3 by dr_mp3).
+ * Network buffer (compressed) -> decoding thread -> PCM buffer -> audio engine.
+ * One connection = one decoder: after a cut, what is left in the buffer is played, then the decoder starts again on the
+ * new connection. If the buffer runs dry twice within 90 s, the lighter address is used; after 5 minutes without an
+ * incident the best one is tried again (delay doubled at each relapse). */
 #define _GNU_SOURCE
 #include "app.h"
 #include "stream.h"
@@ -15,14 +15,14 @@
 #include <time.h>
 #include <libavformat/avformat.h>
 #include <libavcodec/avcodec.h>
-#include "../third_party/dr_libs/dr_mp3.h"          /* mise en oeuvre dans audio.c */
+#include "../third_party/dr_libs/dr_mp3.h"          /* implemented in audio.c */
 
-#define NET_MIN    (768 * 1024)           /* tampon compresse : de 768 Ko a 2 Mo selon le reglage (secondes de reserve) */
+#define NET_MIN    (768 * 1024)           /* compressed buffer: from 768 KB to 2 MB depending on the setting (seconds of reserve) */
 #define NET_MAX    (2048 * 1024)
-#define PREBUF     (64 * 1024)            /* detection du format : au moins ceci (ou le reglage s'il est plus petit) */
-#define BPS_FLAC   (110 * 1024)           /* octets par seconde d'un FLAC 16/44,1 */
-#define BPS_LOSSY  (16 * 1024)            /* 128 kbit/s : debit suppose quand la station n'en annonce pas */
-#define PCM_FRAMES 32768                  /* 0,74 s a 44,1 kHz */
+#define PREBUF     (64 * 1024)            /* format detection: at least this much (or the setting if it is smaller) */
+#define BPS_FLAC   (110 * 1024)           /* bytes per second of a 16/44.1 FLAC */
+#define BPS_LOSSY  (16 * 1024)            /* 128 kbit/s: assumed bitrate when the station announces none */
+#define PCM_FRAMES 32768                  /* 0.74 s at 44.1 kHz */
 #define PCM_PRIME  (PCM_FRAMES / 2)
 #define GIVE_UP_S  180.0
 
@@ -33,31 +33,31 @@ struct stream {
     volatile int stop;
     webcancel_t cancel;
     char url[STREAM_QUALS][300];
-    char ctype[48];                      /* type annonce par le serveur de la connexion en cours */
+    char ctype[48];                      /* type announced by the server of the current connection */
     int nurl, quality;
-    /* tampon compresse */
+    /* compressed buffer */
     unsigned char *net;
     size_t rd, fill;
     unsigned long long pushed, consumed;
-    int conn_end;                        /* la connexion est finie : le decodeur vide le tampon puis repart */
-    int net_state;                       /* SS_CONNECT, SS_BUFFER (recoit), SS_RECONNECT, SS_OFFLINE, SS_FAILED */
-    /* titres ICY : appliques quand le decodeur atteint leur position */
+    int conn_end;                        /* the connection is over: the decoder empties the buffer then starts again */
+    int net_state;                       /* SS_CONNECT, SS_BUFFER (receiving), SS_RECONNECT, SS_OFFLINE, SS_FAILED */
+    /* ICY titles: applied when the decoder reaches their position */
     struct { unsigned long long at; char t[200], art[160]; } pend[4];
     int npend;
     char title[200], art[160];
     unsigned title_rev;
-    /* tampon PCM */
+    /* PCM buffer */
     int *pcm;
     unsigned prd, pfill, rate;
     int primed, fmt, bits;
     /* incidents */
     double last_starve, good_since, upgrade_wait;
-    int rebuffer;                        /* panne seche : attendre prebuf avant de reprendre le decodage */
-    size_t prebuf, rsz;                  /* reserve avant de decoder ; taille du tampon compresse */
-    unsigned bps[STREAM_QUALS];          /* octets par seconde de chaque adresse */
-    unsigned long long played;           /* trames remises au moteur audio */
-    unsigned long long frames;           /* trames decodees depuis le debut */
-    int bad;                             /* connexions de suite sans un seul echantillon decode */
+    int rebuffer;                        /* ran dry: wait for prebuf before decoding again */
+    size_t prebuf, rsz;                  /* reserve before decoding; size of the compressed buffer */
+    unsigned bps[STREAM_QUALS];          /* bytes per second of each address */
+    unsigned long long played;           /* frames handed to the audio engine */
+    unsigned long long frames;           /* frames decoded since the start */
+    int bad;                             /* connections in a row without a single decoded sample */
 };
 
 static void release(stream_t *s)
@@ -73,7 +73,7 @@ static void release(stream_t *s)
     free(s);
 }
 
-/* attente bornee sur la condition (verrou tenu) */
+/* bounded wait on the condition (lock held) */
 static void wait_ms(stream_t *s, int ms)
 {
     struct timespec t;
@@ -102,7 +102,7 @@ static int wifi_up(void)
 {
     char b[16] = "";
     FILE *f = fopen("/sys/class/net/wlan0/operstate", "r");
-    if (!f) return 1;                                  /* pas d'information : on essaie */
+    if (!f) return 1;                                  /* no information: try */
     if (!fgets(b, sizeof b, f)) b[0] = 0;
     fclose(f);
     return strncmp(b, "down", 4) != 0;
@@ -124,7 +124,7 @@ static void push(stream_t *s, const unsigned char *p, size_t n)
     pthread_mutex_unlock(&s->m);
 }
 
-/* metadonnees ICY en UTF-8 ou en latin-1 selon la station */
+/* ICY metadata in UTF-8 or latin-1 depending on the station */
 static void to_utf8(const char *in, char *out, size_t n)
 {
     const unsigned char *p = (const unsigned char *)in;
@@ -146,7 +146,7 @@ static void to_utf8(const char *in, char *out, size_t n)
 static void got_title(stream_t *s, char *meta)
 {
     char art[160] = "";
-    char *u = strstr(meta, "StreamUrl='"), *ue;      /* cherche avant que le titre ne soit decoupe */
+    char *u = strstr(meta, "StreamUrl='"), *ue;      /* searched before the title is split */
     if (u && (ue = strstr(u + 11, "';")) && ue - (u + 11) < (long)sizeof art && !strncmp(u + 11, "http", 4))
         snprintf(art, sizeof art, "%.*s", (int)(ue - (u + 11)), u + 11);
     char *a = strstr(meta, "StreamTitle='"), *e;
@@ -175,7 +175,7 @@ static void *net_thread(void *arg)
     unsigned char buf[4096];
     char meta[16 * 255 + 1];
     while (!s->stop) {
-        /* le decodeur doit avoir fini la connexion precedente avant qu'on remplisse a nouveau le tampon */
+        /* the decoder must have finished the previous connection before the buffer is filled again */
         pthread_mutex_lock(&s->m);
         while (s->conn_end && !s->stop) wait_ms(s, 500);
         int q = s->quality;
@@ -183,7 +183,7 @@ static void *net_thread(void *arg)
         if (s->stop) break;
         if (mono() - last_data > GIVE_UP_S || s->bad >= 4) break;
         pthread_mutex_lock(&s->m);
-        s->cancel.stop = s->stop;                       /* une annulation ne vise que la connexion qui l'a demandee */
+        s->cancel.stop = s->stop;                       /* a cancellation only concerns the connection that asked for it */
         pthread_mutex_unlock(&s->m);
         if (!wifi_up()) { net_state(s, SS_OFFLINE); pause_ms(s, 2000); continue; }
         net_state(s, connected_once ? SS_RECONNECT : SS_CONNECT);
@@ -244,8 +244,8 @@ static void *net_thread(void *arg)
     return NULL;
 }
 
-/* ------------------------------------------------------------------ lecture du tampon compresse */
-static void starved(stream_t *s)          /* verrou tenu : plus rien a jouer ni a decoder */
+/* ------------------------------------------------------------------ reading of the compressed buffer */
+static void starved(stream_t *s)          /* lock held: nothing left to play or to decode */
 {
     double now = mono();
     int again = s->last_starve && now - s->last_starve < 90.0;
@@ -261,7 +261,7 @@ static void starved(stream_t *s)          /* verrou tenu : plus rien a jouer ni 
         web_abort(&s->cancel);
     }
 }
-/* au plus n octets d'une meme connexion ; 0 : fin de cette connexion (ou arret) */
+/* at most n bytes of one connection; 0: end of this connection (or stop) */
 static size_t net_read(stream_t *s, unsigned char *out, size_t n)
 {
     pthread_mutex_lock(&s->m);
@@ -287,11 +287,11 @@ static size_t net_read(stream_t *s, unsigned char *out, size_t n)
     return c;
 }
 
-/* ------------------------------------------------------------------ tampon PCM */
+/* ------------------------------------------------------------------ PCM buffer */
 static void pcm_push(stream_t *s, const int *p, unsigned n, unsigned rate, int fmt, int bits)
 {
     pthread_mutex_lock(&s->m);
-    if (rate != s->rate) {                              /* changement de cadence : le tampon doit d'abord se vider */
+    if (rate != s->rate) {                              /* rate change: the buffer must empty first */
         while (s->pfill && !s->stop) { s->primed = 1; wait_ms(s, 100); }
         s->rate = rate;
         s->primed = 0;
@@ -325,7 +325,7 @@ unsigned stream_read(stream_t *s, int *out, unsigned n)
     s->played += got;
     web_live(2000);
     if (!s->pfill) {
-        /* les 3 premieres secondes ne comptent pas : la sortie remplit son propre tampon d'un coup */
+        /* the first 3 seconds do not count: the output fills its own buffer at once */
         if (s->primed && s->played > 3ULL * s->rate && !s->fill && !s->conn_end && !s->rebuffer) starved(s);
         s->primed = 0;
     }
@@ -341,7 +341,7 @@ unsigned stream_rate(stream_t *s)
     return r;
 }
 
-/* ------------------------------------------------------------------ decodage */
+/* ------------------------------------------------------------------ decoding */
 typedef struct { stream_t *s; unsigned char head[4]; int nhead, pos; } src_t;
 
 static size_t src_read(src_t *x, unsigned char *out, size_t n)
@@ -445,7 +445,7 @@ static void decode_mp3(src_t *x, int *out)
     free(m);
 }
 
-/* reserve avant de decoder : le reglage en secondes, au debit de l'adresse en service (verrou tenu) */
+/* reserve before decoding: the setting in seconds, at the bitrate of the address in use (lock held) */
 static size_t prebuf_for(const stream_t *s)
 {
     size_t b = (size_t)net_buffer_get() * s->bps[s->quality < s->nurl ? s->quality : 0];
@@ -453,7 +453,7 @@ static size_t prebuf_for(const stream_t *s)
     return b > s->rsz * 3 / 4 ? s->rsz * 3 / 4 : b;
 }
 #define DEC_CAP 16384
-/* un flux AAC pris en cours de route ne commence pas toujours sur une trame : le type annonce tranche */
+/* an AAC stream joined on the way does not always start on a frame: the announced type decides */
 static int says_aac(stream_t *s)
 {
     pthread_mutex_lock(&s->m);
@@ -467,7 +467,7 @@ static void *dec_thread(void *arg)
     int *out = malloc(sizeof(int) * 2 * DEC_CAP);
     while (out && !s->stop) {
         pthread_mutex_lock(&s->m);
-        s->prebuf = prebuf_for(s);                      /* reglage en secondes, converti avec le debit de l'adresse en service */
+        s->prebuf = prebuf_for(s);                      /* setting in seconds, converted with the bitrate of the address in use */
         while (s->fill < (s->prebuf < PREBUF ? s->prebuf : PREBUF) && !s->conn_end && !s->stop) wait_ms(s, 500);
         while (s->fill < s->prebuf && !s->conn_end && !s->stop) wait_ms(s, 500);
         pthread_mutex_unlock(&s->m);
@@ -485,7 +485,7 @@ static void *dec_thread(void *arg)
             else if ((x.head[0] == 0xff && (x.head[1] & 0xf6) == 0xf0) || says_aac(s)) decode_ff(&x, "aac", out, DEC_CAP);
             else decode_mp3(&x, out);
         }
-        /* decodeur termine : fin de connexion, ou flux illisible (on jette alors la connexion) */
+        /* decoder finished: end of connection, or unreadable stream (the connection is then dropped) */
         pthread_mutex_lock(&s->m);
         if (!s->conn_end && !s->stop) {
             pthread_mutex_unlock(&s->m);
@@ -517,7 +517,7 @@ void stream_info(stream_t *s, sinfo_t *o)
     o->title_rev = s->title_rev;
     snprintf(o->title, sizeof o->title, "%s", s->title);
     snprintf(o->art, sizeof o->art, "%s", s->art);
-    /* retour a la meilleure qualite apres une longue periode sans incident */
+    /* back to the best quality after a long period without an incident */
     if (o->state == SS_PLAY && s->quality > 0) {
         if (!s->good_since) s->good_since = mono();
         else if (mono() - s->good_since > s->upgrade_wait) {
@@ -539,7 +539,7 @@ stream_t *stream_start(const char *const *urls, int n, const unsigned *bps)
         s->bps[i] = bps && bps[i] ? bps[i] : BPS_LOSSY;
         if (s->bps[i] > top) top = s->bps[i];
     }
-    size_t want = (size_t)net_buffer_get() * top * 3 / 2;                 /* une marge de moitie au-dessus de la reserve */
+    size_t want = (size_t)net_buffer_get() * top * 3 / 2;                 /* a margin of one half above the reserve */
     s->rsz = want < NET_MIN ? NET_MIN : want > NET_MAX ? NET_MAX : want;
     s->net = malloc(s->rsz);
     s->pcm = malloc(sizeof(int) * 2 * PCM_FRAMES);
@@ -556,7 +556,7 @@ stream_t *stream_start(const char *const *urls, int n, const unsigned *bps)
     s->upgrade_wait = 300.0;
     s->prebuf = prebuf_for(s);
     s->refs = 3;
-    /* fils detaches, a la priorite normale meme si l'appelant est le fil audio en temps reel */
+    /* detached threads, at normal priority even if the caller is the real time audio thread */
     pthread_attr_t at;
     pthread_attr_init(&at);
     pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);

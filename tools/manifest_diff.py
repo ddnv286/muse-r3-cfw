@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Compare deux sorties de ubifs_manifest.py : echoue si autre chose que les ajouts prevus differe.
-usage: python3 -I manifest_diff.py <original> <nouveau>"""
+"""Compares two outputs of ubifs_manifest.py: fails if anything other than the expected additions differs.
+usage: python3 -I manifest_diff.py <original> <new>"""
 import sys
 
 ADDED = {'/usr/bin/hibyui': ('0o100755', '0', '0'), '/usr/bin/keyheld': ('0o100755', '0', '0'),
          '/ui_data/player': ('0o100755', '0', '0'), '/ui_data/authorized_keys': ('0o100600', '0', '0'),
          '/var/empty': ('0o40755', '0', '0')}
-OPTIONAL_DIRS = {'/ui_data', '/var/empty'}            # peuvent deja exister dans l'original
+OPTIONAL_DIRS = {'/ui_data', '/var/empty'}            # may already exist in the original
 
 def load(path):
     sb, files = {}, {}
@@ -16,7 +16,7 @@ def load(path):
             _, k, v = w.split(' ', 2)
             sb[k] = v
         elif w.startswith('F '):
-            head, tail = w[2:].split(' 0o', 1)          # le chemin peut contenir des espaces
+            head, tail = w[2:].split(' 0o', 1)          # the path may contain spaces
             f = ('0o' + tail).split(' ', 7)
             mode, uid, gid, size, nlink, xattr, mtime = f[:7]
             extra = f[7] if len(f) > 7 else ''
@@ -24,7 +24,7 @@ def load(path):
             files[head] = (mode, uid, gid, '' if isdir else size, '' if isdir else nlink, xattr, extra)
     return sb, files
 
-if '--sans-cle' in sys.argv[3:]:                          # image sans acces a distance : le fichier de cle ne doit pas y etre
+if '--sans-cle' in sys.argv[3:]:                          # image without remote access: the key file must not be in it
     del ADDED['/ui_data/authorized_keys']
 sb0, a = load(sys.argv[1])
 sb1, b = load(sys.argv[2])

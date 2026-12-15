@@ -1,4 +1,4 @@
-/* test_png.c : decodage PNG reduit ligne par ligne, compare a stb_image (make test-host) */
+/* test_png.c: reduced line by line PNG decoding, compared with stb_image (make test-host) */
 #include "../pngrow.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,7 +30,7 @@ int main(void)
             free(a);
             free(s);
         }
-        for (int r = 0; r < 300; r++) {                 /* fichiers abimes ou coupes : AddressSanitizer surveille */
+        for (int r = 0; r < 300; r++) {                 /* damaged or cut files: AddressSanitizer watches */
             size_t n = r % 4 ? len : (size_t)rand() % len + 1;
             uint8_t *m = malloc(n);
             int w, h;

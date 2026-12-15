@@ -1,4 +1,4 @@
-# M.U.S.E. (derive de Tierce CF) : binaire statique mips32r2 : make -j4
+# M.U.S.E. (derived from Tierce CF): static mips32r2 binary: make -j4
 CROSS  ?= mipsel-linux-gnu-
 CC      = $(CROSS)gcc
 LVDIR  ?= ../deps/lvgl
@@ -19,7 +19,7 @@ LVOBJ  := $(addprefix $(LVOUT)/,$(LVSRC:.c=.o))
 TASRC   = limits mixer mixer_hw pcm pcm_hw snd_card_plugin
 TAOBJ  := $(addprefix $(OUT)/ta/,$(addsuffix .o,$(TASRC)))
 FF      = ../deps/ffmpeg
-# bibliotheques : ../scripts/get_deps.sh
+# libraries: ../scripts/get_deps.sh
 TLS     = ../deps/mbedtls
 CABUNDLE ?= /etc/ssl/certs/ca-certificates.crt
 APPOBJ  = $(addprefix $(OUT)/,main.o ui.o theme.o themeuser.o lib.o cover.o audio.o sys.o dsp.o ffdec.o net.o bt.o btbus.o btcaps.o btlow.o jpg.o tjpgd.o fwupd.o web.o stream.o radio.o json.o browse.o netfile.o netcache.o jamendo.o jmdl.o dlna.o dac.o subsonic.o reach.o i18n.o wg.o wgapp.o tagutil.o lyrics.o volscale.o mp3idx.o hang.o pwrlog.o batgauge.o picfit.o pngrow.o)
@@ -36,7 +36,7 @@ $(OUT)/ta/%.o: $(TA)/src/%.c
 	@mkdir -p $(dir $@)
 	@$(CC) $(CFLAGS) -c $< -o $@
 
-# les fichiers JPEG viennent des albums : sur donnees abimees les calculs peuvent depasser l'entier, -fwrapv rend cela defini
+# JPEG files come from the albums: on damaged data the computations may overflow the integer, -fwrapv makes that defined
 $(OUT)/jpg.o $(OUT)/tjpgd.o: CFLAGS += -fwrapv
 
 $(OUT)/tjpgd.o: tjpgd/tjpgd.c tjpgd/tjpgd.h tjpgd/tjpgdcnf.h
@@ -59,11 +59,11 @@ hibyui: $(LVOBJ) $(TAOBJ) $(APPOBJ) $(WGOBJ)
 clean:
 	rm -rf $(OUT) hibyui
 
-# banc du lecteur en ligne, a lancer sur l'appareil
+# test bench of the online player, to run on the device
 test_netfile: tools/test_netfile.c $(OUT)/netfile.o $(OUT)/netcache.o $(OUT)/ffdec.o $(OUT)/jamendo.o $(OUT)/web.o $(OUT)/json.o $(OUT)/subsonic.o $(OUT)/fwupd.o
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $(OUT)/$@ $^ -L$(FF)/lib -lavformat -lavcodec -lswresample -lavutil -L$(TLS)/library -lmbedtls -lmbedx509 -lmbedcrypto -lm
 
-# tests hote (sans LVGL ni FFmpeg) : analyseur de paroles, echelle de volume, saut dans un MP3, journal d'energie, moteur audio sur carte son simulee
+# host tests (without LVGL or FFmpeg): lyrics parser, volume scale, seeking in an MP3, power log, audio engine on a simulated sound card
 test-host:
 	@mkdir -p $(OUT)/host
 	gcc -std=gnu11 -O1 -g -Wall -Wextra -Wno-unused-parameter -fsanitize=address,undefined -I. \
@@ -81,13 +81,13 @@ test-host:
 	gcc -std=gnu11 -O1 -g -w -pthread -fsanitize=address,undefined -I. -I$(TA)/include -I$(FF)/include \
 	    tests/test_seek.c volscale.c -lm -o $(OUT)/host/test_seek && $(OUT)/host/test_seek
 
-# outil hote : releve des paroles lues par les lecteurs d'etiquettes (voir tests/lyrics_dump.c)
+# host tool: list of the lyrics read by the tag readers (see tests/lyrics_dump.c)
 lyrics-dump:
 	@mkdir -p $(OUT)/host
 	gcc -std=gnu11 -O1 -g -Wall -Wextra -Wno-unused-parameter -I. \
 	    tests/lyrics_dump.c lyrics.c tagutil.c -o $(OUT)/host/lyrics_dump
 
-# identifiant de construction : empreinte git (« + » : modifications non commitees) et date du dernier commit ; le fichier n'est reecrit que si son contenu change
+# build identifier: git hash ("+": uncommitted changes) and date of the last commit; the file is only rewritten when its content changes
 $(OUT)/version.h: FORCE
 	@mkdir -p $(OUT)
 	@h=$$(git -C .. rev-parse --short HEAD 2>/dev/null || echo inconnu); \
@@ -97,7 +97,7 @@ $(OUT)/version.h: FORCE
 	 [ "$$(cat $@ 2>/dev/null)" = "$$v" ] || printf '%s\n' "$$v" > $@
 FORCE:
 $(OUT)/main.o: splash.h $(OUT)/version.h
-# traductions : table generee depuis i18n/strings.txt (controle que tout texte marque a ses huit langues)
+# translations: table generated from i18n/strings.txt (checks that every marked text has its eight languages)
 i18n_data.h: i18n/strings.txt tools/gen_i18n.py $(wildcard *.c *.inc) themes.h
 	python3 -I tools/gen_i18n.py
 $(OUT)/i18n.o: i18n_data.h

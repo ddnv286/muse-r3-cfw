@@ -1,5 +1,5 @@
-/* bt.c : Bluetooth par les outils d'origine (bt-adapter, bt-device, bt-connect), une tache a la fois, en processus fils.
- * Les resultats passent par des fichiers JSON de /tmp (option -p des outils HiBy). Voir RAPPORT §27. */
+/* bt.c: Bluetooth through the original tools (bt-adapter, bt-device, bt-connect), one task at a time, in a child process.
+ * The results go through JSON files in /tmp (option -p of the HiBy tools). See RAPPORT §27. */
 #include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -30,15 +30,15 @@ static pid_t jpid;
 static double jt0;
 static int jkind, jwant_on;
 static int g_scanning, g_dirty, g_stale;
-static int g_boot;                      /* demarrage : en attente de la fin de /usr/bin/bt_init */
+static int g_boot;                      /* startup: waiting for the end of /usr/bin/bt_init */
 static double g_boot_t;
-#define BT_PREF DATA_DIR "/bt_on"       /* present : l'utilisateur a laisse le Bluetooth allume */
-static int g_pending;                    /* l'appareil demande est en train d'ouvrir son flux audio */
+#define BT_PREF DATA_DIR "/bt_on"       /* present: the user left Bluetooth on */
+static int g_pending;                    /* the requested device is opening its audio stream */
 static char jmac[18];
-/* rappel : apres l'allumage, si le dernier casque ne revient pas de lui-meme (il abandonne apres une longue coupure) */
+/* call back: after turning on, if the last headphones do not come back by themselves (they give up after a long cut) */
 #define BT_LAST DATA_DIR "/bt_last"
 static char g_last[18];
-static int g_recall;                     /* essais restants */
+static int g_recall;                     /* tries left */
 static double g_recall_t;
 static void last_load(void)
 {
@@ -55,7 +55,7 @@ static void last_set(const char *mac)
     FILE *f = fopen(BT_LAST, "w");
     if (f) { fprintf(f, "%s\n", mac); fclose(f); }
 }
-/* l'utilisateur agit : un rappel en cours lui cede la place */
+/* the user acts: a call back in progress gives way */
 static void recall_yield(void)
 {
     if (jpid > 0 && jkind == BTJ_RECALL) {
@@ -78,7 +78,7 @@ int bt_mac_ok(const char *m)
     return 1;
 }
 
-/* ------------------------------------------------------------- lecture du JSON des outils */
+/* ------------------------------------------------------------- reading the JSON of the tools */
 static char *slurp(const char *path)
 {
     FILE *f = fopen(path, "r");
@@ -90,7 +90,7 @@ static char *slurp(const char *path)
     fclose(f);
     return b;
 }
-/* valeur textuelle ou numerique de la cle k dans [o, e) ; renvoie 0 si absente */
+/* text or numeric value of key k in [o, e); returns 0 if missing */
 static int jget(const char *o, const char *e, const char *k, char *out, size_t cap)
 {
     char pat[32];
@@ -150,7 +150,7 @@ static int parse_devs(const char *path, rec_t *v, int max)
                     size_t ul = (size_t)(ue - u);
                     char *tmp = malloc(ul + 1);
                     if (tmp) { memcpy(tmp, u, ul); tmp[ul] = 0; r->sink = strstr(tmp, "AudioSink") != NULL; free(tmp); }
-                    if (!r->sink && ul < 16) r->sink = r->major == 4;       /* liste d'UUID vide (appareil pas encore interroge) : classe audio */
+                    if (!r->sink && ul < 16) r->sink = r->major == 4;       /* empty UUID list (device not queried yet): audio class */
                 } else r->sink = r->major == 4;
                 if (r->mac[0]) n++;
             }
@@ -171,7 +171,7 @@ static void parse_info(void)
     free(b);
 }
 
-static char fake_mac[18], fake_name[40];          /* banc d'essai (bt_debug_fake) : survit aux releves */
+static char fake_mac[18], fake_name[40];          /* test bench (bt_debug_fake): survives the status reads */
 static void refresh_lists(void)
 {
     nknown = parse_devs(F_LIST, known, BT_MAXD);
@@ -179,7 +179,7 @@ static void refresh_lists(void)
     char om[18], on[40];
     snprintf(om, sizeof om, "%s", st.cur_mac); snprintf(on, sizeof on, "%s", st.cur_name);
     st.cur_mac[0] = st.cur_name[0] = 0;
-    /* "Connected" ne dit que le lien radio : on ne retient un appareil que si son flux audio est etabli */
+    /* "Connected" only tells about the radio link: a device is only kept if its audio stream is established */
     g_pending = 0;
     for (int i = 0; i < nknown; i++) {
         if (!known[i].connected || !known[i].sink) continue;
@@ -193,7 +193,7 @@ static void refresh_lists(void)
     if (strcmp(om, st.cur_mac) || strcmp(on, st.cur_name)) g_dirty = 1;
 }
 
-/* ------------------------------------------------------------- taches */
+/* ------------------------------------------------------------- tasks */
 static pid_t spawn_sh(const char *cmd)
 {
     pid_t p = fork();
@@ -232,11 +232,11 @@ void bt_remember(int on)
     int fd = open(BT_PREF, O_WRONLY | O_CREAT, 0644);
     if (fd >= 0) close(fd);
 }
-/* /usr/bin/bt_init (lance par init) finit par eteindre l'adaptateur : on attend son temoin avant de le rallumer */
+/* /usr/bin/bt_init (started by init) ends by turning the adapter off: wait for its marker before turning it on again */
 static void boot_step(void)
 {
     if (!g_boot || jpid || (access("/tmp/bt_init_ok", F_OK) && mono() - g_boot_t < 30)) return;
-    if (st.state == BTS_NA) { probe(); g_boot = st.state != BTS_NA; return; }    /* hci0 arrive apres nous */
+    if (st.state == BTS_NA) { probe(); g_boot = st.state != BTS_NA; return; }    /* hci0 arrives after us */
     g_boot = 0;
     if (st.state == BTS_OFF && !access(BT_PREF, F_OK)) { L("bt : rallume comme avant l'arret"); bt_power(1); }
 }
@@ -276,7 +276,7 @@ int bt_power(int on)
     recall_yield();
     if (!on) g_recall = 0;
     jwant_on = on;
-    if (on) return run(BTJ_POWER, "bt-adapter --set Powered On; N=$(cat /usr/resource/bt_name 2>/dev/null); [ -n \"$N\" ] && bt-adapter --set Name \"$N\"; bt-adapter --set Pairable On; bt-adapter --set DiscoverType BR_EDR; bt-adapter --set DiscoverableTimeout 0; bt-adapter --set Discoverable On; " REFRESH);   /* visible tant que le Bluetooth est allume, comme /usr/bin/bt_enable d'origine : une voiture ou un telephone peut associer le R3 */
+    if (on) return run(BTJ_POWER, "bt-adapter --set Powered On; N=$(cat /usr/resource/bt_name 2>/dev/null); [ -n \"$N\" ] && bt-adapter --set Name \"$N\"; bt-adapter --set Pairable On; bt-adapter --set DiscoverType BR_EDR; bt-adapter --set DiscoverableTimeout 0; bt-adapter --set Discoverable On; " REFRESH);   /* visible as long as Bluetooth is on, like the original /usr/bin/bt_enable: a car or a phone can pair with the R3 */
     return run(BTJ_POWER, "bt-adapter --set Powered Off; " REFRESH);
 }
 int bt_scan(void)
@@ -322,7 +322,7 @@ int bt_forget(const char *mac)
 
 int bt_tick(void)
 {
-    if (btbus_watch_poll()) g_stale = 1;            /* un casque s'est connecte ou est parti, quel que soit l'ecran affiche */
+    if (btbus_watch_poll()) g_stale = 1;            /* headphones connected or left, whatever screen is shown */
     if (g_stale && !jpid && st.state != BTS_NA) { g_stale = 0; btbus_watch_start(); bt_refresh(); }
     boot_step();
     if (jpid > 0) {
@@ -343,7 +343,7 @@ int bt_tick(void)
             if (kind == BTJ_CONNECT) {
                 st.last_ok = 0;
                 for (int i = 0; i < nknown; i++) if (!strcmp(known[i].mac, jmac) && known[i].connected) st.last_ok = 1;
-                if (g_pending) st.last_ok = 1;              /* pas d'echec annonce : la suite arrivera par le bus */
+                if (g_pending) st.last_ok = 1;              /* no failure announced: the rest will come through the bus */
             }
             L("bt : tache %d terminee en %.1f s (ok=%d, adaptateur %s, connecte %s)", kind, mono() - jt0, st.last_ok, st.state == BTS_ON ? "on" : "off", st.cur_mac[0] ? "oui" : "non");
             if (kind == BTJ_POWER && st.state == BTS_OFF) { nseen = 0; st.cur_mac[0] = st.cur_name[0] = 0; }
@@ -354,7 +354,7 @@ int bt_tick(void)
         }
     }
     if (g_recall && !jpid && st.state == BTS_ON && mono() >= g_recall_t) {
-        int ok = 0;                                  /* toujours associe et sortie audio ? */
+        int ok = 0;                                  /* still paired and an audio output? */
         for (int i = 0; i < nknown; i++) if (!strcmp(known[i].mac, g_last) && known[i].paired && known[i].sink) ok = 1;
         if (st.cur_mac[0] || !ok) g_recall = 0;
         else {
@@ -366,13 +366,13 @@ int bt_tick(void)
             run(BTJ_RECALL, c);
         }
     }
-    btcaps_want(st.state == BTS_ON ? st.cur_mac : "");      /* codecs du casque connecte, lus une fois dans un fil */
+    btcaps_want(st.state == BTS_ON ? st.cur_mac : "");      /* codecs of the connected headphones, read once in a thread */
     int d = g_dirty;
     g_dirty = 0;
     return d;
 }
 
-/* ------------------------------------------------------------- liste pour l'interface */
+/* ------------------------------------------------------------- list for the interface */
 static int cmp_dev(const void *a, const void *b)
 {
     const bdev_t *x = a, *y = b;
@@ -385,7 +385,7 @@ int bt_list(bdev_t *v, int max)
 {
     int n = 0;
     for (int i = 0; i < nknown && n < max; i++) {
-        if (!known[i].sink) continue;                       /* telephones / TV : pas une sortie audio */
+        if (!known[i].sink) continue;                       /* phones / TVs: not an audio output */
         bdev_t *d = &v[n++];
         memset(d, 0, sizeof *d);
         snprintf(d->mac, sizeof d->mac, "%s", known[i].mac); snprintf(d->name, sizeof d->name, "%s", known[i].name);

@@ -1,4 +1,4 @@
-/* banc du tunnel : test_wg <conf> <hote> <port> <chemin> [fois] [etat] ; n'affiche ni cle ni adresse du serveur WireGuard */
+/* test bench of the tunnel: test_wg <conf> <host> <port> <path> [times] [state]; shows neither key nor address of the WireGuard server */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -30,7 +30,7 @@ int main(int argc, char **argv)
         printf("connexion %d : ouverte en %.2f s ; %s ; %ld octets en %.2f s (%.0f ko/s)\n", k, t1 - t0, first, total, t2 - t1,
                total / 1024.0 / (t2 - t1 > 0.001 ? t2 - t1 : 0.001));
         close(fd);
-        if (getenv("WG_BASCULE")) {                 /* coupe et rallume entre deux connexions, comme le reglage */
+        if (getenv("WG_BASCULE")) {                 /* turns off and on again between two connections, like the setting */
             wg_stop(); sleep(1);
             if (wg_start(argv[1], argc > 6 ? argv[6] : NULL)) { printf("relance ratee\n"); return 1; }
         }

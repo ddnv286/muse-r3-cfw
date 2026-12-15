@@ -1,5 +1,5 @@
-/* keyheld <code> [fenetre_ms] : sortie 0 si la touche evdev <code> est enfoncee a un instant de la fenetre, 1 sinon, 2 erreur.
- * Interroge EVIOCGKEY sur /dev/input/event0..9 (aucune ecriture). KEY_PREVIOUSSONG = 165. */
+/* keyheld <code> [window_ms]: exit 0 if the evdev key <code> is down at some point in the window, 1 otherwise, 2 error.
+ * Queries EVIOCGKEY on /dev/input/event0..9 (no write). KEY_PREVIOUSSONG = 165. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

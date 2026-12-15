@@ -1,46 +1,46 @@
-/* ui_saver.inc : economiseur d'ecran, inclus par ui.c. Quand l'ecran allait s'eteindre (main.c), il montre a la place la pochette du
- * titre en cours ou les images de la carte, pendant sv_cfg.min minutes. C'est un ecran LVGL a part : les autres ecrans ne se
- * redessinent pas dessous. Glisser vers le haut revient a l'ecran d'avant, sans rien declencher.
- * Il sert aussi d'ecran de verrouillage : prepare quand l'ecran s'eteint (ui_saver_arm), il est deja la quand Power le rallume. */
+/* ui_saver.inc: screensaver, included by ui.c. When the screen was about to go off (main.c), it shows instead the cover of the
+ * current track or the pictures of the card, for sv_cfg.min minutes. It is a separate LVGL screen: the other screens are not
+ * redrawn underneath. Swiping up goes back to the previous screen, without triggering anything.
+ * It also serves as the lock screen: prepared when the screen goes off (ui_saver_arm), it is already there when Power turns it on. */
 #include <dirent.h>
 #include "picfit.h"
 
 #ifndef SV_ROOT
 #define SV_ROOT "/mnt/sd_0"
 #endif
-#define SV_MAX 300                      /* images lues dans le dossier */
-#define SV_SLIDE_MS 30000               /* duree d'une image quand elles defilent */
-#define SV_ART 360                      /* pochette bord a bord, texte dessous */
+#define SV_MAX 300                      /* pictures read in the folder */
+#define SV_SLIDE_MS 30000               /* duration of a picture when they rotate */
+#define SV_ART 360                      /* edge-to-edge cover, text below */
 static saver_cfg_t sv_cfg = {SV_OFF, 5, ""};
 static const int SV_MIN_STEPS[] = {1, 2, 5, 10, 30, 60};
 static const char *const SV_MODE_NAME[SV_N] = {N_("Désactivé"), N_("Pochette"), N_("Images")};
 
 static lv_obj_t *scr_sv, *sv_box, *sv_bar, *sv_clk, *sv_pct, *sv_bat, *sv_hint, *sv_img, *sv_ph, *sv_phic, *sv_phname, *sv_title, *sv_sub, *sv_prev;
 static lv_image_dsc_t sv_dsc;
-static uint16_t *sv_px;                 /* alloue a la premiere utilisation, puis garde */
-static int sv_on;                       /* 0 arrete, 1 attend sa premiere image (l'ecran d'avant reste), 2 affiche */
-static int sv_fail;                     /* aucune image lisible : la prochaine demande est refusee, l'ecran s'eteint */
-static int sv_mode;                     /* mode en cours (les reglages peuvent changer pendant ce temps) */
-static unsigned sv_req;                 /* grande image demandee ; 0 : aucune */
-static char (*sv_name)[160];            /* noms des images, tries */
+static uint16_t *sv_px;                 /* allocated at the first use, then kept */
+static int sv_on;                       /* 0 stopped, 1 waiting for its first picture (the previous screen stays), 2 shown */
+static int sv_fail;                     /* no readable picture: the next request is refused, the screen goes off */
+static int sv_mode;                     /* current mode (the settings may change in the meantime) */
+static unsigned sv_req;                 /* large picture requested; 0: none */
+static char (*sv_name)[160];            /* names of the pictures, sorted */
 static int sv_nname, sv_at = -1, sv_bad;
 static char sv_dir[64];
 static uint32_t sv_shown_t;
 static char sv_key[400]; static int sv_kradio; static unsigned sv_crev; static int sv_had;
-static int sv_has;                      /* sv_px contient une image du dossier : sv_hname, datee sv_htime */
+static int sv_has;                      /* sv_px holds a picture of the folder: sv_hname, dated sv_htime */
 static char sv_hname[160]; static time_t sv_htime;
-/* pochette : ce qui est a l'ecran reste en place jusqu'a ce que la suite soit prete */
-static int sv_done, sv_txt, sv_now;     /* image / texte du titre en cours deja poses ; sv_now : ne rien attendre */
-static int sv_big;                      /* l'image d'origine (nette) est affichee */
-static uint32_t sv_t0, sv_hash;         /* debut du titre ; empreinte de la petite pochette affichee, 0 : aucune */
+/* cover: what is on the screen stays in place until what follows is ready */
+static int sv_done, sv_txt, sv_now;     /* picture / text of the current track already set; sv_now: wait for nothing */
+static int sv_big;                      /* the original (sharp) picture is shown */
+static uint32_t sv_t0, sv_hash;         /* start of the track; fingerprint of the small cover shown, 0: none */
 static lv_timer_t *sv_hint_tmr;
-#define SV_TXT_MS 400                   /* attente maximale du texte, puis de l'image */
+#define SV_TXT_MS 400                   /* longest wait for the text, then for the picture */
 #define SV_ART_MS 1500
 
 saver_cfg_t *ui_saver_cfg(void) { return &sv_cfg; }
 static const char *sv_mode_label(void) { return tr(SV_MODE_NAME[sv_cfg.mode]); }
 
-/* ---------------------------------------------------------------------- dossier */
+/* ---------------------------------------------------------------------- folder */
 static int sv_is_image(const char *n)
 {
     const char *e = strrchr(n, '.');
@@ -65,7 +65,7 @@ static void sv_scan(void)
 }
 static int sv_find(const char *n) { for (int i = 0; n[0] && i < sv_nname; i++) if (!strcmp(sv_name[i], n)) return i; return -1; }
 
-/* ---------------------------------------------------------------------- affichage */
+/* ---------------------------------------------------------------------- display */
 static void sv_set_img(int h)
 {
     sv_dsc.header.h = (uint32_t)h;
@@ -114,7 +114,7 @@ static time_t sv_mtime(int i)
     snprintf(p, sizeof p, "%s/%s", sv_dir, sv_name[i]);
     return stat(p, &st) ? 0 : st.st_mtime;
 }
-static void sv_next(void)                          /* demande l'image suivante (ou l'image choisie) */
+static void sv_next(void)                          /* requests the next picture (or the chosen one) */
 {
     char p[256];
     int one = sv_find(sv_cfg.file);
@@ -131,12 +131,12 @@ static void sv_tick_images(void)
     int r = big_take(sv_req, sv_px, BIG_W * BIG_H * 2);
     if (!r) return;
     sv_req = 0;
-    if (r < 0) {                                   /* illisible : la suivante ; si toutes le sont, on s'arrete la */
+    if (r < 0) {                                   /* unreadable: the next one; if they all are, stop there */
         int n = sv_find(sv_cfg.file) >= 0 ? 1 : sv_nname;
         if (++sv_bad < n) { sv_next(); return; }
         sv_bad = 0;
         if (sv_on == 1) { sv_on = 0; sv_fail = 1; if (lv_screen_active() == scr_svs) ui_toast(tr("Image illisible")); }
-        else if (!sv_has) ui_saver_stop();         /* verrouillage reste noir : rien a montrer */
+        else if (!sv_has) ui_saver_stop();         /* lock screen left black: nothing to show */
         else sv_shown_t = lv_tick_get();
         return;
     }
@@ -149,8 +149,8 @@ static void sv_tick_images(void)
     vis(sv_img, 1);
     sv_show();
 }
-/* pochette : la petite (cache) est agrandie des qu'elle est prete ; pour un fichier local, l'image d'origine la remplace ensuite.
- * Au changement de titre, l'ancienne reste affichee en attendant ; meme album : rien ne bouge, seul le texte change. */
+/* cover: the small one (cache) is enlarged as soon as it is ready; for a local file, the original picture then replaces it.
+ * At a track change, the old one stays shown in the meantime; same album: nothing moves, only the text changes. */
 static void sv_put_small(int small)
 {
     uint32_t h = 0;
@@ -164,7 +164,7 @@ static void sv_put_small(int small)
     if (sv_done && h == sv_hash) return;
     int same = h && h == sv_hash;
     sv_done = 1;
-    if (!same) {                                   /* autre pochette */
+    if (!same) {                                   /* another cover */
         sv_hash = h;
         sv_big = 0;
         sv_has = 0;
@@ -173,7 +173,7 @@ static void sv_put_small(int small)
         else if (sv_req) { big_cancel(); sv_req = 0; }
     }
     vis(sv_img, small);
-    lv_obj_set_style_bg_color(sv_ph, lv_obj_get_style_bg_color(n_ph, 0), 0);      /* sans pochette : meme fond que dans la vue de lecture */
+    lv_obj_set_style_bg_color(sv_ph, lv_obj_get_style_bg_color(n_ph, 0), 0);      /* without a cover: same background as in the player view */
     vis(sv_phic, !cur.radio);
     set_txt(sv_phname, cur.radio ? lv_label_get_text(n_phname) : "");
 }
@@ -189,9 +189,9 @@ static void sv_tick_cover(void)
     int mine = !strcmp(cover_for, cur.path), small = mine && !lv_obj_has_flag(n_img, LV_OBJ_FLAG_HIDDEN);
     int known = small || (mine && !cover_wait) || sv_now;
     if (!sv_txt && (known || el >= SV_TXT_MS)) sv_txt = 1;
-    if (sv_txt) { set_txt(sv_title, cur.title[0] ? cur.title : "-"); set_txt(sv_sub, cur.artist); }      /* suit aussi le titre d'une radio */
+    if (sv_txt) { set_txt(sv_title, cur.title[0] ? cur.title : "-"); set_txt(sv_sub, cur.artist); }      /* also follows the title of a radio */
     if (sv_done ? sv_crev != cover_rev || small != sv_had : known || el >= SV_ART_MS) {
-        if (sv_done && !small && sv_big) sv_had = small;       /* l'image nette suffit */
+        if (sv_done && !small && sv_big) sv_had = small;       /* the sharp picture is enough */
         else sv_put_small(small);
     }
     if (sv_done && sv_req) {
@@ -206,10 +206,10 @@ static void sv_tick(void)
     if (sv_mode == SV_COVER) sv_tick_cover(); else sv_tick_images();
 }
 
-/* ---------------------------------------------------------------------- commandes (main.c) */
+/* ---------------------------------------------------------------------- commands (main.c) */
 int ui_saver_on(void) { return sv_on; }
 static int sv_is_on(void) { return sv_on && app_screen_on(); }
-static int sv_one_ready(void)                       /* l'image choisie est deja en memoire */
+static int sv_one_ready(void)                       /* the chosen picture is already in memory */
 {
     int i = sv_find(sv_cfg.file);
     return i >= 0 && sv_has && !strcmp(sv_hname, sv_name[i]) && sv_htime == sv_mtime(i);
@@ -220,17 +220,17 @@ int ui_saver_start(void)
     if (sv_on) return 1;
     if (sv_fail) { sv_fail = 0; return 0; }
     if (sv_cfg.mode == SV_OFF || a == scr_usb || a == scr_dac) return 0;
-    if (sv_cfg.mode == SV_COVER && !cur.path[0] && !cur.radio) return 0;       /* rien en lecture */
+    if (sv_cfg.mode == SV_COVER && !cur.path[0] && !cur.radio) return 0;       /* nothing playing */
     if (!sv_px && !(sv_px = malloc(BIG_W * BIG_H * 2))) return 0;
     sv_mode = sv_cfg.mode;
     sv_req = 0;
     if (sv_mode == SV_COVER) {
         sv_on = 1;
-        sv_key[0] = 1; sv_key[1] = 0;              /* aucun titre n'a cette cle : tout est a refaire */
+        sv_key[0] = 1; sv_key[1] = 0;              /* no track has this key: everything has to be done again */
         sv_had = -1;
         sv_hash = 0;
         sv_big = 0;
-        sv_now = 1;                                /* rien a l'ecran a garder */
+        sv_now = 1;                                /* nothing on the screen to keep */
         sv_tick();
         sv_now = 0;
         sv_show();
@@ -245,7 +245,7 @@ int ui_saver_start(void)
     else sv_next();
     return 1;
 }
-/* l'ecran vient de s'eteindre : prepare ce que Power montrera en le rallumant */
+/* the screen has just gone off: prepares what Power will show when turning it on */
 void ui_saver_arm(void)
 {
     if (sv_on == 2 && (lv_screen_active() != scr_sv || sv_cfg.mode != sv_mode)) ui_saver_stop();
@@ -255,20 +255,20 @@ void ui_saver_arm(void)
     vis(sv_hint, 0);
     if (sv_mode == SV_IMAGES && !sv_req && sv_nname > 1 && sv_find(sv_cfg.file) < 0 && lv_tick_elaps(sv_shown_t) >= 10000) sv_next();
 }
-/* Power rallume l'ecran : 1 si l'ecran de verrouillage est en place, 0 : rien a montrer, ecran d'avant */
+/* Power turns the screen on: 1 if the lock screen is in place, 0: nothing to show, previous screen */
 int ui_saver_lock(void)
 {
     sv_bar_refresh();                              /* before the backlight: never an old time */
     if (sv_on == 2 && lv_screen_active() != scr_sv) { ui_saver_stop(); return 0; }
     if (!sv_on && !ui_saver_start()) return 0;
-    if (sv_on == 1) {                              /* image pas encore lue : la precedente, sinon fond uni */
+    if (sv_on == 1) {                              /* picture not read yet: the previous one, otherwise a plain background */
         if (sv_has) sv_set_img(BIG_H);
         vis(sv_img, sv_has);
         sv_show();
     } else sv_tick();
     return 1;
 }
-/* doigt sur l'economiseur : l'image suit vers le haut. Renvoie 1 quand le geste l'a ouvert */
+/* finger on the screensaver: the picture follows it up. Returns 1 when the gesture has opened it */
 int ui_saver_drag(int dx, int dy, int up)
 {
     if (sv_on != 2) return 0;
@@ -288,7 +288,7 @@ int ui_saver_stop(void)
     if (sv_req) { big_cancel(); sv_req = 0; }
     if (was < 2) return 0;
     vis(sb_bg, 1);
-    if (lv_screen_active() != scr_sv) return 1;    /* un autre ecran a deja pris la place */
+    if (lv_screen_active() != scr_sv) return 1;    /* another screen has already taken its place */
     lv_screen_load(sv_prev);
     screen_shown(sv_prev);
     return 1;
@@ -323,7 +323,7 @@ static void build_saver(void)
     lv_timer_pause(sv_hint_tmr);
 }
 
-/* ---------------------------------------------------------------------- reglages */
+/* ---------------------------------------------------------------------- settings */
 static lv_obj_t *scr_svs, *scr_svl, *svs_chk[SV_N], *svs_min, *svs_file;
 static vlist_t vsv;
 static void svs_refresh(void)

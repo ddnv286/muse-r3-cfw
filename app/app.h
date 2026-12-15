@@ -1,68 +1,68 @@
-/* app.h : interfaces communes de l'application V1 (HiBy R3) */
+/* app.h: shared interfaces of the V1 application (HiBy R3) */
 #ifndef APP_H
 #define APP_H
 #include <stdint.h>
 #include <time.h>
 #include <stddef.h>
 
-#define DATA_DIR  "/data/hibyui"        /* index, pochettes, reglages : seul endroit d'ecriture (avec /tmp) */
+#define DATA_DIR  "/data/hibyui"        /* index, covers, settings: the only place written to (with /tmp) */
 #define INDEX_FILE DATA_DIR "/index.bin"
 #define BAT_FILE   DATA_DIR "/battery.pct"
 #define COVER_DIR  DATA_DIR "/cov"
 #define THUMB_DIR  DATA_DIR "/th"
-#define TH_PX      52                    /* miniature de liste : 52x52 RGB565 (5,4 Ko), reduite a 40 a l'affichage si besoin */
+#define TH_PX      52                    /* list thumbnail: 52x52 RGB565 (5.4 KB), reduced to 40 on display when needed */
 #define MAX_THUMBS 400
-/* identite : M.U.S.E. est un derive personnel de Tierce CF (kjostuff). Trois numeros distincts : version de M.U.S.E.
- * (MAJEUR.MINEUR.CORRECTIF), numero de construction (suite des images essayees sur l'appareil) et version de Tierce CF
- * dont le code est issu. Les chemins (/data/hibyui, /usr/bin/hibyui) et l'etiquette « #TIERCE: » des playlists gardent
- * leur nom : les changer perdrait les reglages et les playlists existantes. */
+/* identity: M.U.S.E. is a personal derivative of Tierce CF (kjostuff). Three separate numbers: M.U.S.E. version
+ * (MAJOR.MINOR.PATCH), build number (sequence of the images tried on the device) and version of the Tierce CF
+ * the code comes from. The paths (/data/hibyui, /usr/bin/hibyui) and the "#TIERCE:" tag of the playlists keep
+ * their names: changing them would lose the existing settings and playlists. */
 #define HIBYUI_NAME    "M.U.S.E."
 #define HIBYUI_VERSION "0.2.0"
 #define HIBYUI_BUILD_NO "007"
 #define HIBYUI_UPSTREAM "Tierce CF 3.9.0"
-#define COVER_PX   248                   /* pochette en cache : 248x248 RGB565 (123 Ko) */
+#define COVER_PX   248                   /* cached cover: 248x248 RGB565 (123 KB) */
 
 void L(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 double mono(void);
 
-/* ================================================================ bibliotheque */
+/* ================================================================ library */
 enum { FMT_NONE = 0, FMT_FLAC = 1, FMT_MP3 = 2, FMT_WAV = 3,
-       FMT_ALAC = 4, FMT_AAC = 5, FMT_VORBIS = 6, FMT_OPUS = 7, FMT_WMA = 8, FMT_APE = 9, FMT_AIFF = 10, FMT_DSD = 11 };   /* 4..11 : FFmpeg (ffdec.c) */
-int fmt_by_ext(const char *name);          /* FMT_* d'apres l'extension (FMT_AAC = « a decider par la sonde » pour m4a/mp4) ; 0 si inconnue */
-int fmt_is_ff(int fmt);                    /* 1 : decode par FFmpeg */
+       FMT_ALAC = 4, FMT_AAC = 5, FMT_VORBIS = 6, FMT_OPUS = 7, FMT_WMA = 8, FMT_APE = 9, FMT_AIFF = 10, FMT_DSD = 11 };   /* 4..11: FFmpeg (ffdec.c) */
+int fmt_by_ext(const char *name);          /* FMT_* from the extension (FMT_AAC = "to be decided by the probe" for m4a/mp4); 0 if unknown */
+int fmt_is_ff(int fmt);                    /* 1: decoded by FFmpeg */
 
 typedef struct {
-    uint32_t path, title, artist, album, aartist, genre; /* offsets dans pool (0 = chaine vide) */
+    uint32_t path, title, artist, album, aartist, genre; /* offsets in pool (0 = empty string) */
     uint32_t dir, dur_ms, rate, mtime, size;
     uint16_t trackno, disc, year;
     uint8_t fmt, bits, ch, pad;
 } track_t;
 
 typedef struct { uint32_t path, name; int32_t parent; } dir_t;
-typedef struct { uint32_t name; int a0, na, ntr; } art_t;               /* a0,na : plage dans albs */
-typedef struct { uint32_t name, artist; int t0, nt, multi; } alb_t;      /* t0,nt : plage dans alb_tracks ; multi : plusieurs disques */
-typedef struct { uint32_t name; int ga0, nga, ntr; } gen_t;               /* ga0,nga : plage dans galbs */
-typedef struct { uint32_t name, artist; int t0, nt, multi; } galb_t;      /* t0,nt : plage dans gen_tracks */
-typedef struct { int d0, nd, t0, nt, ntotal; } dv_t;                     /* plages dans dv_dirs / dv_trks */
+typedef struct { uint32_t name; int a0, na, ntr; } art_t;               /* a0,na: range in albs */
+typedef struct { uint32_t name, artist; int t0, nt, multi; } alb_t;      /* t0,nt: range in alb_tracks; multi: several discs */
+typedef struct { uint32_t name; int ga0, nga, ntr; } gen_t;               /* ga0,nga: range in galbs */
+typedef struct { uint32_t name, artist; int t0, nt, multi; } galb_t;      /* t0,nt: range in gen_tracks */
+typedef struct { int d0, nd, t0, nt, ntotal; } dv_t;                     /* ranges in dv_dirs / dv_trks */
 
 typedef struct lib {
     int refs;
     char *pool; size_t pool_n;
     track_t *tr; int ntr;
     dir_t *dirs; int ndirs;
-    /* vues derivees */
+    /* derived views */
     int *by_title;
     art_t *arts; int narts;
     alb_t *albs; int nalbs;
     int *alb_tracks;
     dv_t *dv; int *dv_dirs, *dv_trks;
     int nroots;
-    int *alb_sorted;                               /* albums tries par titre (vue « Albums ») */
-    gen_t *gens; int ngens;                        /* genres (vue « Genres ») */
+    int *alb_sorted;                               /* albums sorted by title ("Albums" view) */
+    gen_t *gens; int ngens;                        /* genres ("Genres" view) */
     galb_t *galbs; int ngalbs;
-    int *gen_tracks;                               /* pistes triees genre / artiste / album */
-    int *recent_add; int nrecent;                  /* derniers ajouts (mtime decroissant, <= 200) */
-    int *by_path;                                  /* pistes triees par chemin (recherche d'un chemin) */
+    int *gen_tracks;                               /* tracks sorted by genre / artist / album */
+    int *recent_add; int nrecent;                  /* recently added (decreasing mtime, <= 200) */
+    int *by_path;                                  /* tracks sorted by path (lookup of a path) */
 } lib_t;
 
 #define LS(l, off) ((l)->pool + (off))
@@ -72,229 +72,229 @@ void   lib_ref(lib_t *l);
 void   lib_unref(lib_t *l);
 const char *lib_basename(const char *p);
 
-/* analyse en arriere-plan (fil basse priorite) ; le resultat est publie si la bibliotheque a change */
+/* background scan (low priority thread); the result is published if the library changed */
 void   scan_start(const char **roots, int nroots, lib_t *old);
-int    scan_progress(int *done);                /* nb de fichiers examines ; *done=1 si termine */
-lib_t *scan_take_result(void);                   /* NULL si rien de nouveau ; l'appelant possede une ref */
+int    scan_progress(int *done);                /* number of files examined; *done=1 when finished */
+lib_t *scan_take_result(void);                   /* NULL if nothing new; the caller owns a ref */
 int    scan_event_fd(void);
 double scan_last_duration(void);
 
-uint32_t lib_sig(const lib_t *l);                /* empreinte (pool + nb de pistes) : valide un index de file sauvegarde */
-void   scan_abort(void);                         /* demande l'arret de l'analyse en cours (aucun resultat publie) */
+uint32_t lib_sig(const lib_t *l);                /* fingerprint (pool + number of tracks): validates a saved queue index */
+void   scan_abort(void);                         /* asks the running scan to stop (no result published) */
 int    scan_busy(void);
-int  fold_cmp(const char *a, const char *b);     /* comparaison insensible a la casse/accents */
-void lib_set_skip_the(int on);                   /* ignorer « The » en tete des noms pour le tri (artistes, albums, titres) */
+int  fold_cmp(const char *a, const char *b);     /* comparison ignoring case and accents */
+void lib_set_skip_the(int on);                   /* ignore a leading "The" when sorting (artists, albums, titles) */
 int  lib_get_skip_the(void);
-void lib_rebuild_views(lib_t *l);                /* apres changement de l'option : thread UI seulement */
-int  lib_find_path(const lib_t *l, const char *path);   /* indice de piste ou -1 */
+void lib_rebuild_views(lib_t *l);                /* after a change of the option: UI thread only */
+int  lib_find_path(const lib_t *l, const char *path);   /* track index or -1 */
 
-/* Pistes en ligne (Jamendo). Elles vivent dans de petites bibliotheques « partielles » (ni vues ni dossiers), si bien que la
- * file d'attente les traite comme les autres. path = « jm:<numero> », genre = adresse de la pochette, aartist = adresse de la
- * page du titre (attribution), pad = drapeaux, mtime = numero d'album. */
-#define TRF_DL 1                                 /* l'artiste autorise le telechargement */
-#define TRF_STAR 2                               /* favori sur le serveur Navidrome */
-static inline int lib_is_online(const char *path) { return path[2] == ':' && ((path[0] == 'j' && path[1] == 'm') || (path[0] == 'a' && path[1] == 'u') || (path[0] == 'd' && path[1] == 'l') || (path[0] == 'n' && path[1] == 'v')); }   /* « jm: » Jamendo, « au: » Audius, « dl: » DLNA, « nv: » Navidrome */
+/* Online tracks (Jamendo). They live in small "partial" libraries (no views, no folders), so the
+ * queue handles them like the others. path = "jm:<number>", genre = address of the cover, aartist = address of the
+ * track page (attribution), pad = flags, mtime = album number. */
+#define TRF_DL 1                                 /* the artist allows the download */
+#define TRF_STAR 2                               /* favourite on the Navidrome server */
+static inline int lib_is_online(const char *path) { return path[2] == ':' && ((path[0] == 'j' && path[1] == 'm') || (path[0] == 'a' && path[1] == 'u') || (path[0] == 'd' && path[1] == 'l') || (path[0] == 'n' && path[1] == 'v')); }   /* "jm:" Jamendo, "au:" Audius, "dl:" DLNA, "nv:" Navidrome */
 typedef struct { const char *path, *title, *artist, *album, *cover, *page; uint32_t dur_ms, album_id; int trackno, year, flags; } otrack_t;
 lib_t *lib_online(const otrack_t *v, int n);
-/* telechargeable : Jamendo si l'artiste l'autorise ; un titre d'un serveur du reseau local toujours */
+/* downloadable: Jamendo if the artist allows it; a track from a server of the local network always is */
 static inline int trk_can_dl(const char *path, int flags) { return lib_is_online(path) && ((flags & TRF_DL) || path[0] == 'd'); }
-/* bibliotheque partielle : les pistes ia[] de a, puis les pistes ib[] de b, copiees dans cet ordre (indices 0..na+nb-1) */
+/* partial library: the tracks ia[] of a, then the tracks ib[] of b, copied in that order (indexes 0..na+nb-1) */
 lib_t *lib_compose(const lib_t *a, const int *ia, int na, const lib_t *b, const int *ib, int nb);
-/* File de lecture en texte (chemins, et fiches des titres en ligne) : elle survit a un changement d'index et au Jamendo.
- * qtext_load rend la bibliotheque a employer (une reference a rendre), les indices et rangs, et la nouvelle place de
- * *qpos ; NULL si le titre en cours (cur) n'y est pas. */
+/* Play queue as text (paths, and records of the online tracks): it survives an index change and works with Jamendo.
+ * qtext_load returns the library to use (a reference to release), the indexes and ranks, and the new place of
+ * *qpos; NULL if the current track (cur) is not in it. */
 int    qtext_save(const char *file, const lib_t *l, const int *idx, const int *rank, int n);
 lib_t *qtext_load(const char *file, lib_t *main, const char *cur, int *qpos, int **idx, int **rank, int *n);
-int  lib_az_rank(const char *name);              /* 0 = chiffres, 1..26 = A..Z, 27 = autres ecritures */
-char lib_initial(const char *name);              /* 'A'..'Z' ou '#', selon la cle de tri */
+int  lib_az_rank(const char *name);              /* 0 = digits, 1..26 = A..Z, 27 = other scripts */
+char lib_initial(const char *name);              /* 'A'..'Z' or '#', depending on the sort key */
 
-/* recherche : mots separes par des espaces, tous requis ; casse et accents ignores ; debuts de mot d'abord */
+/* search: words separated by spaces, all required; case and accents ignored; word starts first */
 #define SEARCH_MAX_ART 30
 #define SEARCH_MAX_ALB 50
 #define SEARCH_MAX_TRK 200
 typedef struct { int *art, *alb, *trk; int nart, nalb, ntrk, ntrk_total; } search_t;
 void lib_search(const lib_t *l, const char *query, search_t *r);
-int  lib_match(const char *query, const char *a, const char *b);   /* 1 : tous les mots de la requete se trouvent dans a (et b) ; casse et accents ignores */
+int  lib_match(const char *query, const char *a, const char *b);   /* 1: every word of the query is found in a (and b); case and accents ignored */
 void search_free(search_t *r);
 
-/* playlists M3U/M3U8 (lecture) et historique des titres joues */
+/* M3U/M3U8 playlists (reading) and history of the played tracks */
 typedef struct { char name[96], path[320]; int n; } pl_info_t;
-int  pl_list(const lib_t *l, const char *dir, pl_info_t **out);          /* malloc ; renvoie le nombre, tri par nom */
-/* Une playlist peut aussi garder des titres de serveurs (Navidrome « nv: », DLNA « dl: ») : une ligne « #TIERCE: » porte leurs
- * informations, la ligne suivante leur chemin ; un autre lecteur ignore ces entrees. `card` donne la copie telechargee d'un titre. */
+int  pl_list(const lib_t *l, const char *dir, pl_info_t **out);          /* malloc; returns the count, sorted by name */
+/* A playlist may also hold server tracks (Navidrome "nv:", DLNA "dl:"): a "#TIERCE:" line carries their
+ * information, the next line their path; another player ignores these entries. `card` gives the downloaded copy of a track. */
 typedef int (*pl_card_t)(const otrack_t *o, char *out, size_t n);
-/* contenu d'une playlist : bibliotheque a employer (une reference a rendre ; `main` si tout est sur la carte), indices (malloc), *n */
+/* content of a playlist: library to use (a reference to release; `main` if everything is on the card), indexes (malloc), *n */
 lib_t *pl_load_lib(lib_t *main, const char *plpath, pl_card_t card, int **idx, int *n);
-int  pl_find(const lib_t *main, const char *plpath, const char *trkpath, pl_card_t card);   /* position affichee du titre, ou -1 */
-int  pl_net_of(const lib_t *main, const char *plpath, int k, char *out, size_t n);   /* chemin « nv: »/« dl: » de l'entree k : 0 si c'en est une */
+int  pl_find(const lib_t *main, const char *plpath, const char *trkpath, pl_card_t card);   /* displayed position of the track, or -1 */
+int  pl_net_of(const lib_t *main, const char *plpath, int k, char *out, size_t n);   /* "nv:"/"dl:" path of entry k: 0 if it is one */
 int  pl_missing(const lib_t *main, const char *plpath, const lib_t *l, const int *idx, int n, pl_card_t card, int *out);
-int  pl_eligible(const lib_t *l, const int *idx, int n);                  /* titres qui peuvent aller dans une playlist */
-int  pl_create(const char *dir, const char *name, char *outpath, size_t n);   /* cree <dir>/<nom>.m3u8 vide (dossier cree au besoin) ; 0 ok */
-int  pl_append(const lib_t *l, const char *plpath, const int *idx, int n);    /* ajoute des pistes (chemin relatif si possible + #EXTINF) */
-int  pl_remove(const lib_t *l, const char *plpath, int k);                    /* k = position dans la liste affichee (pistes resolues) */
+int  pl_eligible(const lib_t *l, const int *idx, int n);                  /* tracks that may go into a playlist */
+int  pl_create(const char *dir, const char *name, char *outpath, size_t n);   /* creates an empty <dir>/<name>.m3u8 (folder created if needed); 0 ok */
+int  pl_append(const lib_t *l, const char *plpath, const int *idx, int n);    /* adds tracks (relative path when possible + #EXTINF) */
+int  pl_remove(const lib_t *l, const char *plpath, int k);                    /* k = position in the displayed list (resolved tracks) */
 int  pl_move(const lib_t *l, const char *plpath, int from, int to);
-int  pl_rename(const char *plpath, const char *newname, char *outpath, size_t n);   /* 0 ok, -2 nom deja pris */
+int  pl_rename(const char *plpath, const char *newname, char *outpath, size_t n);   /* 0 ok, -2 name already taken */
 int  pl_delete(const char *plpath);
 void rec_load(void);
-void rec_push(const char *path);                /* titre en cours de lecture : tete de liste (50 max), ecrit DATA_DIR/history */
-int  rec_resolve(const lib_t *l, int **idx);    /* indices de pistes connues, du plus recent au plus ancien (malloc) */
+void rec_push(const char *path);                /* track being played: head of the list (50 max), writes DATA_DIR/history */
+int  rec_resolve(const lib_t *l, int **idx);    /* indexes of known tracks, most recent first (malloc) */
 
-/* ================================================================== pochettes */
-/* demande asynchrone : decode/reduit puis ecrit COVER_DIR/<cle>.rgb ; notifie cover_event_fd() */
+/* ================================================================== covers */
+/* asynchronous request: decodes/reduces then writes COVER_DIR/<key>.rgb; notifies cover_event_fd() */
 void cover_request(const char *track_path, const char *album, const char *artist);
 void cover_cache_name(const char *track_path, const char *album, const char *artist, char *out, size_t n);
-void cover_used(const char *cache, time_t mtime); /* pochette en cache affichee : elle sera effacee apres les autres */
-void cover_set_max(int mb);                      /* taille maximale du cache de pochettes (Mo) */
-void cover_clear(void);                          /* vide le cache de pochettes et de miniatures */
-void cover_quiesce(int on);                      /* on=1 : refuse les demandes et attend la fin du decodage en cours */
+void cover_used(const char *cache, time_t mtime); /* cached cover shown: it will be deleted after the others */
+void cover_set_max(int mb);                      /* maximum size of the cover cache (MB) */
+void cover_clear(void);                          /* empties the cache of covers and thumbnails */
+void cover_quiesce(int on);                      /* on=1: refuses requests and waits for the end of the current decoding */
 int  cover_event_fd(void);
-/* cover_drain_events : bit 0 = pochette courante prete, bit 1 = miniature de liste prete, bit 2 = grande image finie */
+/* cover_drain_events: bit 0 = current cover ready, bit 1 = list thumbnail ready, bit 2 = large picture finished */
 int  cover_drain_events(void);
-int  cover_thumb(const char *track_path, const char *album, const char *artist, uint16_t *dst);   /* 1 : dst rempli ; 0 : en cours ; -1 : sans pochette */
-/* grande image (economiseur d'ecran), RGB565 : art=0 : fichier JPG / PNG mis a la taille de l'ecran (BIG_W x BIG_H) ; art=1 : pochette du
- * titre local `path`, BIG_W x BIG_W. Une seule a la fois : une nouvelle demande remplace la precedente. */
+int  cover_thumb(const char *track_path, const char *album, const char *artist, uint16_t *dst);   /* 1: dst filled; 0: in progress; -1: no cover */
+/* large picture (screensaver), RGB565: art=0: JPG / PNG file scaled to the screen (BIG_W x BIG_H); art=1: cover of the
+ * local track `path`, BIG_W x BIG_W. Only one at a time: a new request replaces the previous one. */
 #define BIG_W 360
 #define BIG_H 480
 unsigned big_request(int art, const char *path);
-int  big_take(unsigned id, uint16_t *dst, size_t bytes);      /* 1 : copiee ; 0 : en cours ; -1 : illisible ou remplacee */
+int  big_take(unsigned id, uint16_t *dst, size_t bytes);      /* 1: copied; 0: in progress; -1: unreadable or replaced */
 void big_cancel(void);
-uint16_t *cover_decode(const uint8_t *img, size_t len, int px);     /* JPEG/PNG -> carre px x px RGB565 (malloc) ou NULL */
+uint16_t *cover_decode(const uint8_t *img, size_t len, int px);     /* JPEG/PNG -> square px x px RGB565 (malloc) or NULL */
 
 /* ===================================================================== audio */
 enum { AS_IDLE = 0, AS_PLAYING = 1, AS_PAUSED = 2 };
 typedef struct {
     int state, qpos, qlen;
     uint32_t pos_ms, dur_ms;
-    int att, att_cap;               /* attenuation 255 = silence ; plafond = valeur minimale autorisee */
+    int att, att_cap;               /* attenuation 255 = silence; cap = smallest allowed value */
     uint32_t rate; int bits;
-    int fmt;                        /* FMT_* de la piste en cours */
-    float rg_db;                    /* gain ReplayGain applique (dB), 0 si neutre */
-    unsigned xruns, rev;            /* rev augmente a chaque changement structurel */
-    int shuffle, repeat;            /* repeat : 0 non, 1 tout, 2 piste */
-    int locked;                     /* 1 = lecture interdite (mode stockage USB) */
-    int bt;                         /* 1 = sortie Bluetooth */
-    int outm;                       /* AOUT_* : casque, ligne, coaxial */
-    int radio;                      /* station en cours + 1 (0 : musique locale) ; radio.h */
-    int rstate, rqual;              /* SS_* (stream.h) et niveau de qualite en service */
-    int rsong;                      /* radio : 0 pas de titre, 1 « artiste » et « titre », 2 titre seul */
-    char art[160];                  /* radio : adresse de la pochette du titre */
-    double sleep_at;                /* minuterie de sommeil : echeance (horloge de mono()), 0 si aucune */
+    int fmt;                        /* FMT_* of the current track */
+    float rg_db;                    /* applied ReplayGain gain (dB), 0 if neutral */
+    unsigned xruns, rev;            /* rev increases at each structural change */
+    int shuffle, repeat;            /* repeat: 0 no, 1 all, 2 track */
+    int locked;                     /* 1 = playback forbidden (USB storage mode) */
+    int bt;                         /* 1 = Bluetooth output */
+    int outm;                       /* AOUT_*: headphones, line, coaxial */
+    int radio;                      /* current station + 1 (0: local music); radio.h */
+    int rstate, rqual;              /* SS_* (stream.h) and quality level in use */
+    int rsong;                      /* radio: 0 no title, 1 "artist" and "title", 2 title only */
+    char art[160];                  /* radio: address of the cover of the track */
+    double sleep_at;                /* sleep timer: deadline (clock of mono()), 0 if none */
     char title[160], artist[160], album[160], path[400];
     char err[96];
 } astatus_t;
 
-/* sorties filaires (jamais memorisees : retour au casque a chaque demarrage) */
+/* wired outputs (never remembered: back to headphones at each start) */
 enum { AOUT_PHONES, AOUT_LINE, AOUT_COAX };
 void audio_set_out(int m);
-int  audio_line_ready(void);         /* un cable est dans la prise 3,5 mm */
-int  audio_out_msg(void);            /* 1 ligne quittee (cable retire), 2 coaxial quitte (casque), 3 ligne quittee (Vol-) ; une fois */
-void audio_set_filter(int f);        /* 0 net, 1 doux, 2 phase minimale */
+int  audio_line_ready(void);         /* a cable is in the 3.5 mm jack */
+int  audio_out_msg(void);            /* 1 line left (cable removed), 2 coaxial left (headphones), 3 line left (Vol-); once */
+void audio_set_filter(int f);        /* 0 sharp, 1 slow, 2 minimum phase */
 int  audio_get_filter(void);
 int  audio_init(int start_att, int att_cap, int use_rt);
 void audio_shutdown(void);
-void audio_play_queue(lib_t *l, const int *idx, int n, int start);   /* copie idx, prend une ref sur l */
-void audio_set_rq(int mode);                  /* qualite des radios : 0 Max, 1 Haute, 2 Economie (a la prochaine mise en route d'une station) */
-void audio_play_station(int station);          /* radio en direct ; la file locale est conservee */
-void audio_radio_leave(void);                  /* retour a la file locale, en pause */
-void audio_set_timer(int seconds);             /* arret en fondu dans n secondes ; 0 : annule */
-void audio_queue_add(lib_t *l, const int *idx, int n, int next);   /* next=1 : apres la piste en cours, sinon en fin de file */
-void audio_queue_remove(int qpos);               /* seules les positions apres la piste en cours (et celle deja ouverte) */
+void audio_play_queue(lib_t *l, const int *idx, int n, int start);   /* copies idx, takes a ref on l */
+void audio_set_rq(int mode);                  /* radio quality: 0 Max, 1 High, 2 Saver (from the next time a station starts) */
+void audio_play_station(int station);          /* live radio; the local queue is kept */
+void audio_radio_leave(void);                  /* back to the local queue, paused */
+void audio_set_timer(int seconds);             /* stop with a fade in n seconds; 0: cancel */
+void audio_queue_add(lib_t *l, const int *idx, int n, int next);   /* next=1: after the current track, otherwise at the end of the queue */
+void audio_queue_remove(int qpos);               /* only the positions after the current track (and the one already open) */
 void audio_queue_move(int from, int to);
-void audio_queue_clear_next(void);               /* retire tout ce qui suit la piste en cours */
+void audio_queue_clear_next(void);               /* removes everything after the current track */
 void audio_toggle(void);
 void audio_pause(void);
 void audio_resume(void);
 void audio_stop(void);
 void audio_next(void);
 void audio_prev(void);
-void audio_jump(int qpos);                       /* joue la piste qpos de la file courante */
+void audio_jump(int qpos);                       /* plays track qpos of the current queue */
 void audio_seek_ms(uint32_t ms);
-void audio_vol_step(int steps);     /* +1 = plus fort (-2 d'attenuation) */
-void audio_set_gain(int g);          /* echelle de volume : VG_* (volscale.h) */
+void audio_vol_step(int steps);     /* +1 = louder (-2 of attenuation) */
+void audio_set_gain(int g);          /* volume scale: VG_* (volscale.h) */
 int  audio_get_gain(void);
-void audio_vol_set(int att);        /* attenuation absolue (bornee par le plafond et 255) */
+void audio_vol_set(int att);        /* absolute attenuation (bounded by the cap and 255) */
 void audio_get_status(astatus_t *s);
 void audio_set_shuffle(int on);
 void audio_set_repeat(int mode);
-void audio_set_cap(int cap);                     /* reglage explicite du plafond (attenuation minimale) */
-void audio_set_bt_low(int on);                   /* experimental : debit AAC reduit en Bluetooth */
+void audio_set_cap(int cap);                     /* explicit setting of the cap (smallest attenuation) */
+void audio_set_bt_low(int on);                   /* experimental: lower AAC bitrate over Bluetooth */
 int  audio_get_bt_low(void);
-/* codec Bluetooth impose au module (copie de celui du firmware lisant /tmp/hibyui_home/bt.conf, RAPPORT §37) */
-enum { BTC_AUTO, BTC_SBC, BTC_AAC, BTC_APTX, BTC_LDAC, BTC_LDACHQ, BTC_N };    /* LDACHQ : LDAC bloque au debit maximal */
+/* Bluetooth codec forced on the module (copy of the firmware's one, reading /tmp/hibyui_home/bt.conf, RAPPORT §37) */
+enum { BTC_AUTO, BTC_SBC, BTC_AAC, BTC_APTX, BTC_LDAC, BTC_LDACHQ, BTC_N };    /* LDACHQ: LDAC locked at the highest bitrate */
 void audio_set_bt_codec(int c);
 int  audio_get_bt_codec(void);
-int  audio_out_port(void);                    /* « Output Port Switch » voulu d'apres la prise branchee : 2 (3,5 mm) ou 3 (2,5 mm) */
-int  audio_bt_codec_fell(void);                 /* 1 une fois si le casque a refuse le codec impose (revenu en automatique) */
-const char *audio_bt_codec_name(int c);         /* « SBC », « AAC », « APTX », « LDAC_ABR » ; NULL pour automatique */
-void audio_set_bt(const char *mac);              /* NULL ou "" : sortie locale (DAC) ; sinon adresse AA:BB:.. de l'appareil connecte */
-void audio_lock(int on);                         /* on=1 : arrete la lecture, ferme les fichiers, refuse tout ordre (attend) */
-/* restaure une file en pause (sans ouvrir le PCM) ; prend une ref sur l ; idx/rank copies */
+int  audio_out_port(void);                    /* wanted "Output Port Switch" from the plugged jack: 2 (3.5 mm) or 3 (2.5 mm) */
+int  audio_bt_codec_fell(void);                 /* 1 once if the headphones refused the forced codec (back to automatic) */
+const char *audio_bt_codec_name(int c);         /* "SBC", "AAC", "APTX", "LDAC_ABR"; NULL for automatic */
+void audio_set_bt(const char *mac);              /* NULL or "": local output (DAC); otherwise address AA:BB:.. of the connected device */
+void audio_lock(int on);                         /* on=1: stops playback, closes the files, refuses every command (waits) */
+/* restores a paused queue (without opening the PCM); takes a ref on l; idx/rank copied */
 void audio_restore(lib_t *l, const int *idx, const int *rank, int n, int qpos, uint32_t pos_ms);
-/* copie de la file courante (idx,rank malloc'es par l'appelant a liberer) ; renvoie n, *rev = compteur de modifications */
-int  audio_get_queue(int **idx, int **rank, unsigned *rev, lib_t **l);   /* *l : ref prise (a liberer avec lib_unref) */
-unsigned audio_queue_rev(void);                  /* change a chaque modification structurelle de la file */
+/* copy of the current queue (idx,rank malloc'ed, to be freed by the caller); returns n, *rev = change counter */
+int  audio_get_queue(int **idx, int **rank, unsigned *rev, lib_t **l);   /* *l: ref taken (release it with lib_unref) */
+unsigned audio_queue_rev(void);                  /* changes at each structural change of the queue */
 int  audio_event_fd(void);
 void audio_drain_events(void);
 
-/* ===================================================================== systeme */
+/* ===================================================================== system */
 typedef struct {
     int valid, cap, mv, ma;              /* cap: % from batgauge.c; ma: frozen most of the time, do not use it */
     int raw;                             /* % from the kernel, wrong with a replaced battery; for the log only */
     int usb_online, ac_online;
-    char status[24];                     /* texte du pilote (Charging/Discharging/...) */
-    char usb_state[16];                  /* android_usb : DISCONNECTED/CONNECTED/CONFIGURED */
+    char status[24];                     /* text of the driver (Charging/Discharging/...) */
+    char usb_state[16];                  /* android_usb: DISCONNECTED/CONNECTED/CONFIGURED */
 } bat_t;
 #define EVT_POWER 1
 #define EVT_USB 2
 #define EVT_SD_ADD 4
 #define EVT_SD_REMOVE 8
-#define EVT_INPUT 16                     /* un peripherique d'entree est apparu */
-typedef struct { long total, free, cached, avail; } mem_t;       /* Ko ; avail = libre + tampons + cache - memoire partagee (le noyau 3.10 n'a pas MemAvailable) */
+#define EVT_INPUT 16                     /* an input device appeared */
+typedef struct { long total, free, cached, avail; } mem_t;       /* KB; avail = free + buffers + cache - shared memory (the 3.10 kernel has no MemAvailable) */
 void     sys_mem(mem_t *m);
-int      sys_drop_caches(void);          /* sync + drop_caches=1 : vide le cache de pages (propre) ; 0 ok */
+int      sys_drop_caches(void);          /* sync + drop_caches=1: empties the page cache (clean pages); 0 ok */
 void     sys_battery(bat_t *b);
 int      sys_poweron_src(void);          /* PB_* (pwrlog.h) */
-int      sys_rtc_alarm(int s);           /* reveil de la veille dans s secondes ; 0 : annule. 0 ok */
+int      sys_rtc_alarm(int s);           /* wake from sleep in s seconds; 0: cancel. 0 ok */
 int      sys_uevent_open(void);
-unsigned sys_uevent_read(int fd);        /* vide la socket ; renvoie un masque EVT_* */
-int      sd_present(void);               /* carte detectee par le noyau */
+unsigned sys_uevent_read(int fd);        /* empties the socket; returns a mask of EVT_* */
+int      sd_present(void);               /* card detected by the kernel */
 int      sd_mounted(void);
 int      sd_mount(void);                 /* 0 ok */
 int      sd_umount(int lazy);            /* 0 ok */
-int      usb_storage_on(void);           /* expose /dev/mmcblk0 a l'hote (la SD doit etre demontee) ; 0 ok */
+int      usb_storage_on(void);           /* exposes /dev/mmcblk0 to the host (the SD must be unmounted); 0 ok */
 int      usb_storage_off(void);
-int      usb_dac_on(void);               /* fonctions USB = uac_sa (mode DAC) */
-int      usb_dac_off(void);              /* fonctions USB = mass_storage */
-void     usb_gadget_init(void);          /* configure le port en stockage si personne ne l'a fait */
-int      sys_suspend(double *dur);       /* echo mem > /sys/power/state ; dur = secondes passees en veille */
+int      usb_dac_on(void);               /* USB functions = uac_sa (DAC mode) */
+int      usb_dac_off(void);              /* USB functions = mass_storage */
+void     usb_gadget_init(void);          /* sets the port to storage if nobody did */
+int      sys_suspend(double *dur);       /* echo mem > /sys/power/state; dur = seconds spent asleep */
 
 typedef struct {
     int valid, qpos, att, cap, tab, shuffle, repeat, sleep_min, qn, theme, skip_the;
-    int tz, ntp_auto, bl;                           /* fuseau (index), synchro NTP auto, retroeclairage (-1 = defaut) */
-    int wf_slp;                                     /* couper le Wi-Fi en veille profonde */
-    int bt_low;                                     /* debit Bluetooth reduit (experimental) */
-    int wg;                                         /* tunnel WireGuard vers Navidrome */
-    int btcodec;                                    /* codec Bluetooth impose (BTC_*) */
-    int resume;                                     /* relancer la derniere source au demarrage */
-    int rq, nbuf, covmax;                           /* radio : qualite (0 Max, 1 Haute, 2 Economie), tampon (s), cache de pochettes (Mo) */
-    int dfilter;                                    /* filtre du DAC (0 net, 1 doux, 2 phase minimale) */
-    int aoff;                                       /* extinction automatique (minutes, 0 = jamais ; -1 : jamais regle) */
-    int gain;                                       /* echelle de volume : VG_* (volscale.h) */
-    int rhide;                                      /* sources radio masquees (radio.h) */
-    int lang;                                       /* langue de l'interface (i18n.h) */
-    int sv_mode, sv_min;                            /* economiseur d'ecran : SV_* (ui.h) et duree en minutes */
-    char sv_file[160];                              /* image choisie, vide : toutes a tour de role */
-    char dldir[64];                                 /* dossier de telechargement Jamendo, relatif a la carte */
-    long t_known;                                  /* derniere heure connue (arrondie a l'heure) : evite les dates anterieures apres un demarrage */
-    int eq_magic, eqm_on, eqm_pre;                  /* egaliseur magique (marche) et reglage manuel a restaurer a l'arret */
-    int rg_mode, eq_on, eq_pre, eq_c[6];             /* ReplayGain (0/1/2), egaliseur (marche, presentation, curseurs « Perso ») */
+    int tz, ntp_auto, bl;                           /* time zone (index), automatic NTP sync, backlight (-1 = default) */
+    int wf_slp;                                     /* turn Wi-Fi off in deep sleep */
+    int bt_low;                                     /* lower Bluetooth bitrate (experimental) */
+    int wg;                                         /* WireGuard tunnel to Navidrome */
+    int btcodec;                                    /* forced Bluetooth codec (BTC_*) */
+    int resume;                                     /* resume the last source at startup */
+    int rq, nbuf, covmax;                           /* radio: quality (0 Max, 1 High, 2 Saver), buffer (s), cover cache (MB) */
+    int dfilter;                                    /* DAC filter (0 sharp, 1 slow, 2 minimum phase) */
+    int aoff;                                       /* automatic power off (minutes, 0 = never; -1: never set) */
+    int gain;                                       /* volume scale: VG_* (volscale.h) */
+    int rhide;                                      /* hidden radio sources (radio.h) */
+    int lang;                                       /* interface language (i18n.h) */
+    int sv_mode, sv_min;                            /* screensaver: SV_* (ui.h) and delay in minutes */
+    char sv_file[160];                              /* chosen picture, empty: all in turn */
+    char dldir[64];                                 /* Jamendo download folder, relative to the card */
+    long t_known;                                  /* last known time (rounded to the hour): avoids dates in the past after a start */
+    int eq_magic, eqm_on, eqm_pre;                  /* magic equalizer (on) and manual setting to restore when it is turned off */
+    int rg_mode, eq_on, eq_pre, eq_c[6];             /* ReplayGain (0/1/2), equalizer (on, preset, "Custom" sliders) */
     uint32_t pos_ms, sig;
     char cur[400];
 } pstate_t;
-long dir_bytes(const char *dir);                  /* taille des fichiers d'un dossier (sans les sous-dossiers) */
+long dir_bytes(const char *dir);                  /* size of the files of a folder (without subfolders) */
 int  state_save(const pstate_t *s);
 int  state_load(pstate_t *s);
 int  queue_save(const int *idx, const int *rank, int n, uint32_t sig);
-int  queue_load(int **idx, int **rank, uint32_t *sig);   /* malloc ; renvoie n ou -1 */
+int  queue_load(int **idx, int **rank, uint32_t *sig);   /* malloc; returns n or -1 */
 
 #endif

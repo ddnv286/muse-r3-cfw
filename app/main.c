@@ -1,15 +1,15 @@
 /*
- * M.U.S.E. (derive de Tierce CF) : lecteur de musique pour HiBy R3 (X1000). Binaire statique, lance au demarrage par /ui_data/player (ou a la main).
- * Ecritures : /data/hibyui (index, pochettes), /tmp (journal), sysfs retroeclairage ; jamais /dev/mtd*, jamais /ui_data.
+ * M.U.S.E. (derived from Tierce CF): music player for HiBy R3 (X1000). Static binary, started at boot by /ui_data/player (or by hand).
+ * Writes: /data/hibyui (index, covers), /tmp (log), backlight sysfs; never /dev/mtd*, never /ui_data.
  *
- *   hibyui [-r racine]... [-b niveau] [-C plafond] [-s depart] [-T sec] [-t sec] [-R 0|1] [-N] [-f police] [-l journal]
- *     -r  dossier musique (repetable, defaut /mnt/sd_0)      -b  retroeclairage 0..255 (defaut 128)
- *     -C  plafond de volume (attenuation minimale, defaut 90) -s  attenuation de depart (defaut 160 ; 255 = silence)
- *     -T  extinction apres N s d'inactivite (defaut 30)       -t  arret automatique apres N s (defaut : jamais)
- *     -R  priorite temps reel du fil audio (defaut 1)         -N  ne pas analyser la bibliotheque
- * Boutons : Play = lecture/pause, Next/Prev = piste suivante/precedente, Vol+/- = volume (ils agissent ecran eteint).
- * Power : appui court = ecran on/off ; appui long (>= 1 s) = quitter. Quitter remet le volume materiel a 255.
- * Journal : /tmp/hibyui.log
+ *   hibyui [-r root]... [-b level] [-C cap] [-s start] [-T sec] [-t sec] [-R 0|1] [-N] [-f font] [-l log]
+ *     -r  music folder (repeatable, default /mnt/sd_0)       -b  backlight 0..255 (default 128)
+ *     -C  volume cap (smallest attenuation, default 90)      -s  starting attenuation (default 160; 255 = silence)
+ *     -T  screen off after N s without activity (default 30) -t  automatic stop after N s (default: never)
+ *     -R  real time priority of the audio thread (default 1) -N  do not scan the library
+ * Buttons: Play = play/pause, Next/Prev = next/previous track, Vol+/- = volume (they work with the screen off).
+ * Power: short press = screen on/off; long press (>= 1 s) = quit. Quitting puts the hardware volume back to 255.
+ * Log: /tmp/hibyui.log
  */
 #define _GNU_SOURCE
 #include "ui.h"
@@ -55,15 +55,15 @@ struct ev32 { int32_t sec, usec; uint16_t type, code; int32_t value; };   /* ABI
 
 static FILE *lg;
 static volatile sig_atomic_t quit;
-static int relaunch;                       /* changement de langue : 1 relancer en pause, 2 relancer et reprendre la lecture */
-static int pwr_req;                       /* PW_* demande par un menu ; 0 = signal / fin de test */
-static int pwr_dry;                       /* essai : journalise la commande finale sans la lancer */
-#define LOG_MAX (512 * 1024)              /* le journal est en RAM (/tmp) : il repart de zero au-dela */
+static int relaunch;                       /* language change: 1 restart paused, 2 restart and resume playback */
+static int pwr_req;                       /* PW_* requested by a menu; 0 = signal / end of test */
+static int pwr_dry;                       /* trial: logs the final command without running it */
+#define LOG_MAX (512 * 1024)              /* the log is in RAM (/tmp): beyond this it starts again from zero */
 void L(const char *f, ...)
 {
     if (!lg) return;
     struct stat st;
-    if (!fstat(fileno(lg), &st) && st.st_size > LOG_MAX && ftruncate(fileno(lg), 0)) { /* sans gravite */ }
+    if (!fstat(fileno(lg), &st) && st.st_size > LOG_MAX && ftruncate(fileno(lg), 0)) { /* harmless */ }
     va_list a;
     va_start(a, f);
     struct timespec t;
@@ -81,8 +81,8 @@ double mono(void)
 }
 static uint32_t tick_cb(void) { return (uint32_t)(mono() * 1000.0); }
 static void onsig(int s) { (void)s; quit = 1; }
-/* tiny_ttf signale "cache not allocated" pour chaque glyphe absent de la police (symboles Play/Pause U+F04B/C
-   rendus par la police de repli) : sans gravite, on ne pollue pas le journal. */
+/* tiny_ttf reports "cache not allocated" for each glyph missing from the font (Play/Pause symbols U+F04B/C
+   drawn by the fallback font): harmless, kept out of the log. */
 static void log_cb(lv_log_level_t l, const char *b) { (void)l; if (lg && !strstr(b, "cache not allocated")) fputs(b, lg); }
 
 static const void *map_font(const char *path, size_t *n)
@@ -96,7 +96,7 @@ static const void *map_font(const char *path, size_t *n)
     *n = st.st_size;
     return d;
 }
-static const void *font_ko;               /* Korean.ttf de HiBy : les deux autres polices n'ont aucun hangul */
+static const void *font_ko;               /* Korean.ttf from HiBy: the other two fonts have no hangul */
 static size_t font_ko_n;
 static lv_font_t *make_font(const void *d1, size_t n1, const void *d2, size_t n2, int px, int cache, const lv_font_t *symbols)
 {
@@ -112,9 +112,9 @@ static lv_font_t *make_font(const void *d1, size_t n1, const void *d2, size_t n2
 static int opt_bl_set;
 static int opt_lang = LANG_DEFAULT;
 static int opt_bl = 128, opt_cap = -1, opt_start = 160, opt_idle = 30, opt_tmax, opt_rt = 1, opt_scan = 1, opt_sleep = -1, opt_norestore;
-static int opt_autoplay = 1;              /* -A 0 : jamais de lecture automatique (essais) */
-static double opt_splash = -1;            /* -L : duree forcee du logo de demarrage (essais) */
-static int resume_boot = 1;               /* reglage « Reprendre au demarrage » */
+static int opt_autoplay = 1;              /* -A 0: never start playing automatically (tests) */
+static double opt_splash = -1;            /* -L: forced duration of the startup logo (tests) */
+static int resume_boot = 1;               /* "Resume at startup" setting */
 #define DEFAULT_CAP 90
 #define FONT_CJK "/usr/resource/fonts/default.otf"
 #define FONT_KO  "/usr/resource/fonts/Korean.ttf"
@@ -122,7 +122,7 @@ static const char *opt_font = "/usr/resource/fonts/msyh.ttf", *opt_log = "/tmp/h
 static const char *roots[8];
 static int nroots;
 
-/* ----------------------------------------------------------- retroeclairage */
+/* ----------------------------------------------------------- backlight */
 #define BL "/sys/class/backlight/pwm-backlight.0/brightness"
 static int bl_read(void)
 {
@@ -139,8 +139,8 @@ static void bl_write(int v)
 }
 static int screen_on = 1;
 static int fb_blanked, opt_blank;
-static int panel_stale;                  /* apres veille / blank : le panneau montre du bruit tant qu'une image n'a pas ete transferee */
-static int bl_wait;                      /* retroeclairage differe jusqu'a la 1re image apres reveil */
+static int panel_stale;                  /* after sleep / blank: the panel shows noise until a picture has been transferred */
+static int bl_wait;                      /* backlight delayed until the 1st picture after waking */
 static unsigned bl_wait_pres;
 extern unsigned n_present_g;
 static void fb_blank(int on);
@@ -148,23 +148,23 @@ static double screen_off_t, last_wake;
 static void pl_note(void);
 static void saver_off(void);
 static double last_act;
-static int lock_on;                      /* economiseur montre par Power : l'ecran s'eteint apres l'inactivite habituelle */
+static int lock_on;                      /* screensaver shown by Power: the screen goes off after the usual inactivity */
 static void screen_set(int on)
 {
     if (on == screen_on) return;
     screen_on = on;
     if (!on) screen_off_t = mono();
-    if (on && fb_blanked) { fb_blank(0); panel_stale = 1; }   /* controleur LCD d'abord, puis retroeclairage */
-    if (on && panel_stale) { bl_wait = 1; bl_wait_pres = n_present_g; }   /* [V] bruit visible si on allume avant la 1re image */
+    if (on && fb_blanked) { fb_blank(0); panel_stale = 1; }   /* LCD controller first, then backlight */
+    if (on && panel_stale) { bl_wait = 1; bl_wait_pres = n_present_g; }   /* [V] visible noise when turned on before the 1st picture */
     else bl_write(on ? opt_bl : 0);
-    if (!on) { bl_wait = 0; ui_power_close(); saver_off(); }      /* pas de menu d'arret oublie sous le doigt au reveil */
+    if (!on) { bl_wait = 0; ui_power_close(); saver_off(); }      /* no power menu left under the finger when waking */
     if (!on && opt_blank) fb_blank(1);
     if (on) ui_wake();
     pl_note();
     L("ecran %s", on ? "allume" : "eteint");
 }
-/* Ecran eteint : seule une pression courte sur Power le rallume (wake). Toucher, autres boutons et
- * evenements ne le rallument pas ; activity() ne fait que repousser l'extinction automatique. */
+/* Screen off: only a short press on Power turns it back on (wake). Touch, other buttons and
+ * events do not; activity() only postpones the automatic power off. */
 static void activity(void)
 {
     if (screen_on) last_act = mono();
@@ -172,13 +172,13 @@ static void activity(void)
 static void wake(void)
 {
     last_act = mono();
-    ui_saver_stop();                 /* ce qui rallume l'ecran (invite USB, menu d'arret) doit etre vu */
+    ui_saver_stop();                 /* what turns the screen on (USB prompt, power menu) must be seen */
     screen_set(1);
 }
 
 /* -------------------------------------------------------------- framebuffer */
 static int fbfd, stride;
-static void fb_blank(int on)         /* FBIOBLANK : coupe le controleur LCD (essai d'economie d'energie) */
+static void fb_blank(int on)         /* FBIOBLANK: turns the LCD controller off (power saving trial) */
 {
     if (on == fb_blanked) return;
     fb_blanked = on;
@@ -194,10 +194,10 @@ static void fb_pan(void)
     v.xoffset = v.yoffset = 0;
     ioctl(fbfd, FBIOPAN_DISPLAY, &v);
 }
-/* Ecran de demarrage M.U.S.E. (splash.h : palette de 256 couleurs sur fond uni). Le logo HiBy de l'allumage reste en place : il n'est remplace qu'a l'ecran, ici, quand
- * c'est cette interface qui demarre (l'interface d'origine ne passe jamais par la). Meme rotation de 180 deg que flush_cb. */
-#define SPLASH_S      2.0           /* duree minimale a l'ecran */
-#define SPLASH_UPTIME 60            /* au-dela, c'est une relance et non un demarrage */
+/* M.U.S.E. startup screen (splash.h: palette of 256 colours on a plain background). The HiBy logo of the power-on stays in place: it is only replaced on the screen, here, when
+ * this interface starts (the original interface never comes through here). Same 180 deg rotation as flush_cb. */
+#define SPLASH_S      2.0           /* minimum time on the screen */
+#define SPLASH_UPTIME 60            /* beyond this, it is a relaunch and not a startup */
 static int splash_show(void)
 {
     int ok = 0, fd = open("/dev/fb0", O_RDWR);
@@ -217,7 +217,7 @@ static int splash_show(void)
             }
             v.xoffset = v.yoffset = 0;
             ok = !ioctl(fd, FBIOPAN_DISPLAY, &v);
-            usleep(40000);                            /* la dalle rate parfois un envoi (§67) : on le refait */
+            usleep(40000);                            /* the panel sometimes misses a transfer (§67): it is sent again */
             ioctl(fd, FBIOPAN_DISPLAY, &v);
             munmap(m, f.smem_len);
         }
@@ -225,7 +225,7 @@ static int splash_show(void)
     close(fd);
     return ok;
 }
-/* secondes depuis le demarrage du noyau */
+/* seconds since the kernel started */
 static double since_boot(void)
 {
     double up = 1e9;
@@ -233,22 +233,22 @@ static double since_boot(void)
     if (p) { if (fscanf(p, "%lf", &up) != 1) up = 1e9; fclose(p); }
     return up;
 }
-/* Affichage sans dechirure.
- * [V §17] Le panneau est un SLCD pilote par TE : un FBIOPAN_DISPLAY arme un transfert qui demarre au
- * front TE suivant et lit le fb pendant ~8 ms (fin 9.9-23.9 ms apres le pan). Le double tampon par
- * yoffset=480 est ignore par le pilote (yres_virtual reste 480, page 1 jamais affichee). Donc :
- *  - LVGL dessine dans une copie en RAM (shadow, memes coordonnees que le fb : rotation 180 deg deja faite) ;
- *  - present() copie le rectangle modifie vers le fb puis fait UN pan, et seulement si le transfert
- *    precedent est termine (garde PRESENT_GUARD_S apres le dernier pan) : le fb n'est jamais ecrit pendant un transfert.
- * [V §67] Il arrive pourtant que la dalle garde un tiers de la vue precedente alors que le fb est juste (cause inconnue,
- * en aval de la memoire), et qu'un renvoi proche echoue aussi. Un grand changement est donc renvoye, sans recopie,
- * aux delais REPAN_S comptes depuis la derniere image. */
+/* Display without tearing.
+ * [V §17] The panel is an SLCD driven by TE: an FBIOPAN_DISPLAY arms a transfer that starts at the
+ * next TE edge and reads the fb for ~8 ms (end 9.9-23.9 ms after the pan). Double buffering through
+ * yoffset=480 is ignored by the driver (yres_virtual stays 480, page 1 never shown). So:
+ *  - LVGL draws into a copy in RAM (shadow, same coordinates as the fb: 180 deg rotation already done);
+ *  - present() copies the changed rectangle to the fb then does ONE pan, and only if the previous transfer
+ *    is over (guard PRESENT_GUARD_S after the last pan): the fb is never written during a transfer.
+ * [V §67] Still, the panel sometimes keeps a third of the previous view while the fb is right (unknown cause,
+ * downstream of the memory), and a resend soon after fails too. So a large change is sent again, without copying,
+ * at the delays REPAN_S counted from the last picture. */
 #define PRESENT_GUARD_S 0.026
 static const double REPAN_S[] = {0.080, 0.300, 0.900};
 #define REPAN_N ((int)(sizeof REPAN_S / sizeof REPAN_S[0]))
 static uint8_t *shadow;
-static int dx1, dy1, dx2, dy2, dirty;           /* rectangle sale en coordonnees fb (inclusif) */
-static double last_pan, repan_at, repan_base; /* repan_at : prochain renvoi de la meme image (0 = aucun) */
+static int dx1, dy1, dx2, dy2, dirty;           /* dirty rectangle in fb coordinates (inclusive) */
+static double last_pan, repan_at, repan_base; /* repan_at: next resend of the same picture (0 = none) */
 static int repan_k;
 static void flush_cb(lv_display_t *d, const lv_area_t *a, uint8_t *px_map)
 {
@@ -271,7 +271,7 @@ static void flush_cb(lv_display_t *d, const lv_area_t *a, uint8_t *px_map)
     else { if (fx1 < dx1) dx1 = fx1; if (fx2 > dx2) dx2 = fx2; if (fy1 < dy1) dy1 = fy1; if (fy2 > dy2) dy2 = fy2; }
     lv_display_flush_ready(d);
 }
-/* secondes avant que present() puisse agir (0 = maintenant, <0 = rien a faire) */
+/* seconds before present() can act (0 = now, <0 = nothing to do) */
 static double present_wait(void)
 {
     if (!dirty && !repan_at) return -1;
@@ -283,7 +283,7 @@ unsigned n_present_g;
 static void present(void)
 {
     if (present_wait() != 0) return;
-    if (!dirty) {                                /* renvoi : le fb n'a pas change */
+    if (!dirty) {                                /* resend: the fb did not change */
         repan_at = 0;
         if (!fb_blanked) {
             fb_pan(); last_pan = mono();
@@ -297,23 +297,23 @@ static void present(void)
     dirty = 0;
     fb_pan();
     last_pan = mono();
-    if (big || repan_at) { repan_k = 0; repan_base = last_pan; repan_at = repan_base + REPAN_S[0]; }   /* un petit changement qui suit repousse les renvois */
+    if (big || repan_at) { repan_k = 0; repan_base = last_pan; repan_at = repan_base + REPAN_S[0]; }   /* a small change that follows postpones the resends */
     n_present++;
     n_present_g = n_present;
 }
 
 
-/* ------------------------------------------------------- etat systeme (USB, SD, batterie, veille, persistance) */
+/* ------------------------------------------------------- system state (USB, SD, battery, sleep, persistence) */
 enum { U_IDLE, U_PROMPT, U_STORAGE, U_DAC };
 static int usb_st, usb_dismissed;
 static bat_t bat;
 static int fd_uev = -1;
-static int sleep_min;                       /* veille profonde (minutes, 0 = jamais) */
-static pstate_t pst;                        /* dernier etat ecrit / restaure */
+static int sleep_min;                       /* deep sleep (minutes, 0 = never) */
+static pstate_t pst;                        /* last state written / restored */
 static unsigned saved_qrev = (unsigned)-1;
 static double last_save;
 static int save_req;
-static int opt_rq, opt_nbuf = 4, opt_covmax = 5;       /* reglages « En ligne » */
+static int opt_rq, opt_nbuf = 4, opt_covmax = 5;       /* "Online" settings */
 static char opt_dldir[64] = "Jamendo";
 static int user_cap_set;
 
@@ -355,11 +355,11 @@ static void bat_refresh(void)
     ui_battery(&bat);
 }
 
-/* ------------------------------------------------------------ journal d'energie (pwrlog.h) et extinction automatique */
+/* ------------------------------------------------------------ power log (pwrlog.h) and automatic power off */
 #define DIAG_DIR "/mnt/sd_0/R3_RESCUE/Diagnostics"
-#define LOW_MV 3350                  /* tension d'arret : sous charge, une batterie Li-ion n'a alors plus que 2 a 3 % */
-static int auto_off;                 /* minutes, 0 = jamais */
-static const char *pwr_why, *pwr_from;      /* origine d'un arret decide ici (sinon : menu) */
+#define LOW_MV 3350                  /* shutdown voltage: under load, a Li-ion battery then has only 2 to 3 % left */
+static int auto_off;                 /* minutes, 0 = never */
+static const char *pwr_why, *pwr_from;      /* origin of a shutdown decided here (otherwise: menu) */
 static void sys_cpu(long *busy, long *total);
 static const pl_sample_t *pl_now(void)
 {
@@ -371,7 +371,7 @@ static const pl_sample_t *pl_now(void)
     audio_get_status(&s);
     long b, t;
     sys_cpu(&b, &t);
-    if (t - t0 >= 1000) { cpu = t0 ? (int)(100 * (b - b0) / (t - t0)) : 0; b0 = b; t0 = t; }      /* 10 s au moins */
+    if (t - t0 >= 1000) { cpu = t0 ? (int)(100 * (b - b0) / (t - t0)) : 0; b0 = b; t0 = t; }      /* 10 s at least */
     const char *e = strrchr(s.path, '.');
     if (s.radio) snprintf(fmt, sizeof fmt, "radio");
     else snprintf(fmt, sizeof fmt, "%.5s-%u-%d", e && !strpbrk(e, "/,\"") ? e + 1 : "?", s.rate, s.bits);
@@ -409,7 +409,7 @@ static void power_off_self(const char *why, const char *from)
     pwr_why = why; pwr_from = from;
     app_power(PW_OFF);
 }
-/* batterie presque vide : avertir, puis s'arreter proprement. La jauge seule ne suffit pas (elle peut dire 0 % a tort) : la tension decide */
+/* battery almost empty: warn, then shut down cleanly. The gauge alone is not enough (it may wrongly say 0 %): the voltage decides */
 static void low_battery(void)
 {
     static int n, warned = 100;
@@ -441,7 +441,7 @@ static void persist(int force)
     if (ql) lib_unref(ql);
     free(qi); free(qr);
     pstate_t p = pst;
-    if (s.path[0] && n > 0 && !s.radio) {          /* en radio, on garde la place dans la file locale */
+    if (s.path[0] && n > 0 && !s.radio) {          /* on radio, the place in the local queue is kept */
         p.qpos = s.qpos; p.pos_ms = s.pos_ms;
         snprintf(p.cur, sizeof p.cur, "%s", s.path);
     }
@@ -489,7 +489,7 @@ void app_set_cap(int cap)
 int app_get_sleep_min(void) { return sleep_min; }
 int app_get_auto_off(void) { return auto_off; }
 void app_set_auto_off(int m) { auto_off = m; save_req = 1; L("reglage : extinction automatique = %d min", m); }
-/* reglages « En ligne » */
+/* "Online" settings */
 int app_get_rq(void) { return opt_rq; }
 void app_set_rq(int m) { opt_rq = m < 0 || m > 2 ? 0 : m; audio_set_rq(opt_rq); save_req = 1; L("reglage : qualite des radios = %d", opt_rq); }
 int app_get_nbuf(void) { return opt_nbuf; }
@@ -500,11 +500,11 @@ void app_get_dldir(char *out, size_t n) { snprintf(out, n, "%s", opt_dldir); }
 void app_set_dldir(const char *rel)
 {
     dl_set_dir(rel);
-    dl_get_dir(opt_dldir, sizeof opt_dldir);          /* le nom nettoye, tel qu'il sera utilise */
+    dl_get_dir(opt_dldir, sizeof opt_dldir);          /* the cleaned name, as it will be used */
     save_req = 1;
     L("reglage : dossier de telechargement Jamendo = %s", opt_dldir);
 }
-long app_cover_bytes(void) { return dir_bytes(COVER_DIR); }          /* ce que limite le reglage « Cache des pochettes » */
+long app_cover_bytes(void) { return dir_bytes(COVER_DIR); }          /* what the "Cover cache" setting limits */
 long app_cache_bytes(void) { return dir_bytes(COVER_DIR) + dir_bytes(THUMB_DIR) + dir_bytes(DATA_DIR "/radio"); }
 void app_cache_clear(void)
 {
@@ -513,7 +513,7 @@ void app_cache_clear(void)
     jm_img_clear();
     L("cache d'images vide");
 }
-/* langue : les vues sont construites avec leurs textes, on enregistre et le programme se relance lui-meme */
+/* language: the views are built with their texts, so the state is saved and the program relaunches itself */
 int app_get_lang(void) { return opt_lang; }
 void app_set_lang(int l)
 {
@@ -537,7 +537,7 @@ static const char *scan_roots[8];
 static int n_scan_roots;
 void app_power(int mode)
 {
-    if (mode == PW_HIBY) {                      /* le script de demarrage consomme ce fichier : valable une fois */
+    if (mode == PW_HIBY) {                      /* the startup script consumes this file: valid once */
         int fd = open(DATA_DIR "/force_stock", O_WRONLY | O_CREAT, 0644);
         if (fd < 0) { ui_toast(tr("Impossible d'écrire sur l'appareil")); return; }
         fsync(fd);
@@ -557,7 +557,7 @@ void app_rescan(void)
     ui_toast(tr("Analyse de la carte…"));
 }
 
-void app_rescan_quiet(void)                  /* apres un telechargement : sans message */
+void app_rescan_quiet(void)                  /* after a download: without a message */
 {
     if (usb_st == U_STORAGE || !sd_mounted() || scan_busy()) return;
     L("rescan apres telechargement");
@@ -570,7 +570,7 @@ static void usb_enter(void)
     ui_usb_prompt(0);
     audio_lock(1);
     persist(1);
-    dl_stop_wait();                          /* plus aucun fichier ouvert sur la carte */
+    dl_stop_wait();                          /* no file open on the card any more */
     scan_abort();
     for (int i = 0; i < 300 && scan_busy(); i++) usleep(10000);
     cover_quiesce(1);
@@ -606,11 +606,11 @@ static void dac_enter(void)
 {
     L("USB : passage en mode DAC");
     ui_usb_prompt(0);
-    audio_lock(1);                           /* plus de lecture locale ; les ordres de volume restent acceptes */
+    audio_lock(1);                           /* no more local playback; volume commands are still accepted */
     persist(1);
     astatus_t s;
     audio_get_status(&s);
-    if (s.att < 90) audio_vol_set(90);       /* le son de l'ordinateur n'est pas normalise : on n'entre jamais plus fort que 90 */
+    if (s.att < 90) audio_vol_set(90);       /* the sound of the computer is not normalized: never enter louder than 90 */
     if (dac_start()) {
         audio_lock(0);
         usb_st = U_IDLE; usb_dismissed = 1;
@@ -626,7 +626,7 @@ static void dac_leave(void)
     L("USB : sortie du mode DAC");
     dac_stop();
     audio_lock(0);
-    usb_st = U_IDLE; usb_dismissed = 1;      /* pas de nouvelle invite tant que le cable reste branche */
+    usb_st = U_IDLE; usb_dismissed = 1;      /* no new prompt as long as the cable stays plugged in */
     ui_dac_mode(0);
 }
 void app_dac_quit(void) { if (usb_st == U_DAC) dac_leave(); }
@@ -644,7 +644,7 @@ static void usb_check(void)
     if (usb_st == U_IDLE && cfg && !usb_dismissed) {
         usb_st = U_PROMPT;
         ui_usb_prompt(1);
-        wake();                                  /* le branchement rallume l'ecran (voulu) */
+        wake();                                  /* plugging in turns the screen on (intended) */
         L("USB : ordinateur detecte -> invite Stockage");
     } else if (usb_st == U_PROMPT && !plugged) {
         usb_st = U_IDLE;
@@ -678,25 +678,25 @@ static void sd_event(unsigned ev)
     }
 }
 
-/* ------------------------------------------------------------------ entrees */
+/* ------------------------------------------------------------------ inputs */
 static int fd_touch = -1, fd_adc = -1, fd_gpio = -1;
 static int tx, ty, tdown, touch_ignore;
 
 static void touch_read(lv_indev_t *i, lv_indev_data_t *d)
 {
     (void)i;
-    int x = tx * (SW - 1) / 360, y = ty * (SH - 1) / 480;     /* tactile brut = repere du boitier [V §12] */
+    int x = tx * (SW - 1) / 360, y = ty * (SH - 1) / 480;     /* raw touch = frame of the case [V §12] */
     d->point.x = x < 0 ? 0 : x > SW - 1 ? SW - 1 : x;
     d->point.y = y < 0 ? 0 : y > SH - 1 ? SH - 1 : y;
     d->state = (tdown && !touch_ignore) ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
 }
 
-/* doigt pose sur l'economiseur : LVGL ne le voit pas ; seul un glissement vers le haut compte */
-static int sg_on, sg_x, sg_y;                    /* 1 : pose, position pas encore connue ; 2 : suivi */
+/* finger down on the screensaver: LVGL does not see it; only a swipe up counts */
+static int sg_on, sg_x, sg_y;                    /* 1: down, position not known yet; 2: tracking */
 static void saver_down(void)
 {
     if (ui_saver_on() == 2) { touch_ignore = 1; sg_on = 1; }
-    else ui_saver_stop();                        /* pas encore affiche : toucher normal, il est annule */
+    else ui_saver_stop();                        /* not shown yet: normal touch, the screensaver is cancelled */
 }
 static void saver_gest(int up)
 {
@@ -711,22 +711,22 @@ static void touch_drain(void)
         if (e.type == EV_ABS && e.code == ABS_X) tx = e.value;
         else if (e.type == EV_ABS && e.code == ABS_Y) ty = e.value;
         else if (e.type == EV_KEY && e.code == BTN_TOUCH) {
-            if (e.value && ui_swipe_guard()) touch_ignore = 1;    /* contact qui rebondit juste apres un retour par glissement */
-            if (e.value && !screen_on) touch_ignore = 1;          /* ecran eteint : le doigt est ignore (ne reveille pas, ne clique pas) */
-            if (e.value && screen_on) saver_down();               /* economiseur : le doigt ne sert qu'a le fermer en glissant */
+            if (e.value && ui_swipe_guard()) touch_ignore = 1;    /* contact that bounces right after a swipe back */
+            if (e.value && !screen_on) touch_ignore = 1;          /* screen off: the finger is ignored (does not wake, does not click) */
+            if (e.value && screen_on) saver_down();               /* screensaver: the finger only serves to close it by swiping */
             if (!e.value) { saver_gest(1); touch_ignore = 0; }
             tdown = e.value;
             if (e.value) activity();
-        } else if (e.type == EV_SYN) saver_gest(0);               /* position de la trame complete */
+        } else if (e.type == EV_SYN) saver_gest(0);               /* position of the complete frame */
     }
 }
 
-/* injection tactile pour les tests (FIFO ctl : tap x y | drag x0 y0 x1 y1 ms) : meme chemin que le vrai tactile */
+/* touch injection for the tests (FIFO ctl: tap x y | drag x0 y0 x1 y1 ms): same path as the real touch */
 static struct { int on, x0, y0, x1, y1; double t0, dur; } inj;
 static void inject_start(int x0, int y0, int x1, int y1, int ms)
 {
     inj.on = 1; inj.x0 = x0; inj.y0 = y0; inj.x1 = x1; inj.y1 = y1; inj.t0 = mono(); inj.dur = ms / 1000.0;
-    tx = x0; ty = y0; tdown = 1; touch_ignore = !screen_on; if (screen_on) saver_down(); activity();   /* comme le vrai tactile : ecran eteint = doigt ignore */
+    tx = x0; ty = y0; tdown = 1; touch_ignore = !screen_on; if (screen_on) saver_down(); activity();   /* like the real touch: screen off = finger ignored */
 }
 static void inject_step(void)
 {
@@ -739,7 +739,7 @@ static void inject_step(void)
     if (mono() - inj.t0 > inj.dur + 0.15) { saver_gest(1); tdown = 0; inj.on = 0; }
 }
 
-/* Power, ecran eteint : l'economiseur choisi sert d'ecran de verrouillage ; sans lui, l'ecran d'avant revient */
+/* Power, screen off: the chosen screensaver serves as the lock screen; without one, the previous screen comes back */
 static void saver_off(void)
 {
     if (usb_st == U_IDLE) ui_saver_arm(); else ui_saver_stop();
@@ -749,7 +749,7 @@ static void wake_lock(void)
     if (screen_on || usb_st != U_IDLE || !ui_saver_lock()) { wake(); return; }
     last_act = mono();
     lock_on = 1;
-    panel_stale = 1;                             /* retroeclairage apres sa 1re image : l'ecran d'avant ne doit pas apparaitre */
+    panel_stale = 1;                             /* backlight after its 1st picture: the previous screen must not appear */
     screen_set(1);
 }
 
@@ -759,7 +759,7 @@ static void vol_apply(int dir)
 {
     audio_vol_step(dir);
     activity();
-    usleep(2000);                    /* laisse le moteur appliquer avant de relire l'etat */
+    usleep(2000);                    /* lets the engine apply before the state is read again */
     ui_vol_flash();
 }
 
@@ -775,7 +775,7 @@ static void keys_drain(int fd)
             else if (power_down) {
                 power_down = 0;
                 if (mono() - power_t < 1.0) { if (screen_on) screen_set(0); else wake_lock(); }
-            } else if (!screen_on && mono() - last_wake < 2.0) wake_lock();   /* sortie de veille profonde : seul le relachement peut arriver */
+            } else if (!screen_on && mono() - last_wake < 2.0) wake_lock();   /* coming out of deep sleep: only the release may arrive */
             break;
         case KEY_VOLUMEUP:
         case KEY_VOLUMEDOWN:
@@ -793,9 +793,9 @@ static void keys_drain(int fd)
     }
 }
 
-/* ---------------------------------------------- boutons des ecouteurs */
-/* Filaire : /dev/input/event0 (earpods_adc), muet tant que earpods_adc_sw vaut 0.
- * Bluetooth : bluetoothd (AVRCP) cree un clavier virtuel quand le casque se connecte. */
+/* ---------------------------------------------- earphone buttons */
+/* Wired: /dev/input/event0 (earpods_adc), silent as long as earpods_adc_sw is 0.
+ * Bluetooth: bluetoothd (AVRCP) creates a virtual keyboard when the headphones connect. */
 #define WIRE_SW "/sys/devices/platform/earpods_adc.0/earpods_adc/earpods_adc_sw"
 static int fd_wire = -1, fd_avrcp = -1, avrcp_tries, seek_dir;
 static double avrcp_next, seek_next, seek_end;
@@ -803,13 +803,13 @@ static double avrcp_next, seek_next, seek_end;
 static void wire_switch(int on)
 {
     int f = open(WIRE_SW, O_WRONLY | O_CLOEXEC);
-    const char *v = on ? "on" : "off";                   /* le pilote n'accepte que « on » (relu « 1 ») */
+    const char *v = on ? "on" : "off";                   /* the driver only accepts "on" (read back as "1") */
     if (f < 0 || write(f, v, strlen(v)) < 0) L("telecommande filaire : %s", strerror(errno));
     if (f >= 0) close(f);
 }
 static void avrcp_scan(void)
 {
-    for (int n = 7; fd_avrcp < 0 && n < 16; n++) {      /* event0 a event6 : l'appareil lui-meme */
+    for (int n = 7; fd_avrcp < 0 && n < 16; n++) {      /* event0 to event6: the device itself */
         char p[32];
         snprintf(p, sizeof p, "/dev/input/event%d", n);
         int fd = open(p, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
@@ -823,7 +823,7 @@ static void remote_seek(int dir)
 {
     astatus_t s;
     audio_get_status(&s);
-    if (s.state == AS_IDLE || !s.dur_ms) return;        /* radio : rien a avancer */
+    if (s.state == AS_IDLE || !s.dur_ms) return;        /* radio: nothing to skip */
     long t = (long)s.pos_ms + dir * 10000L;
     if (t < 0) t = 0;
     if (t < (long)s.dur_ms - 1000) audio_seek_ms((uint32_t)t);
@@ -838,7 +838,7 @@ static void remote_drain(int *fd, const char *src)
         L("%s : touche %d %s", src, e.code, dn ? "enfoncee" : "relachee");
         switch (e.code) {
         case KEY_PLAYPAUSE:
-        case KEY_PLAYCD:                                 /* des casques (Jabra) envoient « lecture » aussi pour mettre en pause */
+        case KEY_PLAYCD:                                 /* some headphones (Jabra) send "play" to pause as well */
         case KEY_PLAY: if (dn) audio_toggle(); break;
         case KEY_PAUSECD:
         case KEY_PAUSE:
@@ -846,7 +846,7 @@ static void remote_drain(int *fd, const char *src)
         case KEY_NEXTSONG: if (dn) audio_next(); break;
         case KEY_PREVIOUSSONG: if (dn) audio_prev(); break;
         case KEY_FASTFORWARD:
-        case KEY_REWIND:                                 /* 10 s, repete tant que le bouton est tenu */
+        case KEY_REWIND:                                 /* 10 s, repeated as long as the button is held */
             if (dn) { seek_dir = e.code == KEY_FASTFORWARD ? 1 : -1; remote_seek(seek_dir); seek_next = mono() + 0.6; seek_end = mono() + 20; }
             else seek_dir = 0;
             break;
@@ -858,7 +858,7 @@ static void remote_drain(int *fd, const char *src)
         default: break;
         }
     }
-    if (*fd >= 0 && r < 0 && errno != EAGAIN) {          /* casque deconnecte : le clavier virtuel disparait */
+    if (*fd >= 0 && r < 0 && errno != EAGAIN) {          /* headphones disconnected: the virtual keyboard disappears */
         L("%s : disparue", src);
         close(*fd);
         *fd = -1;
@@ -868,8 +868,8 @@ static void remote_drain(int *fd, const char *src)
 }
 
 
-/* ---------------------------------------------- pilotage par FIFO (tests) */
-/* capture de l'image courante (copie RAM de l'ecran, remise a l'endroit) : BGRX 360x480, pour validation hors appareil */
+/* ---------------------------------------------- control through a FIFO (tests) */
+/* capture of the current picture (RAM copy of the screen, turned upright): BGRX 360x480, for checks outside the device */
 static void snap(const char *path)
 {
     FILE *f = fopen(path, "wb");
@@ -935,7 +935,7 @@ static void ctl_exec(char *line)
     else if (!strcmp(line, "page") && arg) ui_show_page(arg);
     else if (!strcmp(line, "search")) ui_search_set(arg ? arg : "");
     else if (!strcmp(line, "sfilter") && arg) ui_search_filter(atoi(arg));
-    else if (!strcmp(line, "setrq") && arg) app_set_rq(atoi(arg));                  /* test : reglages « En ligne » */
+    else if (!strcmp(line, "setrq") && arg) app_set_rq(atoi(arg));                  /* test: "Online" settings */
     else if (!strcmp(line, "setbuf") && arg) app_set_nbuf(atoi(arg));
     else if (!strcmp(line, "setcov") && arg) app_set_covmax(atoi(arg));
     else if (!strcmp(line, "setdl") && arg) app_set_dldir(arg);
@@ -946,13 +946,13 @@ static void ctl_exec(char *line)
     else if (!strcmp(line, "tap") && arg) { int x = 0, y = 0; if (sscanf(arg, "%d %d", &x, &y) == 2) inject_start(x, y, x, y, 120); }
     else if (!strcmp(line, "drag") && arg) { int a, b, c, d, m = 300; if (sscanf(arg, "%d %d %d %d %d", &a, &b, &c, &d, &m) >= 4) inject_start(a, b, c, d, m); }
     else if (!strcmp(line, "screen") && arg) { if (!strcmp(arg, "off")) screen_set(0); else wake(); }
-    else if (!strcmp(line, "wfadd") && arg) {                 /* test : "ssid|mot de passe" (sans mot de passe : reseau ouvert) */
+    else if (!strcmp(line, "wfadd") && arg) {                 /* test: "ssid|password" (without a password: open network) */
         char *pw = strchr(arg, '|');
         if (pw) *pw++ = 0;
         L("ctl: wfadd -> %d", wifi_add(arg, pw));
     }
     else if (!strcmp(line, "wfforget") && arg) L("ctl: wfforget -> %d", wifi_forget(atoi(arg)));
-    else if (!strcmp(line, "btroute")) { audio_set_bt(arg && strcmp(arg, "off") ? arg : NULL); L("ctl: btroute %s", arg ? arg : "off"); }   /* test : adresse, TEST (aplay -> DAC local) ou off */
+    else if (!strcmp(line, "btroute")) { audio_set_bt(arg && strcmp(arg, "off") ? arg : NULL); L("ctl: btroute %s", arg ? arg : "off"); }   /* test: address, TEST (aplay -> local DAC) or off */
     else if (!strcmp(line, "btpower") && arg) L("ctl: btpower -> %d", bt_power(atoi(arg)));
     else if (!strcmp(line, "btfake")) { char *nm = arg ? strchr(arg, '|') : NULL; if (nm) *nm++ = 0; bt_debug_fake(arg, nm); }
     else if (!strcmp(line, "sleepdry")) net_sleep_dry_run();
@@ -963,12 +963,12 @@ static void ctl_exec(char *line)
     else if (!strcmp(line, "btconn") && arg) L("ctl: btconn -> %d", bt_connect(arg, 0));
     else if (!strcmp(line, "btlow") && arg) { audio_set_bt_low(atoi(arg)); app_save_req(); }
     else if (!strcmp(line, "wg") && arg) { L("ctl: wg -> %d", wgapp_set(atoi(arg))); reach_reset(); app_save_req(); }
-    else if (!strcmp(line, "btcaps") && arg) btcaps_fake(atoi(arg));                                       /* test : masque des codecs du casque factice */
-    else if (!strcmp(line, "filter") && arg) { audio_set_filter(atoi(arg)); app_save_req(); }              /* essai : 0 net, 1 doux, 2 phase min. */
-    else if (!strcmp(line, "btcodec") && arg) { audio_set_bt_codec(atoi(arg)); app_save_req(); }          /* test : 0 auto, 1 SBC, 2 AAC, 3 aptX, 4 LDAC */
+    else if (!strcmp(line, "btcaps") && arg) btcaps_fake(atoi(arg));                                       /* test: codec mask of the fake headphones */
+    else if (!strcmp(line, "filter") && arg) { audio_set_filter(atoi(arg)); app_save_req(); }              /* trial: 0 sharp, 1 slow, 2 minimum phase */
+    else if (!strcmp(line, "btcodec") && arg) { audio_set_bt_codec(atoi(arg)); app_save_req(); }          /* test: 0 auto, 1 SBC, 2 AAC, 3 aptX, 4 LDAC */
     else if (!strcmp(line, "wfset") && arg) L("ctl: wfset -> %d", wifi_set(atoi(arg)));
     else if (!strcmp(line, "playall") && lib && lib->ntr) audio_play_queue(lib, lib->by_title, lib->ntr, arg ? atoi(arg) : 0);
-    else if (!strcmp(line, "playrep") && arg && lib) {      /* playrep <fichier>|<n> : n copies de la piste (test long, gapless) */
+    else if (!strcmp(line, "playrep") && arg && lib) {      /* playrep <file>|<n>: n copies of the track (long test, gapless) */
         char *sp = strrchr(arg, '|');
         int n = sp ? atoi(sp + 1) : 2;
         if (sp) *sp = 0;
@@ -1037,7 +1037,7 @@ static long kv_kb(const char *file, const char *key)
     fclose(f);
     return v;
 }
-/* cache de pages : vide au repos quand la memoire libre est basse (le cache fait paraitre la memoire pleine) */
+/* page cache: emptied at rest when free memory is low (the cache makes the memory look full) */
 #define DROP_FREE_KB 8192
 #define DROP_PERIOD_S 300.0
 static void cache_flush(const char *why)
@@ -1076,7 +1076,7 @@ int main(int argc, char **argv)
         case 'X': opt_norestore = 1; break;
         case 'B': opt_blank = 1; break;
         case 'A': opt_autoplay = atoi(optarg); break;
-        case 'L': opt_splash = atof(optarg); break;     /* essai : montrer le logo de demarrage pendant N secondes */
+        case 'L': opt_splash = atof(optarg); break;     /* trial: show the startup logo for N seconds */
         case 'P': opt_pldir = optarg; break;
         case 'f': opt_font = optarg; break;
         case 'l': opt_log = optarg; break;
@@ -1087,25 +1087,25 @@ int main(int argc, char **argv)
     for (int i = 0; i < nroots; i++) scan_roots[i] = roots[i];
     n_scan_roots = nroots;
     unlink(opt_log);
-    lg = fopen(opt_log, "a");                   /* ajout : les ecritures repartent au debut apres troncature */
+    lg = fopen(opt_log, "a");                   /* append: the writes start again from the beginning after truncation */
     if (!lg) { perror(opt_log); return 1; }
     setvbuf(lg, NULL, _IOLBF, 0);
     signal(SIGINT, onsig); signal(SIGTERM, onsig); signal(SIGHUP, onsig); signal(SIGPIPE, SIG_IGN);
-    int relang = 0;                             /* relance apres un changement de langue (voir app_set_lang) */
+    int relang = 0;                             /* relaunched after a language change (see app_set_lang) */
     { const char *e = getenv("HIBYUI_RELANG"); if (e) { relang = atoi(e); unsetenv("HIBYUI_RELANG"); } }
     {
         double hold = relang ? 0 : opt_splash >= 0 ? opt_splash : since_boot() < SPLASH_UPTIME ? SPLASH_S : 0;
         if (hold > 0 && splash_show()) {
-            last_pan = mono() + hold - PRESENT_GUARD_S;   /* present() attendra la fin avant d'envoyer la premiere vue */
+            last_pan = mono() + hold - PRESENT_GUARD_S;   /* present() will wait for the end before sending the first view */
             L("logo de demarrage : %.1f s", hold);
         }
     }
     mkdir(DATA_DIR, 0755);
-    /* etat persistant : plafond, volume, veille (la ligne de commande a priorite pour -C / -S) */
+    /* persistent state: cap, volume, sleep (the command line has priority for -C / -S) */
     pstate_t ps;
     state_load(&ps);
     opt_lang = ps.valid && ps.lang >= 0 && ps.lang < LANG_N ? ps.lang : LANG_DEFAULT;
-    i18n_set(opt_lang);                         /* avant tout texte : vues, messages, listes en ligne */
+    i18n_set(opt_lang);                         /* before any text: views, messages, online lists */
     lib_set_skip_the(ps.valid ? ps.skip_the : 0);
     if (ps.valid && ps.bl >= 1 && ps.bl <= 255 && !opt_bl_set) opt_bl = ps.bl;
     clk_init(ps.valid ? ps.tz : 0, ps.valid ? (time_t)ps.t_known : 0);
@@ -1117,12 +1117,12 @@ int main(int argc, char **argv)
     rec_load();
     if (opt_cap < 0) opt_cap = ps.valid && ps.cap >= 0 ? ps.cap : DEFAULT_CAP;
     if (opt_cap > 255) opt_cap = 255;
-    if (ps.valid && ps.att >= 0 && !opt_norestore) opt_start = ps.att;       /* volume memorise (jamais plus fort que le plafond) */
+    if (ps.valid && ps.att >= 0 && !opt_norestore) opt_start = ps.att;       /* saved volume (never louder than the cap) */
     if (opt_start > 255) opt_start = 255;
     if (opt_start < opt_cap) opt_start = opt_cap;
     sleep_min = opt_sleep >= 0 ? opt_sleep : ps.valid ? ps.sleep_min : 0;
     auto_off = ps.aoff < 0 ? 30 : ps.aoff;
-    if (ps.aoff < 0 && opt_sleep < 0 && !sleep_min) {          /* premiere fois avec ce reglage : economies activees, modifiables ensuite */
+    if (ps.aoff < 0 && opt_sleep < 0 && !sleep_min) {          /* first time with this setting: savings enabled, can be changed afterwards */
         sleep_min = 5;
         net_set_sleep_off(1);
     }
@@ -1135,7 +1135,7 @@ int main(int argc, char **argv)
         v->min = ps.sv_min >= 1 && ps.sv_min <= 60 ? ps.sv_min : 5;
         snprintf(v->file, sizeof v->file, "%s", ps.sv_file);
     }
-    save_req = 0;                                  /* ces appels ne sont pas des changements de l'utilisateur */
+    save_req = 0;                                  /* these calls are not changes made by the user */
     pst = ps;
     L(HIBYUI_NAME " %s, d'apres " HIBYUI_UPSTREAM " : plafond volume=%d (attenuation min), depart=%d, extinction=%d s, veille=%d min, rt=%d, etat %s", ui_version(), opt_cap, opt_start, opt_idle, sleep_min, opt_rt, ps.valid ? "restaure" : "absent");
     L("MemFree au demarrage : %ld Ko", kv_kb("/proc/meminfo", "MemFree:"));
@@ -1160,9 +1160,9 @@ int main(int argc, char **argv)
     fd_gpio = open("/dev/input/event6", O_RDONLY | O_NONBLOCK);
     wire_switch(1);
     fd_wire = open("/dev/input/event0", O_RDONLY | O_NONBLOCK | O_CLOEXEC);
-    avrcp_scan();                                        /* casque deja connecte au lancement */
+    avrcp_scan();                                        /* headphones already connected at launch */
 
-    /* bibliotheque (index precedent) puis analyse incrementale en arriere-plan */
+    /* library (previous index) then incremental scan in the background */
     double t0 = mono();
     lib_t *lib = lib_load_index(INDEX_FILE);
     L("index : %s en %.0f ms (%d pistes)", lib ? "charge" : "absent", (mono() - t0) * 1e3, lib ? lib->ntr : 0);
@@ -1192,8 +1192,8 @@ int main(int argc, char **argv)
     lv_indev_set_read_cb(ptr, touch_read);
     lv_timer_set_period(lv_indev_get_read_timer(ptr), 16);
 
-    /* msyh (latin, kana) d'abord ; default.otf (idéogrammes) en renfort, aussi pour les titres de musique dans toutes les langues.
-     * En chinois et japonais c'est l'inverse, pour que kana et idéogrammes aient le meme dessin. Montserrat porte les symboles. */
+    /* msyh (latin, kana) first; default.otf (ideographs) as a complement, also for music titles in every language.
+     * In Chinese and Japanese it is the opposite, so that kana and ideographs have the same design. Montserrat carries the symbols. */
     int cjk = opt_lang == LANG_ZH || opt_lang == LANG_JA;
     size_t n1 = 0, n2 = 0;
     const void *d1 = map_font(opt_font, &n1), *d2 = map_font(FONT_CJK, &n2);
@@ -1235,7 +1235,7 @@ int main(int argc, char **argv)
             }
             free(qi); free(qr);
             qi = qr = NULL;
-            n = done ? 0 : queue_load(&qi, &qr, &sig);         /* file au format d'avant */
+            n = done ? 0 : queue_load(&qi, &qr, &sig);         /* file in the earlier format */
             if (!done && lib && n > 0 && sig == lib_sig(lib) && ps.qpos >= 0 && ps.qpos < n && qi[ps.qpos] >= 0 && qi[ps.qpos] < lib->ntr &&
                 !strcmp(LS(lib, lib->tr[qi[ps.qpos]].path), ps.cur)) {
                 audio_restore(lib, qi, qr, n, ps.qpos, ps.pos_ms);
@@ -1255,7 +1255,7 @@ int main(int argc, char **argv)
             }
             free(qi); free(qr);
         }
-        if (relang ? relang == 2 : resume_boot && opt_autoplay) {          /* derniere source : la radio notee, sinon le titre restaure */
+        if (relang ? relang == 2 : resume_boot && opt_autoplay) {          /* last source: the saved radio, otherwise the restored track */
             int r = radio_last_get();
             if (r >= 0) { L("reprise : radio %s", radio_station(r)->id); audio_play_station(r); }
             else if (restored) { L("reprise : musique locale"); audio_resume(); }
@@ -1270,7 +1270,7 @@ int main(int argc, char **argv)
     int np = 0;
     int idx_touch = -1, idx_adc = -1, idx_gpio = -1, idx_au = np, idx_cv, idx_sc;
     pf[np++] = (struct pollfd){audio_event_fd(), POLLIN, 0};
-    idx_cv = np; pf[np++] = (struct pollfd){cover_event_fd(), POLLIN, 0};          /* -1 tant que non demarre : ignore */
+    idx_cv = np; pf[np++] = (struct pollfd){cover_event_fd(), POLLIN, 0};          /* -1 until started: ignored */
     idx_sc = np; pf[np++] = (struct pollfd){scan_event_fd(), POLLIN, 0};
     int idx_uev = np;
     pf[np++] = (struct pollfd){fd_uev, POLLIN, 0};
@@ -1294,7 +1294,7 @@ int main(int argc, char **argv)
     hang_init(opt_log);
     pl_start(relang);
     double idle_since = boottime();
-    int rtc_ko = 0, wake_todo = 0;        /* wake_todo : reveil par l'alarme, reseau et Bluetooth pas encore rallumes */
+    int rtc_ko = 0, wake_todo = 0;        /* wake_todo: woken by the alarm, network and Bluetooth not turned on again yet */
     while (!quit) {
         double now = mono();
         hang_ui();
@@ -1323,7 +1323,7 @@ int main(int argc, char **argv)
         keys_drain(fd_gpio);
         remote_drain(&fd_wire, "telecommande filaire");
         remote_drain(&fd_avrcp, "telecommande Bluetooth");
-        if (avrcp_tries && mono() >= avrcp_next) {       /* mdev cree le noeud un peu apres l'annonce du noyau */
+        if (avrcp_tries && mono() >= avrcp_next) {       /* mdev creates the node a little after the kernel announces it */
             avrcp_scan();
             avrcp_tries = fd_avrcp >= 0 ? 0 : avrcp_tries - 1;
             avrcp_next = mono() + 0.5;
@@ -1347,7 +1347,7 @@ int main(int argc, char **argv)
         }
         if (pf[idx_ctl].revents & POLLIN) ctl_read();
         if (net_tick(screen_on)) ui_net_event();
-        if (screen_on) net_wake_restore();             /* veille abandonnee apres la coupure : on rallume */
+        if (screen_on) net_wake_restore();             /* sleep given up after the cut: turn everything on again */
         if (bt_tick()) ui_bt_event();
         (void)idx_touch; (void)idx_adc; (void)idx_gpio;
         now = mono();
@@ -1361,20 +1361,20 @@ int main(int argc, char **argv)
         {
             astatus_t s;
             audio_get_status(&s);
-            /* derniere source (le mode stockage USB coupe la radio sans la faire oublier) et titres entendus */
+            /* last source (USB storage mode cuts the radio without making it forgotten) and heard titles */
             static int seen_radio;
             static char seen_title[sizeof s.path];
             if (s.radio != seen_radio && !s.locked) {
                 radio_last_set(s.radio - 1);
                 const station_t *x = radio_station(s.radio - 1);
-                if (x && !strncmp(x->id, "rb-", 3)) rb_click(x->id + 3);      /* l'annuaire compte les ecoutes */
+                if (x && !strncmp(x->id, "rb-", 3)) rb_click(x->id + 3);      /* the directory counts the listenings */
                 seen_radio = s.radio;
             }
             if (s.radio && s.rsong && strcmp(s.path, seen_title)) {
                 snprintf(seen_title, sizeof seen_title, "%s", s.path);
                 radio_hist_add(s.radio - 1, s.rsong == 1 ? s.artist : "", s.title);
             }
-            nv_play_tick(s.path, s.state == AS_PLAYING && !s.radio, s.pos_ms, s.dur_ms);     /* ecoutes remontees a Navidrome */
+            nv_play_tick(s.path, s.state == AS_PLAYING && !s.radio, s.pos_ms, s.dur_ms);     /* listenings reported to Navidrome */
             if (ui_get_tab() != pst.tab) save_req = 1;
             if ((save_req && now - last_save >= 1.0) || (s.state == AS_PLAYING && now - last_save >= 10.0)) persist(0);
             static double t_bat;
@@ -1390,20 +1390,20 @@ int main(int argc, char **argv)
                     cache_flush("repos");
                 }
             }
-            /* extinction automatique : rien ne se passe depuis auto_off minutes, veille comprise */
+            /* automatic power off: nothing has happened for auto_off minutes, sleep included */
             dlstat_t dl;
             dl_status(&dl);
             if (screen_on || s.state == AS_PLAYING || bat.usb_online || bat.ac_online || usb_st != U_IDLE || scan_busy() || s.locked || dl.active || power_down) idle_since = boottime();
             double off_in = auto_off > 0 ? auto_off * 60.0 - (boottime() - idle_since) : 1e9;
-            if (off_in <= 0 && now - last_wake >= 3.0 && !quit) power_off_self("auto_off", "idle_timer");      /* 3 s : le bouton qui a pu reveiller passe d'abord */
-            if (wake_todo && !quit && (screen_on || off_in > 5)) { wake_todo = 0; net_wake_restore(); bt_wake(); }      /* finalement on ne s'eteint pas */
-            /* veille profonde : ecran eteint, rien ne joue, pas de cable, pas d'analyse */
+            if (off_in <= 0 && now - last_wake >= 3.0 && !quit) power_off_self("auto_off", "idle_timer");      /* 3 s: the button that may have woken the device goes first */
+            if (wake_todo && !quit && (screen_on || off_in > 5)) { wake_todo = 0; net_wake_restore(); bt_wake(); }      /* in the end, no power off */
+            /* deep sleep: screen off, nothing playing, no cable, no scan */
             if (sleep_min > 0 && !quit && !(auto_off > 0 && (rtc_ko || off_in < 60)) && !screen_on && usb_st == U_IDLE && s.state != AS_PLAYING && !bat.usb_online && !bat.ac_online &&
                 !scan_busy() && !s.locked && now - screen_off_t >= sleep_min * 60.0 && now - last_wake >= 20.0 && !power_down && bt_sleep_ready() && net_sleep_ready()) {
                 double dur = 0;
                 L("veille : echo mem (batterie %d%%)", bat.cap);
                 int alarm = auto_off > 0 ? (int)off_in + 1 : 0;
-                if (alarm && sys_rtc_alarm(alarm)) {       /* sans reveil, l'extinction n'aurait jamais lieu : on reste en attente, ecran eteint */
+                if (alarm && sys_rtc_alarm(alarm)) {       /* without a wake-up, the power off would never happen: stay waiting, screen off */
                     rtc_ko = 1;
                     L("veille : alarme du RTC refusee (%s), attente de l'extinction automatique", strerror(errno));
                     net_wake_restore(); bt_wake();
@@ -1421,7 +1421,7 @@ int main(int argc, char **argv)
                 panel_stale = 1;
                 if (!opt_blank) fb_blank(0);
                 bat_refresh();
-                if (alarm && !r && dur > alarm + 30) rtc_ko = 1;          /* alarme acceptee mais sans effet */
+                if (alarm && !r && dur > alarm + 30) rtc_ko = 1;          /* alarm accepted but without effect */
                 pwrlog_wake(time(NULL), mono(), pl_now(), dur, !r, r ? "none" : by_rtc ? "rtc_alarm" : bat.usb_online || bat.ac_online ? "usb_power" : rtc_ko ? "button(rtc_alarm_missed)" : "button_or_other");
                 L("veille : reveil apres %.1f s (r=%d, %s) batterie %d%%", dur, r, r ? strerror(errno) : "ok", bat.cap);
                 usb_check();
@@ -1454,42 +1454,42 @@ int main(int argc, char **argv)
     audio_shutdown();
     unlink(CTL_FIFO);
     net_wake_restore();
-    wire_switch(0);                             /* comme au demarrage */
-    present();                                  /* derniere image en attente (garde respectee) */
+    wire_switch(0);                             /* as at startup */
+    present();                                  /* last picture waiting (guard respected) */
     memset(shadow, 0, (size_t)SH * stride);
     dx1 = 0; dx2 = SW - 1; dy1 = 0; dy2 = SH - 1; dirty = 1;
     { double w = present_wait(); if (w > 0) usleep((useconds_t)(w * 1e6) + 500); }
     present();
-    usleep(40000);                              /* laisse finir le transfert avant de couper */
-    if (relaunch && !pwr_req) {                 /* meme processus, meme ligne de commande : le script de lancement ne voit rien */
+    usleep(40000);                              /* lets the transfer finish before cutting */
+    if (relaunch && !pwr_req) {                 /* same process, same command line: the launch script sees nothing */
         L("relance de l'interface");
         fclose(lg);
         for (int fd = 3; fd < 1024; fd++) close(fd);
         setenv("HIBYUI_RELANG", relaunch == 2 ? "2" : "1", 1);
-        char self[256];                         /* le vrai chemin : le processus garde son nom (killall, journaux) */
+        char self[256];                         /* the real path: the process keeps its name (killall, logs) */
         ssize_t k = readlink("/proc/self/exe", self, sizeof self - 1);
         if (k > 0) { self[k] = 0; execv(self, argv); }
-        execv("/proc/self/exe", argv);          /* fichier remplace entre-temps */
-        return 1;                               /* sortie anormale : le script de lancement redemarre l'interface */
+        execv("/proc/self/exe", argv);          /* file replaced in the meantime */
+        return 1;                               /* abnormal exit: the launch script restarts the interface */
     }
-    if (pwr_req == PW_UPDATE) {                 /* le noyau redemarre sans passer par init : liberer la carte ici */
+    if (pwr_req == PW_UPDATE) {                 /* the kernel restarts without going through init: release the card here */
         scan_abort();
         for (int k = 0; k < 300 && scan_busy(); k++) usleep(10000);
         cover_quiesce(1);
         if (sd_mounted() && sd_umount(0)) { L("carte occupee : demontage differe"); sd_umount(1); }
     }
     if (pwr_req && pwr_dry) L("essai a blanc : aucune commande lancee");
-    else if (pwr_req) {                         /* ecran laisse eteint ; init fait le reste (rcK, demontage des disques) */
+    else if (pwr_req) {                         /* screen left off; init does the rest (rcK, unmounting the disks) */
         const char *cmd = pwr_req == PW_OFF ? "/sbin/poweroff" : "/sbin/reboot";
         bl_write(0);
         sync();
-        if (pwr_req == PW_UPDATE) {             /* comme le menu HiBy : le recovery lit r3.upt sur la carte */
+        if (pwr_req == PW_UPDATE) {             /* like the HiBy menu: the recovery reads r3.upt on the card */
             L("echo recovery > /proc/jz/reset/reset");
             fflush(lg);
             int fd = open("/proc/jz/reset/reset", O_WRONLY);
             if (fd < 0 || write(fd, "recovery\n", 9) != 9) L("recovery : %s", strerror(errno));
             if (fd >= 0) close(fd);
-            sleep(5);                           /* toujours la : redemarrage ordinaire */
+            sleep(5);                           /* still there: ordinary restart */
         }
         L("%s", cmd);
         fflush(lg);
@@ -1499,5 +1499,5 @@ int main(int argc, char **argv)
     if (bl_orig >= 0) bl_write(bl_orig);
     L("retroeclairage restaure a %d, fin", bl_orig);
     fclose(lg);
-    return pwr_req != 0;                        /* 1 : la commande d'arret n'a pas pu etre lancee */
+    return pwr_req != 0;                        /* 1: the shutdown command could not be run */
 }

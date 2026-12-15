@@ -1,5 +1,5 @@
-# Textes de l'interface : francais|anglais|allemand|espagnol|italien|neerlandais|chinois|japonais
-# Le francais est la cle (le texte exact du code). Apres modification : python3 tools/gen_i18n.py
+# Texts of the interface: French|English|German|Spanish|Italian|Dutch|Chinese|Japanese
+# The French text is the key (the exact text of the code). After a change: python3 tools/gen_i18n.py
 
 (inconnu)|(unknown)|(unbekannt)|(desconocido)|(sconosciuto)|(onbekend)|（未知）|（不明）
 Reconnexion…|Reconnecting…|Neu verbinden…|Reconectando…|Riconnessione…|Opnieuw verbinden…|正在重新连接…|再接続中…
@@ -787,7 +787,7 @@ Batterie faible : %d %%|Low battery: %d %%|Akku schwach: %d %%|Batería baja: %d
 Batterie presque vide : extinction|Battery almost empty: powering off|Akku fast leer: schaltet aus|Batería casi vacía: apagando|Batteria quasi scarica: spegnimento|Batterij bijna leeg: schakelt uit|电量即将耗尽：正在关机|電池がほぼ空です：電源を切ります
 D'après %s|Based on %s|Basiert auf %s|Basado en %s|Basato su %s|Gebaseerd op %s|基于 %s|%s がベース
 
-# Economiseur d'ecran
+# Screensaver
 Économiseur d'écran|Screensaver|Bildschirmschoner|Salvapantallas|Salvaschermo|Schermbeveiliging|屏幕保护|スクリーンセーバー
 Pochette|Cover|Cover|Carátula|Copertina|Hoes|封面|ジャケット
 Images|Pictures|Bilder|Imágenes|Immagini|Afbeeldingen|图片|画像

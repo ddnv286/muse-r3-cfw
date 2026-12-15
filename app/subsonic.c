@@ -1,5 +1,5 @@
-/* subsonic.c : voir subsonic.h. Authentification de l'API : u, t = md5(mot de passe + sel), s = sel, neuf a chaque demande.
- * Le mot de passe est donc garde sur l'appareil (online.conf, lisible par root seul). */
+/* subsonic.c: see subsonic.h. Authentication of the API: u, t = md5(password + salt), s = salt, new at each request.
+ * So the password is kept on the device (online.conf, readable by root only). */
 #define _GNU_SOURCE
 #include "app.h"
 #include "subsonic.h"
@@ -17,7 +17,7 @@
 
 #define CONF DATA_DIR "/online.conf"
 
-/* ------------------------------------------------------------------ reglages en ligne */
+/* ------------------------------------------------------------------ online settings */
 static pthread_mutex_t cmx = PTHREAD_MUTEX_INITIALIZER;
 
 static int get_locked(const char *key, char *out, size_t n)
@@ -71,11 +71,11 @@ int onl_set(const char *key, const char *val)
     return ok ? 0 : -1;
 }
 
-/* ------------------------------------------------------------------ compte et adresses */
+/* ------------------------------------------------------------------ account and addresses */
 static pthread_mutex_t amx = PTHREAD_MUTEX_INITIALIZER;
 static struct { int loaded; char url[NV_URL_MAX + 1], user[NV_USER_MAX + 1], pass[NV_PASS_MAX + 1]; } acc;
 
-static void acc_load(void)                              /* amx tenu */
+static void acc_load(void)                              /* amx held */
 {
     if (acc.loaded) return;
     acc.loaded = 1;
@@ -105,7 +105,7 @@ int nv_clean_url(const char *in, char *out, size_t n)
     if (!strncasecmp(in, "http://", 7)) host = in + 7;
     else if (!strncasecmp(in, "https://", 8)) { host = in + 8; scheme = "https://"; }
     size_t l = strcspn(host, " ?#");
-    const char *app = strstr(host, "/app");              /* adresse copiee du navigateur : « .../app/#/... » */
+    const char *app = strstr(host, "/app");              /* address copied from the browser: ".../app/#/..." */
     if (app && (size_t)(app - host) < l && (!app[4] || app[4] == '/' || app[4] == ' ')) l = (size_t)(app - host);
     while (l && host[l - 1] == '/') l--;
     if (!l || host[0] == '/' || host[0] == ':') return -1;
@@ -179,8 +179,8 @@ int nv_cover_url(const char *cover_id, int px, char *out, size_t n)
     return by_id(out, n, "getCoverArt", cover_id, m);
 }
 
-/* ------------------------------------------------------------------ une demande sans resultat attendu */
-/* 0 : accepte ; 1 : le serveur refuse (*code rempli) ; -1 : pas de reponse */
+/* ------------------------------------------------------------------ a request with no expected result */
+/* 0: accepted; 1: the server refuses (*code filled); -1: no answer */
 static int simple(const char *method, const char *params, int *code, char *version, size_t nv)
 {
     char url[512];
@@ -254,18 +254,18 @@ int nv_test_state(char *msg, size_t n)
     return s;
 }
 
-/* ------------------------------------------------------------------ ecoutes et favoris : un fil, une petite file */
+/* ------------------------------------------------------------------ listenings and favourites: one thread, a small queue */
 #define QN 24
-typedef struct { char what; char id[44]; long long when; int tries; } act_t;       /* n : en cours, s : ecoute, + / - : favori */
+typedef struct { char what; char id[44]; long long when; int tries; } act_t;       /* n: now playing, s: listening, + / -: favourite */
 static pthread_mutex_t qmx = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t qcv = PTHREAD_COND_INITIALIZER;
 static act_t q[QN];
 static int nq, q_started, star_bad;
 #define OV_N 48
-static struct { char id[44]; int on; } ov[OV_N];                  /* favoris changes ici : l'emportent sur les listes deja recues */
+static struct { char id[44]; int on; } ov[OV_N];                  /* favourites changed here: they win over the lists already received */
 static int ov_next;
 
-static void ov_set(const char *id, int on)                        /* qmx tenu */
+static void ov_set(const char *id, int on)                        /* qmx held */
 {
     int i = 0;
     while (i < OV_N && strcmp(ov[i].id, id)) i++;
@@ -299,7 +299,7 @@ static void *q_thread(void *arg)
         else if ((a.what == '+' || a.what == '-') && rc == 0) L("navidrome : favori %s", a.what == '+' ? "ajoute" : "retire");
         else if (rc) L("navidrome : demande « %c » %s", a.what, rc > 0 ? "refusee" : "sans reponse");
         pthread_mutex_lock(&qmx);
-        /* sans reponse : on garde (sauf « en cours d'ecoute », perime), et on reessaie plus tard */
+        /* no answer: kept (except "now playing", out of date), and tried again later */
         int keep = rc < 0 && a.what != 'n' && a.tries < (a.what == 's' ? 60 : 2);
         if (nq && q[0].what == a.what && !strcmp(q[0].id, a.id) && q[0].when == a.when) {
             if (keep) q[0].tries++;
@@ -317,7 +317,7 @@ static void *q_thread(void *arg)
     }
     return NULL;
 }
-static void post(char what, const char *id, long long when)       /* qmx tenu */
+static void post(char what, const char *id, long long when)       /* qmx held */
 {
     if (!q_started) q_started = detached(q_thread);
     if (nq == QN) memmove(q, q + 1, sizeof *q * (size_t)(--nq));
@@ -354,7 +354,7 @@ void nv_play_tick(const char *path, int playing, uint32_t pos_ms, uint32_t dur_m
     static double last_t;
     const char *cur = !strncmp(path, "nv:", 3) && strlen(path) > 5 ? path + 5 : "";
     double t = mono();
-    int restart = counted && pos_ms < 5000 && last_pos > pos_ms + 5000;      /* le meme titre repart du debut */
+    int restart = counted && pos_ms < 5000 && last_pos > pos_ms + 5000;      /* the same track starts over */
     if (strcmp(cur, id) || restart) {
         snprintf(id, sizeof id, "%s", cur);
         heard = 0; now_sent = counted = 0;
@@ -363,7 +363,7 @@ void nv_play_tick(const char *path, int playing, uint32_t pos_ms, uint32_t dur_m
     }
     if (id[0] && playing) {
         long long d = (long long)pos_ms - last_pos;
-        if (d > 0 && d <= (long long)((t - last_t) * 1000) + 3000) heard += d;         /* un saut dans le titre ne compte pas */
+        if (d > 0 && d <= (long long)((t - last_t) * 1000) + 3000) heard += d;         /* a seek within the track does not count */
         pthread_mutex_lock(&qmx);
         if (!now_sent) { post('n', id, since); now_sent = 1; }
         long long need = dur_ms && dur_ms / 2 < 240000 ? dur_ms / 2 : 240000;

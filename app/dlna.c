@@ -1,9 +1,9 @@
-/* dlna.c : serveurs de musique DLNA / UPnP. Voir dlna.h.
- *  - decouverte : M-SEARCH SSDP (UDP multicast 239.255.255.250:1900), puis description XML de chaque serveur (nom, adresse du
- *    service ContentDirectory) ;
- *  - parcours : SOAP « Browse » (BrowseDirectChildren) ; la reponse porte un document DIDL-Lite protege par des entites ;
- *  - titres : seulement FLAC et MP3 (les deux formats que netfile.c sait lire en continu) ; les autres sont comptes, pas montres.
- * Le reseau vit dans un fil ; les pages appartiennent au fil de l'interface. */
+/* dlna.c: DLNA / UPnP music servers. See dlna.h.
+ *  - discovery: SSDP M-SEARCH (UDP multicast 239.255.255.250:1900), then XML description of each server (name, address of the
+ *    ContentDirectory service);
+ *  - browsing: SOAP "Browse" (BrowseDirectChildren); the answer carries a DIDL-Lite document escaped with entities;
+ *  - tracks: only FLAC and MP3 (the two formats netfile.c can stream); the others are counted, not shown.
+ * The network lives in a thread; the pages belong to the interface thread. */
 #define _GNU_SOURCE
 #include "dlna.h"
 #include "web.h"
@@ -30,8 +30,8 @@ static pthread_mutex_t mx = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t cv = PTHREAD_COND_INITIALIZER;
 static int worker_started;
 
-/* ------------------------------------------------------------------ XML minimal */
-static void unesc(char *s)                              /* entites XML, sur place */
+/* ------------------------------------------------------------------ minimal XML */
+static void unesc(char *s)                              /* XML entities, in place */
 {
     char *w = s;
     for (const char *r = s; *r;) {
@@ -54,7 +54,7 @@ static void unesc(char *s)                              /* entites XML, sur plac
     }
     *w = 0;
 }
-/* premiere balise <tag ...>contenu</tag> dans [s, end) : debut du contenu, sa longueur et la balise ouvrante ; NULL si absente */
+/* first tag <tag ...>content</tag> in [s, end): start of the content, its length and the opening tag; NULL if missing */
 static const char *xml_find(const char *s, const char *end, const char *tag, const char **open, size_t *clen)
 {
     char nd[48], cl[52];
@@ -134,8 +134,8 @@ static int wifi_down(void)
     return !strncmp(b, "down", 4);
 }
 
-/* ------------------------------------------------------------------ serveurs */
-static srv_t srv[DL_MAXSRV];                           /* fil de l'interface seulement (copie faite par dn_poll) */
+/* ------------------------------------------------------------------ servers */
+static srv_t srv[DL_MAXSRV];                           /* interface thread only (copy made by dn_poll) */
 static int nsrv;
 static srv_t pend_srv[DL_MAXSRV];                      /* mx */
 static int pend_n, pend_ready;
@@ -183,7 +183,7 @@ static int ssdp_collect(char loc[][200], int max)
     close(s);
     return n;
 }
-/* description d'un serveur : nom et adresse de ContentDirectory ; 0 si c'est un serveur de musique utilisable */
+/* description of a server: name and address of ContentDirectory; 0 if it is a usable music server */
 static int describe(const char *location, srv_t *o)
 {
     size_t len = 0;
@@ -204,7 +204,7 @@ static int describe(const char *location, srv_t *o)
         const char *c = xml_find(cd, end, "controlURL", &open, &l);
         if (c && l && l < sizeof o->ctl) { snprintf(o->ctl, sizeof o->ctl, "%.*s", (int)l, c); unesc(o->ctl); ok = 1; }
     }
-    if (ok && !strncasecmp(o->ctl, "http://", 7)) {            /* adresse absolue : on garde son hote */
+    if (ok && !strncasecmp(o->ctl, "http://", 7)) {            /* absolute address: its host is kept */
         char tmp[sizeof o->ctl];
         snprintf(tmp, sizeof tmp, "%s", o->ctl + 7);
         size_t k = strcspn(tmp, "/");
@@ -242,7 +242,7 @@ static void do_scan(void)
     L("dlna : %d serveur(s) trouve(s) sur %d reponse(s)", k, n);
 }
 
-/* ------------------------------------------------------------------ parcours d'un dossier */
+/* ------------------------------------------------------------------ browsing a folder */
 typedef struct { int srv; char oid[DL_OID]; int offset; } job_t;
 typedef struct { job_t j; int state, n, nt, nskip, more, raw; dlrow_t *row; lib_t *lib; } result_t;
 typedef struct { char path[300], title[128], artist[96], album[96], cover[128]; } tstr_t;
@@ -260,8 +260,8 @@ static uint32_t parse_dur(const char *s)                 /* « 0:04:12.000 » */
     if (sscanf(s, "%u:%u:%lf", &h, &m, &sec) < 3) return 0;
     return (uint32_t)(((h * 60 + m) * 60) * 1000 + (unsigned)(sec * 1000));
 }
-/* Format d'un fichier d'apres son type MIME, sinon son extension : 'f' FLAC, 'm' MP3, 'o' autre format lu par FFmpeg (WAV, AAC/M4A, ALAC,
- * OGG, Opus, WMA, AIFF), 0 : pas lisible (video, liste de lecture, PCM brut, DSD...) */
+/* Format of a file from its MIME type, otherwise its extension: 'f' FLAC, 'm' MP3, 'o' other format read by FFmpeg (WAV, AAC/M4A, ALAC,
+ * OGG, Opus, WMA, AIFF), 0: not playable (video, playlist, raw PCM, DSD...) */
 static int kind_of(const char *mime, const char *url)
 {
     if (!strncasecmp(mime, "video/", 6) || strcasestr(mime, "mpegurl") || strcasestr(mime, "x-scpls") || strcasestr(mime, "dsd") || strcasestr(mime, "audio/l16")) return 0;
@@ -280,7 +280,7 @@ static int kind_of(const char *mime, const char *url)
     }
     return 0;
 }
-/* Choisit le fichier d'un titre parmi ses « res » : FLAC, puis un autre format sans perte ou d'origine, puis MP3. Renvoie 'f', 'm', 'o' ou 0 */
+/* Chooses the file of a track among its "res": FLAC, then another lossless or original format, then MP3. Returns 'f', 'm', 'o' or 0 */
 static int pick_res(const char *body, const char *end, char *url, size_t un, uint32_t *dur)
 {
     int best = 0, bestrank = 0;
@@ -351,11 +351,11 @@ static int parse_didl(const char *didl, const job_t *j, result_t *r, int *total_
             r->n++;
             continue;
         }
-        if (strncmp(cls, "object.item.audioItem", 21)) continue;          /* images, videos... */
+        if (strncmp(cls, "object.item.audioItem", 21)) continue;          /* pictures, videos... */
         char url[300];
         uint32_t dur = 0;
         int kind = pick_res(body, be, url, sizeof url, &dur);
-        if (!kind) { r->nskip++; continue; }                               /* format que le R3 ne lit pas en continu */
+        if (!kind) { r->nskip++; continue; }                               /* format the R3 cannot stream */
         tstr_t *s = &ts[r->nt];
         otrack_t *t = &ot[r->nt];
         memset(s, 0, sizeof *s);
@@ -377,7 +377,7 @@ static int parse_didl(const char *didl, const job_t *j, result_t *r, int *total_
         r->n++;
     }
     r->lib = r->nt ? lib_online(ot, r->nt) : NULL;
-    if (r->nt && !r->lib) r->n = r->n - r->nt;                              /* memoire : plus de titres (les dossiers restent) */
+    if (r->nt && !r->lib) r->n = r->n - r->nt;                              /* memory: no more tracks (the folders stay) */
     free(ts); free(ot);
     return 0;
 }
@@ -476,7 +476,7 @@ static void *worker(void *arg)
     }
     return NULL;
 }
-static void spawn_worker(void)                              /* mx tenu */
+static void spawn_worker(void)                              /* mx held */
 {
     if (worker_started) return;
     pthread_t t;
@@ -488,7 +488,7 @@ static void spawn_worker(void)                              /* mx tenu */
     pthread_attr_destroy(&at);
 }
 
-/* ------------------------------------------------------------------ interface : serveurs */
+/* ------------------------------------------------------------------ interface: servers */
 void dn_scan(void)
 {
     pthread_mutex_lock(&mx);
@@ -507,7 +507,7 @@ int dn_nsrv(void) { return nsrv; }
 const char *dn_srv_name(int i) { return i >= 0 && i < nsrv ? srv[i].name : ""; }
 const char *dn_srv_sub(int i) { return i >= 0 && i < nsrv ? srv[i].sub : ""; }
 
-/* ------------------------------------------------------------------ interface : pages */
+/* ------------------------------------------------------------------ interface: pages */
 static dpage_t pages[NPAGES];
 static unsigned clock_used;
 
@@ -599,7 +599,7 @@ int dn_poll(void)
 {
     int changed = 0;
     pthread_mutex_lock(&mx);
-    if (pend_ready) {                                       /* nouvelle liste de serveurs : les pages ne valent plus */
+    if (pend_ready) {                                       /* new list of servers: the pages are no longer valid */
         memcpy(srv, pend_srv, sizeof srv[0] * (size_t)pend_n);
         nsrv = pend_n;
         pend_ready = 0;
@@ -664,7 +664,7 @@ int dn_track_url(const char *path, char *url, size_t n, int *kind)
     *kind = path[3];
     return 0;
 }
-/* nom court du format d'un titre : « FLAC », « MP3 », ou l'extension (« M4A », « WAV »...) */
+/* short name of the format of a track: "FLAC", "MP3", or the extension ("M4A", "WAV"...) */
 void dn_format_name(const char *path, char *o, size_t n)
 {
     if (path[3] == 'f') { snprintf(o, n, "FLAC"); return; }

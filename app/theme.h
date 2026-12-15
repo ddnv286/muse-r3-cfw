@@ -1,30 +1,30 @@
-/* theme.h : jetons de couleur, styles LVGL partages, bascule a chaud (voir design/THEMES.md).
- * Aucun widget n'a de couleur litterale : il porte un style de role ; theme_set() reecrit les couleurs des styles.
- * Index d'un theme : 0..HB_NTHEMES-1 integres (themes.h), puis HB_NTHEMES+k pour le k-ieme theme personnel (themeuser.h). */
+/* theme.h: colour tokens, shared LVGL styles, live switch (see design/THEMES.md).
+ * No widget has a literal colour: it carries a role style; theme_set() rewrites the colours of the styles.
+ * Index of a theme: 0..HB_NTHEMES-1 built in (themes.h), then HB_NTHEMES+k for the k-th personal theme (themeuser.h). */
 #ifndef THEME_H
 #define THEME_H
 #include "lvgl.h"
 #include "themes.h"
 #include "themeuser.h"
 
-/* roles de remplissage (fond) */
+/* fill roles (background) */
 enum { F_BG, F_SF, F_SFHI, F_ACC, F_ACCPR, F_SEP, F_ERR, F_TX, F_TX2, F_N };
-/* roles de texte */
+/* text roles */
 enum { T_TX, T_TX2, T_ACC, T_ON, T_ERR, T_N };
 
-void theme_init(int persisted);          /* valeur de theme_persist_id() ; inconnue : HB_DEFAULT */
-void theme_set(int idx);                 /* bascule a chaud (redessine tout) */
-void theme_set_gray(int on);             /* mode debug : memes jetons en niveaux de gris */
+void theme_init(int persisted);          /* value of theme_persist_id(); unknown: HB_DEFAULT */
+void theme_set(int idx);                 /* live switch (redraws everything) */
+void theme_set_gray(int on);             /* debug mode: same tokens in shades of grey */
 int  theme_index(void);
-int  theme_persist_id(void);             /* ce qu'on enregistre : l'index d'un integre, 100+k pour un theme personnel */
-int  theme_count(void);                  /* integres + personnels */
+int  theme_persist_id(void);             /* what is saved: the index of a built-in theme, 100+k for a personal one */
+int  theme_count(void);                  /* built in + personal */
 const hb_theme_t *theme_get(int idx);
 int  theme_is_gray(void);
-const hb_theme_t *theme_cur(void);       /* theme actif (variante grise si active) */
-int  theme_user_store(int k, const thuser_t *t);   /* k < 0 : ajoute. Rend k, ou -1 (plein, ecriture impossible) */
-void theme_user_remove(int k);                     /* le theme actif supprime : retour a HB_DEFAULT */
-void theme_fill(lv_obj_t *o, int role, lv_style_selector_t sel);   /* fond = role (remplace le precedent) */
-void theme_unfill(lv_obj_t *o, lv_style_selector_t sel);              /* retire tout fond de role (transparent) */
-void theme_text(lv_obj_t *o, int role);                            /* couleur de texte = role */
-void theme_pressed(lv_obj_t *o, int role);                         /* fond en etat PRESSED */
+const hb_theme_t *theme_cur(void);       /* active theme (grey variant if on) */
+int  theme_user_store(int k, const thuser_t *t);   /* k < 0: adds. Returns k, or -1 (full, cannot write) */
+void theme_user_remove(int k);                     /* the active theme deleted: back to HB_DEFAULT */
+void theme_fill(lv_obj_t *o, int role, lv_style_selector_t sel);   /* background = role (replaces the previous one) */
+void theme_unfill(lv_obj_t *o, lv_style_selector_t sel);              /* removes any role background (transparent) */
+void theme_text(lv_obj_t *o, int role);                            /* text colour = role */
+void theme_pressed(lv_obj_t *o, int role);                         /* background in the PRESSED state */
 #endif

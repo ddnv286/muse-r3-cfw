@@ -1,4 +1,4 @@
-/* hang.c : voir hang.h */
+/* hang.c: see hang.h */
 #define _GNU_SOURCE
 #include "hang.h"
 #include <dirent.h>
@@ -13,12 +13,12 @@
 
 #define DIAG "/mnt/sd_0/R3_RESCUE/Diagnostics"
 #define HLOG DIAG "/hang.log"
-#define LIMIT_S 6                    /* aucun tour depuis 6 s */
+#define LIMIT_S 6                    /* no turn for 6 s */
 #define SIZE_MAX_B 262144
 static volatile unsigned n_ui, n_au;
 static volatile int au_busy;
 static const char *ramlog;
-static char w_what[24], w_path[256];  /* lus sans verrou : une fiche de diagnostic peut etre approximative */
+static char w_what[24], w_path[256];  /* read without a lock: a diagnostic record may be approximate */
 static volatile unsigned w_ms;
 
 void hang_ui(void) { n_ui++; }
@@ -39,7 +39,7 @@ static void cat(FILE *f, const char *p)
     b[strcspn(b, "\n")] = 0;
     fprintf(f, " %s", b[0] ? b : "-");
 }
-/* carte absente ou pretee au PC : le dossier n'existe pas, rien n'est ecrit */
+/* card missing or lent to the PC: the folder does not exist, nothing is written */
 static FILE *hopen(void)
 {
     struct stat st;
@@ -110,7 +110,7 @@ void hang_init(const char *log)
     pthread_t t;
     ramlog = log;
     if (pthread_create(&t, NULL, run, NULL)) return;
-    struct sched_param sp = {.sched_priority = 20};      /* au-dessus du moteur audio (10), qui pourrait occuper tout le processeur */
+    struct sched_param sp = {.sched_priority = 20};      /* above the audio engine (10), which could take the whole processor */
     pthread_setschedparam(t, SCHED_RR, &sp);
     pthread_detach(t);
 }

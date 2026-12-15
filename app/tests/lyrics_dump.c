@@ -1,11 +1,11 @@
-/* lyrics_dump : outil hote. Pour chaque fichier : chemin, format, octets de paroles, synced|static|none, nb lignes, 2 premieres lignes (separes par TAB).
-   Usage : lyrics_dump <fichier>...   ou   lyrics_dump -   (chemins separes par des retours a la ligne sur stdin). Sortie 0. */
+/* lyrics_dump: host tool. For each file: path, format, bytes of lyrics, synced|static|none, number of lines, first 2 lines (separated by TAB).
+   Usage: lyrics_dump <file>...   or   lyrics_dump -   (paths separated by line ends on stdin). Exit 0. */
 #include "../lyrics.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-int ffd_lyrics(const char *path, char *out, size_t n)   /* bouchon : remplace ffdec.c (FFmpeg absent sur l'hote) */
+int ffd_lyrics(const char *path, char *out, size_t n)   /* stub: replaces ffdec.c (no FFmpeg on the host) */
 { (void)path; (void)out; (void)n; return 0; }
 
 static const char *sniff(const char *path)
@@ -17,7 +17,7 @@ static const char *sniff(const char *path)
     k = fread(h, 1, sizeof h, f);
     if (k >= 4 && !memcmp(h, "fLaC", 4)) { fclose(f); return "flac"; }
     if (k >= 10 && !memcmp(h, "ID3", 3)) {
-        /* ID3 puis fLaC -> flac, sinon mp3 (meme regle que lyrics.c) */
+        /* ID3 then fLaC -> flac, otherwise mp3 (same rule as lyrics.c) */
         long sz = ((h[6] & 0x7f) << 21) | ((h[7] & 0x7f) << 14) | ((h[8] & 0x7f) << 7) | (h[9] & 0x7f);
         unsigned char m[4] = {0};
         if (h[5] & 0x10) sz += 10;

@@ -1,6 +1,6 @@
-/* ui_jm.inc : Jamendo dans la Bibliotheque (inclus par ui.c : memes listes, memes gestes, memes feuilles).
- * Les listes viennent de jamendo.c ; une page de titres est une bibliotheque partielle, donc « lire » et « ajouter »
- * passent par la file comme pour la carte. Les actions sur un album ou une liste pas encore recus attendent la reponse. */
+/* ui_jm.inc: Jamendo in the Library (included by ui.c: same lists, same gestures, same sheets).
+ * The lists come from jamendo.c; a page of tracks is a partial library, so "play" and "add"
+ * go through the queue as for the card. Actions on an album or a list not received yet wait for the answer. */
 
 typedef struct { int kind; const char *name, *desc; } jm_entry_t;
 static const jm_entry_t JM_HOME[] = {
@@ -10,7 +10,7 @@ static const jm_entry_t JM_HOME[] = {
     {JQ_TOP, N_("Titres"), N_("Les plus écoutés depuis toujours")},
 };
 #define JM_NHOME ((int)(sizeof JM_HOME / sizeof JM_HOME[0]))
-/* Audius : tendances, underground, genres ; kind -2 : la recherche (puce « Audius » de l'ecran de recherche) */
+/* Audius: trending, underground, genres; kind -2: the search ("Audius" chip of the search screen) */
 static const jm_entry_t AU_HOME[] = {
     {JQ_AU_TREND, N_("Tendances"), N_("Les plus écoutés cette semaine")}, {JQ_AU_UNDER, "Underground", N_("Artistes émergents du moment")},
     {-1, N_("Par genre"), N_("Électro, lo-fi, hip-hop…")}, {-2, N_("Rechercher"), N_("Dans tout le catalogue Audius")},
@@ -34,7 +34,7 @@ static const choice_t JM_GENRES_L[] = {
     {"piano", "Piano"}, {"instrumental", "Instrumental"},
 };
 #define JM_NGENRES ((int)(sizeof JM_GENRES_L / sizeof JM_GENRES_L[0]))
-/* Navidrome : ton serveur */
+/* Navidrome: your server */
 static const jm_entry_t NV_HOME[] = {
     {JQ_NV_ARTISTS, N_("Artistes"), N_("Par ordre alphabétique")}, {JQ_NV_ALBUMS, N_("Albums"), N_("Par titre d'album")},
     {JQ_NV_GENRES, N_("Genres"), N_("Albums par style de musique")},
@@ -43,7 +43,7 @@ static const jm_entry_t NV_HOME[] = {
     {JQ_NV_STARRED, N_("Favoris"), N_("Les titres marqués d'un cœur")}, {-2, N_("Rechercher"), N_("Dans tout ton serveur")},
 };
 #define NV_NHOME ((int)(sizeof NV_HOME / sizeof NV_HOME[0]))
-static const jm_entry_t *jm_home_tab(int src, int *n)          /* src : 0 Jamendo, 1 Audius, 2 Navidrome */
+static const jm_entry_t *jm_home_tab(int src, int *n)          /* src: 0 Jamendo, 1 Audius, 2 Navidrome */
 {
     *n = src == 2 ? NV_NHOME : src ? AU_NHOME : JM_NHOME;
     return src == 2 ? NV_HOME : src ? AU_HOME : JM_HOME;
@@ -52,10 +52,10 @@ static const choice_t *jm_genres_tab(int src, int *n) { *n = src ? AU_NGENRES : 
 static const char *jm_src_name(int kind) { return jq_is_nv(kind) ? "Navidrome" : jq_is_au(kind) ? "Audius" : "Jamendo"; }
 static const char *trk_src(const char *path) { return path[0] == 'n' ? "Navidrome" : path[0] == 'a' ? "Audius" : "Jamendo"; }
 
-/* action en attente de la liste des titres d'un album ou d'une playlist */
+/* action waiting for the track list of an album or a playlist */
 enum { JA_NONE, JA_PLAY, JA_NEXT, JA_END, JA_DL, JA_PL };
 static struct { int act, kind; uint32_t id; char tag[48]; } jm_pend;
-static struct { int kind; uint32_t id; char tag[48], name[96]; } jm_sel;             /* cible de la feuille d'un album ou d'une liste */
+static struct { int kind; uint32_t id; char tag[48], name[96]; } jm_sel;             /* target of the sheet of an album or a list */
 
 static unsigned jm_img_seen;
 static int jm_rescan_due;
@@ -76,7 +76,7 @@ static void jm_push(int kind, int jkind, uint32_t id, const char *tag, const cha
     m->kind = kind; m->arg = jkind; m->jid = id;
     snprintf(m->jtag, sizeof m->jtag, "%s", tag);
     snprintf(m->title, sizeof m->title, "%s", title);
-    if (kind == M_JM_PAGE) jm_page(jkind, id, tag);          /* lance la demande */
+    if (kind == M_JM_PAGE) jm_page(jkind, id, tag);          /* sends the request */
     model_show();
 }
 static int jm_count(const model_t *m)
@@ -91,7 +91,7 @@ static int jm_count(const model_t *m)
 }
 static int jm_big_rows(const model_t *m) { return m->kind == M_JM_PAGE && (m->arg == JQ_NEW || m->arg == JQ_ALBUMS || m->arg == JQ_ARTIST
     || m->arg == JQ_NV_ARTIST || m->arg == JQ_NV_GENRE || m->arg == JQ_NV_ALBUMS || m->arg == JQ_NV_NEW || m->arg == JQ_NV_PLAYED || m->arg == JQ_NV_RANDOM); }
-static int jm_loaded(const model_t *m)                     /* des titres sont la : les boutons ont un sens */
+static int jm_loaded(const model_t *m)                     /* there are tracks: the buttons make sense */
 {
     jpage_t *p = jm_peek(m->arg, m->jid, m->jtag);
     return p && p->n > 0;
@@ -110,13 +110,13 @@ static void jm_sub(const model_t *m, char *o, size_t n)
     if (m->kind == M_JM_GENRES) { jm_genres_tab(m->arg, &k); snprintf(o, n, tr("%d genres"), k); return; }
     jpage_t *p = jm_peek(m->arg, m->jid, m->jtag);
     if (!p || !p->n) return;
-    if (jq_is_tracks(m->arg)) snprintf(o, n, "%s", trc(p->n, "%d titre", "%d titres"));       /* la source est deja dans le fil d'Ariane */
+    if (jq_is_tracks(m->arg)) snprintf(o, n, "%s", trc(p->n, "%d titre", "%d titres"));       /* the source is already in the breadcrumb */
     else if (jq_is_artists(m->arg)) snprintf(o, n, "%s", trc(p->n, "%d artiste", "%d artistes"));
     else if (jq_is_playlists(m->arg)) snprintf(o, n, "%s", trc(p->n, "%d playlist", "%d playlists"));
     else if (m->arg == JQ_NV_GENRES) snprintf(o, n, tr("%d genres"), p->n);
     else snprintf(o, n, "%s", trc(p->n, "%d album", "%d albums"));
 }
-/* message au milieu de la liste : attente (trois points) ou explication */
+/* message in the middle of the list: waiting (three dots) or explanation */
 static void jm_message(void)
 {
     const model_t *m = &stk[depth];
@@ -125,7 +125,7 @@ static void jm_message(void)
     if (nw_view(m->kind)) nw_message(m, &t, &wait);
     else if (m->kind == M_JM_PAGE) {
         jpage_t *p = jm_peek(m->arg, m->jid, m->jtag);
-        if (p && p->state == JS_LOADING && lv_screen_active() == scr_lib) p = jm_page(m->arg, m->jid, m->jtag);   /* une recherche a pu abandonner la demande */
+        if (p && p->state == JS_LOADING && lv_screen_active() == scr_lib) p = jm_page(m->arg, m->jid, m->jtag);   /* a search may have given up the request */
         int s = p ? p->state : JS_LOADING;
         wait = s == JS_LOADING;
         t = s == JS_OFFLINE ? tr("Hors ligne\nToucher pour réessayer")
@@ -200,13 +200,13 @@ static int jm_thumb_of(int i, const char **p, const char **al, const char **ar)
         *p = LS(pg->lib, pg->lib->tr[i].genre);
         return **p ? 40 : 0;
     }
-    if (!pg->it || m->arg == JQ_NV_GENRES || (!pg->it[i].img[0] && jq_is_playlists(m->arg))) return 0;       /* les playlists de Jamendo n'ont pas d'image */
-    *p = pg->it[i].img;                                      /* vide : l'emplacement reste, aligne avec les autres */
+    if (!pg->it || m->arg == JQ_NV_GENRES || (!pg->it[i].img[0] && jq_is_playlists(m->arg))) return 0;       /* Jamendo playlists have no picture */
+    *p = pg->it[i].img;                                      /* empty: the place stays, aligned with the others */
     return jm_big_rows(m) ? 52 : 40;
 }
 
-/* ---- tri : feuille « Trier par » (pages de la Bibliotheque et ligne de tete de la recherche) */
-static int jm_sort_kind = -1;                                 /* genre de page dont la feuille ouverte regle le tri */
+/* ---- sorting: "Sort by" sheet (pages of the Library and top line of the search) */
+static int jm_sort_kind = -1;                                 /* kind of page whose sorting is set by the open sheet */
 static void jm_sort_sheet(int kind, const char *what)
 {
     int n = jm_sort_n(kind), cur = jm_sort_get(kind);
@@ -232,16 +232,16 @@ static void jm_sort_pick(int i)
     char b[64];
     snprintf(b, sizeof b, tr("Tri : %s"), jm_sort_name(kind, i));
     ui_toast(b);
-    if (lv_screen_active() == scr_search) { sr_net_stop(); sr_net_go(0); return; }       /* la recherche repart avec le nouveau tri */
+    if (lv_screen_active() == scr_search) { sr_net_stop(); sr_net_go(0); return; }       /* the search starts again with the new sorting */
     model_t *m = &stk[depth];
     if (m->kind == M_JM_PAGE && m->arg == kind) {
         m->scroll = 0;
-        jm_page(m->arg, m->jid, m->jtag);                    /* relance la demande */
+        jm_page(m->arg, m->jid, m->jtag);                    /* sends the request again */
         model_show();
     }
 }
 
-/* ---- lecture, file, telechargement */
+/* ---- playback, queue, download */
 static void dl_request(const lib_t *l, const int *idx, int n)
 {
     if (!sd_mounted()) { ui_toast(tr("Pas de carte SD")); return; }
@@ -256,14 +256,14 @@ static void dl_request(const lib_t *l, const int *idx, int n)
     else snprintf(b, sizeof b, "%s", trc(k, "%d titre à télécharger", "%d titres à télécharger"));
     ui_toast(b);
 }
-/* page d'un genre (« Pop », « Rock »...) : la file jouee en depend pour l'egaliseur magique */
+/* page of a genre ("Pop", "Rock"...): the played queue depends on it for the magic equalizer */
 static void jm_hint_page(const model_t *m, const jpage_t *p)
 {
     if (m->kind == M_JM_PAGE && m->arg == JQ_GENRE) {
         const char *nm = "";
         for (int k = 0; k < JM_NGENRES; k++) if (!strcmp(JM_GENRES_L[k].key, m->jtag)) nm = JM_GENRES_L[k].name;
         jm_hint_set(p->lib, m->jtag, nm);
-    } else jm_hint_set(NULL, "", "");               /* Audius : le genre est dans chaque titre */
+    } else jm_hint_set(NULL, "", "");               /* Audius: the genre is in each track */
 }
 static void jm_do(int act, jpage_t *p)
 {
@@ -293,7 +293,7 @@ static void jm_click(int i)
         if (h[i].kind == -2) { int f = m->arg == 2 ? SF_NV : SF_AU; if (f != sr_filter) sr_net_stop(); sr_filter = f; search_open(); }
         else if (h[i].kind < 0) jm_push(M_JM_GENRES, m->arg, 0, "", tr(h[i].name));
         else {
-            if (jq_is_nv(h[i].kind) && h[i].kind != JQ_NV_ARTISTS && h[i].kind != JQ_NV_ALBUMS) jm_forget(h[i].kind);     /* ces listes changent */
+            if (jq_is_nv(h[i].kind) && h[i].kind != JQ_NV_ARTISTS && h[i].kind != JQ_NV_ALBUMS) jm_forget(h[i].kind);     /* these lists change */
             jm_push(M_JM_PAGE, h[i].kind, 0, "", tr(h[i].name));
         }
         return;
@@ -305,14 +305,14 @@ static void jm_click(int i)
     }
     jpage_t *p = jm_cur();
     if (!p) return;
-    if (i >= p->n) {                                              /* « Voir plus » */
+    if (i >= p->n) {                                              /* "See more" */
         jm_more(m->arg, m->jid, m->jtag);
         vl_update(&vl, 1);
         return;
     }
     if (jq_is_tracks(m->arg)) { if (p->lib) { jm_hint_page(m, p); audio_play_queue(p->lib, p->idx, p->n, i); } return; }
-    jitem_t it = p->it[i];                                        /* copie : la nouvelle page peut chasser celle-ci */
-    jm_push(M_JM_PAGE, jq_child(m->arg), it.id, m->arg == JQ_NV_GENRES ? it.name : it.sid, it.name);      /* un genre est designe par son nom */
+    jitem_t it = p->it[i];                                        /* copy: the new page may drop this one */
+    jm_push(M_JM_PAGE, jq_child(m->arg), it.id, m->arg == JQ_NV_GENRES ? it.name : it.sid, it.name);      /* a genre is designated by its name */
 }
 static void jm_track_sheet(const lib_t *l, int i)
 {
@@ -332,7 +332,7 @@ static void jm_track_sheet(const lib_t *l, int i)
     snprintf(sub, sizeof sub, "%s · %s%s", nm(LS(l, t->artist)), trk_src(path), t->pad & TRF_DL ? "" : tr(" · écoute seulement"));
     sheet_open(LS(l, t->title), sub, it, nit);
 }
-static void jm_album_sheet(uint32_t id, const char *tag, const char *name, const char *sub)       /* album ou playlist : kind de jm_sel a regler apres */
+static void jm_album_sheet(uint32_t id, const char *tag, const char *name, const char *sub)       /* album or playlist: kind of jm_sel to be set afterwards */
 {
     jm_sel.kind = tag[0] ? JQ_NV_ALBUM : JQ_ALBUM;
     jm_sel.id = id;
@@ -340,7 +340,7 @@ static void jm_album_sheet(uint32_t id, const char *tag, const char *name, const
     snprintf(jm_sel.name, sizeof jm_sel.name, "%s", name);
     gc_t it[5] = {{IC_PLAY, tr("Lire"), S_JA_PLAY, 0, 0}, {IC_NEXT, tr("Lire ensuite"), S_JA_NEXT, 0, 0}, {IC_END, tr("En dernier"), S_JA_END, 0, 0},
                   {LV_SYMBOL_DOWNLOAD, tr("Télécharger"), S_JA_DL, 0, 0}, {IC_ADD, tr("Playlist…"), S_JA_PL, 0, 0}};
-    sheet_open(name, sub, it, tag[0] ? 5 : 4);          /* tag : Navidrome */
+    sheet_open(name, sub, it, tag[0] ? 5 : 4);          /* tag: Navidrome */
 }
 static void jm_item_sheet(const model_t *m, jpage_t *p, int i)
 {
@@ -363,7 +363,7 @@ static void jm_act(int i, int which)
     if (jq_is_artists(m->arg) || m->arg == JQ_NV_GENRES) return;
     if (which == RA_HOLD || which == RA_DOTS) { jm_item_sheet(m, p, i); return; }
     char sid[48];
-    snprintf(sid, sizeof sid, "%s", p->it[i].sid);                     /* la nouvelle page peut chasser celle-ci */
+    snprintf(sid, sizeof sid, "%s", p->it[i].sid);                     /* the new page may drop this one */
     jm_with_tracks(which == RA_PLAY ? JA_PLAY : JA_END, jq_child(m->arg), p->it[i].id, sid);
 }
 static void jm_sheet_act(int id)
@@ -386,7 +386,7 @@ static void jm_dl_page(void)
     if (p && p->lib && p->n) dl_request(p->lib, p->idx, p->n);
 }
 
-/* ---- ecran de lecture d'un titre Jamendo : pochette, bouton de telechargement */
+/* ---- player screen of a Jamendo track: cover, download button */
 static const track_t *np_online(void)
 {
     if (cur.radio || !lib_is_online(cur.path)) return NULL;
@@ -438,7 +438,7 @@ static void jm_cover_show(void)
     lv_obj_set_style_bg_color(n_ph, c, 0); lv_obj_set_style_bg_color(h_ph, c, 0); lv_obj_set_style_bg_color(l_mini_ph, c, 0);
 }
 
-/* ---- suivi du telechargement : une pastille au bas de la bibliotheque */
+/* ---- download progress: a pill at the bottom of the library */
 static void dl_pill_cb(lv_event_t *e)
 {
     (void)e;
@@ -471,7 +471,7 @@ static void jm_build(void)
     lv_obj_t *pb = ring_btn(scr_lib, SW - 12 - 104 - 8 - 48, 84, LV_SYMBOL_DOWNLOAD, f20, act_cb, (void *)(intptr_t)A_JM_DL);
     l_dl_btn = lv_obj_get_parent(pb);
     lv_obj_add_flag(l_dl_btn, LV_OBJ_FLAG_HIDDEN);
-    /* pastille « Semaine v » : le tri courant, a gauche de « Tout lire » ; position et largeur fixees par top_refresh */
+    /* "Week v" pill: the current sorting, left of "Play all"; position and width set by top_refresh */
     l_sort_chip = tap(scr_lib, SW - 12 - 104 - 8 - 100, 92, 100, 32, F_SF, 16, A_JM_SORT);
     l_sort_lb = ico(l_sort_chip, "", f13, T_TX, 0, 0, 80, 32);
     l_sort_ar = ico(l_sort_chip, LV_SYMBOL_DOWN, S14, T_TX2, 80, 0, 28, 32);
@@ -482,7 +482,7 @@ static void jm_build(void)
     l_dlp_t = lbt(l_dlp, f13, T_TX, 0, 9, 180, CENTER, "");
 }
 
-/* a chaque tic de l'interface */
+/* at each tick of the interface */
 static void jm_tick(void)
 {
     lv_obj_t *act = lv_screen_active();
@@ -502,13 +502,13 @@ static void jm_tick(void)
     }
     if (m->kind == M_JM_PAGE || nw_view(m->kind)) jm_message();
     else loader_show(l_load, 0);
-    if (jm_img_rev() != jm_img_seen) {                        /* une image vient d'arriver */
+    if (jm_img_rev() != jm_img_seen) {                        /* a picture has just arrived */
         jm_img_seen = jm_img_rev();
         if (act == scr_lib && m->kind == M_JM_PAGE) vl_update(&vl, 1);
         else if (act == scr_home && !cur.radio) vl_update(&vq, 1);
         if (!cur.radio && lib_is_online(cur.path)) jm_cover_show();
     } else if (!jm_art_shown && app_screen_on() && !cur.radio && lib_is_online(cur.path)) {
-        if (jm_art_ready(cur.art)) jm_cover_show();               /* sans quoi rien n'est redessine */
+        if (jm_art_ready(cur.art)) jm_cover_show();               /* otherwise nothing is redrawn */
         else jm_art_request(cur.art);
     }
     const char *err = dl_error();
@@ -520,8 +520,8 @@ static void jm_tick(void)
         ui_toast(b);
         jm_rescan_due = 1;
     }
-    /* la nouvelle analyse remet la bibliotheque a son menu : on attend de ne pas etre au milieu d'un parcours local */
-    if (jm_rescan_due && !scan_busy() && !sheet_up() && (depth == 0 || jm_view(m->kind) || act != scr_lib)) {      /* elle fermerait la feuille ouverte */
+    /* the new scan puts the library back to its menu: wait until no local browsing is under way */
+    if (jm_rescan_due && !scan_busy() && !sheet_up() && (depth == 0 || jm_view(m->kind) || act != scr_lib)) {      /* it would close the open sheet */
         jm_rescan_due = 0;
         app_rescan_quiet();
     }
@@ -529,7 +529,7 @@ static void jm_tick(void)
     if (act == scr_src) src_tick();
     fav_leave(act);
     static unsigned reach_seen;
-    if (reach_rev() != reach_seen) {                          /* un serveur a repondu (ou non) : lignes grisees a jour */
+    if (reach_rev() != reach_seen) {                          /* a server answered (or not): greyed lines up to date */
         reach_seen = reach_rev();
         if (act == scr_lib && stk[depth].kind == M_PLAYLIST) vl_update(&vl, 1);
     }

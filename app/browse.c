@@ -1,6 +1,6 @@
-/* browse.c : voir browse.h. Regles de l'annuaire (relues le 2026-12-08) : decouvrir les serveurs par DNS
- * (all.api.radio-browser.info puis resolution inverse), en prendre un au hasard et passer au suivant en cas d'echec,
- * s'identifier par le User-Agent (web.h), signaler chaque ecoute (/json/url/<uuid>), filtrer par code pays. */
+/* browse.c: see browse.h. Rules of the directory (read again on 2026-12-08): find the servers by DNS
+ * (all.api.radio-browser.info then reverse lookup), pick one at random and move to the next on failure,
+ * identify with the User-Agent (web.h), report each listening (/json/url/<uuid>), filter by country code. */
 #define _GNU_SOURCE
 #include "app.h"
 #include "browse.h"
@@ -28,7 +28,7 @@ static char query[400], clicks[4][40];
 static int nclick;
 static rbst_t *res;
 static webcancel_t cancel = {0, -1};
-static char srv[MAX_SRV][64];                /* utilise par le seul fil de travail */
+static char srv[MAX_SRV][64];                /* used by the worker thread only */
 static int nsrv;
 
 static void discover(void)
@@ -41,19 +41,19 @@ static void discover(void)
         char h[80];
         if (getnameinfo(a->ai_addr, a->ai_addrlen, h, sizeof h, NULL, 0, NI_NAMEREQD)) continue;
         size_t l = strlen(h), s = strlen(SUFFIX);
-        if (l <= s || l >= sizeof srv[0] || strcasecmp(h + l - s, SUFFIX)) continue;   /* un nom hors du domaine est ignore */
+        if (l <= s || l >= sizeof srv[0] || strcasecmp(h + l - s, SUFFIX)) continue;   /* a name outside the domain is ignored */
         int dup = 0;
         for (int i = 0; i < nsrv; i++) dup |= !strcasecmp(srv[i], h);
         if (!dup) snprintf(srv[nsrv++], sizeof srv[0], "%s", h);
     }
     freeaddrinfo(ai);
     L("annuaire : %d serveur(s) par resolution inverse", nsrv);
-    if (!nsrv) {                                           /* resolution inverse indisponible : le nom commun, puis un serveur connu */
+    if (!nsrv) {                                           /* reverse lookup unavailable: the common name, then a known server */
         snprintf(srv[nsrv++], sizeof srv[0], "all" SUFFIX);
         snprintf(srv[nsrv++], sizeof srv[0], "de1" SUFFIX);
         return;
     }
-    for (int i = nsrv - 1; i > 0; i--) {                  /* ordre au hasard */
+    for (int i = nsrv - 1; i > 0; i--) {                  /* random order */
         int j = rand() % (i + 1);
         char t[64];
         memcpy(t, srv[i], sizeof t); memcpy(srv[i], srv[j], sizeof t); memcpy(srv[j], t, sizeof t);
@@ -66,7 +66,7 @@ static int superseded(unsigned g)
     pthread_mutex_unlock(&mx);
     return r;
 }
-/* GET sur un serveur de l'annuaire ; plusieurs essais, chacun sur le serveur suivant */
+/* GET on a directory server; several tries, each on the next server */
 static unsigned char *fetch(const char *path, size_t max, unsigned g, int tries)
 {
     if (!nsrv) discover();
@@ -79,10 +79,10 @@ static unsigned char *fetch(const char *path, size_t max, unsigned g, int tries)
         pthread_mutex_unlock(&mx);
         unsigned char *b = web_get(url, max, NULL, &cancel);
         if (b) return b;
-        /* les erreurs du serveur viennent par rafales : 1, 2 puis 3 s, interrompues par une nouvelle recherche */
+        /* server errors come in bursts: 1, 2 then 3 s, interrupted by a new search */
         for (int t = 0; k + 1 < tries && t < (k + 1) * 5 && !(g && superseded(g)); t++) usleep(200000);
     }
-    nsrv = 0;                                             /* redecouvrir la prochaine fois */
+    nsrv = 0;                                             /* discover again next time */
     return NULL;
 }
 static int playable(const char *codec)
@@ -146,7 +146,7 @@ static void *worker(void *arg)
             res = NULL;
             count = 0;
             if (tmp) {
-                res = tmp;                          /* garde telle quelle : 25 Ko au plus, liberee en quittant la liste */
+                res = tmp;                          /* kept as is: 25 KB at most, freed when leaving the list */
                 tmp = NULL;
                 count = n;
                 state = RB_OK;
@@ -161,7 +161,7 @@ static void *worker(void *arg)
     }
     return NULL;
 }
-static int ensure(void)                      /* verrou tenu */
+static int ensure(void)                      /* lock held */
 {
     if (!started) {
         pthread_t t;
@@ -183,7 +183,7 @@ static int wifi_down(void)
     fclose(f);
     return !strncmp(b, "down", 4);
 }
-/* les valeurs viennent de listes de l'application, mais on les encode quand meme */
+/* the values come from lists of the application, but they are encoded anyway */
 static void param(char *q, size_t n, const char *key, const char *val)
 {
     size_t l = strlen(q);
@@ -206,7 +206,7 @@ void rb_search(const char *tag, const char *cc, int lossless, int min_kbps)
     if (tag && *tag) { param(query, sizeof query, "tag", tag); param(query, sizeof query, "tagExact", "true"); }
     if (cc && *cc) param(query, sizeof query, "countrycode", cc);
     if (lossless) param(query, sizeof query, "codec", "FLAC");
-    else if (min_kbps > 0) {                  /* le debit annonce d'un flux FLAC vaut souvent 0 : pas de filtre avec « Sans perte » */
+    else if (min_kbps > 0) {                  /* the announced bitrate of a FLAC stream is often 0: no filter with "Lossless" */
         char v[12];
         snprintf(v, sizeof v, "%d", min_kbps);
         param(query, sizeof query, "bitrateMin", v);

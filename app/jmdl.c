@@ -1,7 +1,7 @@
-/* jmdl.c : voir jmdl.h. Jamendo : le fichier vient de « tracks/file?action=download » (le service refuse les titres non
- * autorises). Les etiquettes et la pochette sont ecrites a la volee : l'en-tete FLAC est refait avant de recopier le son
- * tel quel (repli MP3 : etiquette ID3v2.3). Serveur DLNA (« dl: ») : le fichier est recopie octet pour octet, avec ses
- * etiquettes ; l'extension vient de son contenu. Apres une coupure, la reception reprend a l'octet suivant. */
+/* jmdl.c: see jmdl.h. Jamendo: the file comes from "tracks/file?action=download" (the service refuses the tracks that are not
+ * allowed). The tags and the cover are written on the fly: the FLAC header is rebuilt before the sound is copied
+ * as it is (MP3 fallback: ID3v2.3 tag). DLNA server ("dl:"): the file is copied byte for byte, with its
+ * tags; the extension comes from its content. After a cut, the reception resumes at the next byte. */
 #define _GNU_SOURCE
 #include "jmdl.h"
 #include "subsonic.h"
@@ -22,10 +22,10 @@
 #include <dirent.h>
 
 #define QMAX 200
-#define SPARE (50ULL * 1024 * 1024)               /* laisse libre sur la carte */
+#define SPARE (50ULL * 1024 * 1024)               /* left free on the card */
 #define PIC_MAX (700 * 1024)
 
-typedef struct { uint32_t id; int trackno, year; char title[128], artist[96], album[96], cover[128], page[64], url[300]; } item_t;   /* url : DLNA, ou « nv:<genre>:<id> » ; vide : Jamendo */
+typedef struct { uint32_t id; int trackno, year; char title[128], artist[96], album[96], cover[128], page[64], url[300]; } item_t;   /* url: DLNA, or "nv:<kind>:<id>"; empty: Jamendo */
 static int is_nv(const item_t *it) { return !strncmp(it->url, "nv:", 3); }
 
 static pthread_mutex_t mx = PTHREAD_MUTEX_INITIALIZER;
@@ -37,13 +37,13 @@ static char cur_title[96], errmsg[160];
 static int err_new;
 static webcancel_t cancel = {0, -1};
 
-/* ------------------------------------------------------------------ noms de fichiers (carte en vfat) */
+/* ------------------------------------------------------------------ file names (vfat card) */
 static void component(const char *in, char *out, size_t n)
 {
     size_t k = 0;
     if (n > 90) n = 90;
     for (const unsigned char *p = (const unsigned char *)in; *p; p++) {
-        if (k + 5 >= n && (*p & 0xc0) != 0x80) break;          /* ne coupe pas un caractere UTF-8 */
+        if (k + 5 >= n && (*p & 0xc0) != 0x80) break;          /* does not cut a UTF-8 character */
         if (k + 2 >= n) break;
         if (*p < 0x20 || strchr("/\\:*?\"<>|", *p)) { if (k && out[k - 1] != ' ') out[k++] = ' '; continue; }
         if (!k && (*p == ' ' || *p == '.')) continue;
@@ -53,7 +53,7 @@ static void component(const char *in, char *out, size_t n)
     out[k] = 0;
     if (!k) snprintf(out, n, "Inconnu");
 }
-/* dossier de telechargement : « Jamendo » par defaut, un nom (ou un chemin) relatif a la carte au choix de l'utilisateur */
+/* download folder: "Jamendo" by default, a name (or a path) relative to the card chosen by the user */
 static pthread_mutex_t rmx = PTHREAD_MUTEX_INITIALIZER;
 static char dl_root[160] = DL_ROOT;
 #define SD_ROOT "/mnt/sd_0"
@@ -65,7 +65,7 @@ void dl_set_dir(const char *rel)
     snprintf(tmp, sizeof tmp, "%s", rel ? rel : "");
     char *sv, *c;
     int parts = 0;
-    for (c = strtok_r(tmp, "/", &sv); c && parts < 3; c = strtok_r(NULL, "/", &sv)) {     /* trois niveaux au plus */
+    for (c = strtok_r(tmp, "/", &sv); c && parts < 3; c = strtok_r(NULL, "/", &sv)) {     /* three levels at most */
         char comp[64];
         if (!strcmp(c, ".") || !strcmp(c, "..")) continue;
         component(c, comp, sizeof comp);
@@ -78,7 +78,7 @@ void dl_set_dir(const char *rel)
     snprintf(dl_root, sizeof dl_root, "%s", out);
     pthread_mutex_unlock(&rmx);
 }
-void dl_get_dir(char *out, size_t n)                       /* relatif a la carte */
+void dl_get_dir(char *out, size_t n)                       /* relative to the card */
 {
     pthread_mutex_lock(&rmx);
     snprintf(out, n, "%s", dl_root + strlen(SD_ROOT) + 1);
@@ -113,12 +113,12 @@ static void dest(const item_t *it, char *dir_a, char *dir_b, char *file, size_t 
     else snprintf(file, n, "%s/%s.%s", dir_b, t, ext);
 }
 static const char *const NET_EXT[] = {"flac", "mp3", "wav", "m4a", "aac", "ogg", "opus", "wma", "aiff", "ape", "dsf", "dff"};
-/* fichier de reseau : l'extension n'est connue qu'apres reception, on cherche le meme nom sous toutes */
+/* network file: the extension is only known after reception, the same name is searched under all of them */
 static int net_find(const item_t *it, char *out, size_t n)
 {
     char a[400], b[400], f[400];
     dest(it, a, b, f, sizeof f, "");
-    const char *base = strrchr(f, '/') + 1;                 /* « NN - Titre. » */
+    const char *base = strrchr(f, '/') + 1;                 /* "NN - Title." */
     size_t l = strlen(base);
     DIR *d = opendir(b);
     struct dirent *e;
@@ -148,8 +148,8 @@ static void item_of(const lib_t *l, int i, item_t *it)
     memset(it, 0, sizeof *it);
     const char *path = LS(l, t->path);
     if ((!strncmp(path, "dl:", 3) || !strncmp(path, "nv:", 3)) && strlen(path) > 5) {
-        snprintf(it->url, sizeof it->url, "%s", path[0] == 'n' ? path : path + 5);    /* « dl:f:http://... » */
-        uint32_t h = 2166136261u;                             /* sert seulement a ne pas mettre deux fois en file */
+        snprintf(it->url, sizeof it->url, "%s", path[0] == 'n' ? path : path + 5);    /* "dl:f:http://..." */
+        uint32_t h = 2166136261u;                             /* only used to avoid queueing it twice */
         for (const char *p = it->url; *p; p++) h = (h ^ (unsigned char)*p) * 16777619u;
         it->id = h | 1;
     } else it->id = (uint32_t)strtoul(path + 3, NULL, 10);
@@ -172,7 +172,7 @@ int dl_card_path(const otrack_t *o, char *out, size_t n)
     return it.url[0] && net_find(&it, out, n);
 }
 
-/* ------------------------------------------------------------------ source : reprise automatique */
+/* ------------------------------------------------------------------ source: automatic resume */
 typedef struct { char url[320]; web_t *w; long long got, len; int status; } src_t;
 
 static int src_open(src_t *s)
@@ -186,7 +186,7 @@ static int src_open(src_t *s)
     if (!s->got) s->len = r.length;
     return 0;
 }
-/* lit exactement n octets sauf en fin de fichier ; -1 si la source est perdue */
+/* reads exactly n bytes except at the end of the file; -1 if the source is lost */
 static long src_read(src_t *s, void *buf, long n)
 {
     long have = 0;
@@ -199,18 +199,18 @@ static long src_read(src_t *s, void *buf, long n)
             tries++;
             if (src_open(s)) continue;
         }
-        while (web_held() && !stop_req) usleep(100000);          /* l'ecoute en cours passe d'abord */
-        if (web_is_live()) usleep(100000);                         /* radio : environ 160 Ko/s au plus */
+        while (web_held() && !stop_req) usleep(100000);          /* the current listening goes first */
+        if (web_is_live()) usleep(100000);                         /* radio: about 160 KB/s at most */
         int k = web_read(s->w, (char *)buf + have, (int)(n - have > 16384 ? 16384 : n - have));
         if (k > 0) { have += k; s->got += k; tries = 0; continue; }
         web_close(s->w);
         s->w = NULL;
-        if (s->len > 0 ? s->got >= s->len : k == 0) break;          /* fin du fichier */
+        if (s->len > 0 ? s->got >= s->len : k == 0) break;          /* end of the file */
     }
     return have;
 }
 
-/* ------------------------------------------------------------------ etiquettes */
+/* ------------------------------------------------------------------ tags */
 typedef struct { unsigned char *p; size_t n, cap; int fail; } buf_t;
 static void put(buf_t *b, const void *d, size_t n)
 {
@@ -256,7 +256,7 @@ static void tags_flac(const item_t *it, buf_t *vc)
     if (it->trackno > 0) comment(&c, &count, "TRACKNUMBER", num);
     if (it->year > 0) comment(&c, &count, "DATE", year);
     comment(&c, &count, "COMMENT", "Jamendo");
-    comment(&c, &count, "CONTACT", it->page);              /* attribution : la page donne aussi la licence */
+    comment(&c, &count, "CONTACT", it->page);              /* attribution: the page also gives the licence */
     put32le(vc, sizeof vendor - 1);
     put(vc, vendor, sizeof vendor - 1);
     put32le(vc, (uint32_t)count);
@@ -270,7 +270,7 @@ static void block(FILE *f, int type, int last, const void *d, size_t n)
     fwrite(h, 1, 4, f);
     fwrite(d, 1, n, f);
 }
-/* recopie l'en-tete FLAC en remplacant etiquettes et pochette ; 0 ok */
+/* copies the FLAC header, replacing tags and cover; 0 ok */
 static int flac_header(src_t *s, FILE *f, const item_t *it, const unsigned char *pic, size_t npic)
 {
     unsigned char h[4], *keep[2] = {NULL, NULL};
@@ -284,7 +284,7 @@ static int flac_header(src_t *s, FILE *f, const item_t *it, const unsigned char 
         long n = (long)h[1] << 16 | h[2] << 8 | h[3];
         unsigned char *d = malloc((size_t)n + 1);
         if (!d || src_read(s, d, n) != n) { free(d); goto out; }
-        int slot = type == 0 ? 0 : type == 3 ? 1 : -1;       /* STREAMINFO et table d'acces */
+        int slot = type == 0 ? 0 : type == 3 ? 1 : -1;       /* STREAMINFO and seek table */
         if (slot >= 0 && !keep[slot]) { keep[slot] = d; nkeep[slot] = (size_t)n; }
         else free(d);
     }
@@ -293,10 +293,10 @@ static int flac_header(src_t *s, FILE *f, const item_t *it, const unsigned char 
     tags_flac(it, &vc);
     const char *mime = pic ? mime_of(pic, npic) : NULL;
     if (mime) {
-        put32be(&pb, 3);                                    /* pochette avant */
+        put32be(&pb, 3);                                    /* front cover */
         put32be(&pb, (uint32_t)strlen(mime));
         put(&pb, mime, strlen(mime));
-        for (int i = 0; i < 5; i++) put32be(&pb, 0);        /* description vide, dimensions non precisees */
+        for (int i = 0; i < 5; i++) put32be(&pb, 0);        /* empty description, dimensions not given */
         put32be(&pb, (uint32_t)npic);
         put(&pb, pic, npic);
     }
@@ -314,7 +314,7 @@ out:
     free(keep[0]); free(keep[1]);
     return rc;
 }
-/* texte ID3v2.3 en UTF-16 avec indicateur d'ordre */
+/* ID3v2.3 text in UTF-16 with byte order mark */
 static void utf16(buf_t *b, const char *s)
 {
     unsigned char bom[3] = {1, 0xff, 0xfe};
@@ -369,7 +369,7 @@ static int mp3_header(src_t *s, FILE *f, const item_t *it, const unsigned char *
         buf_t a = {0};
         put(&a, "\0", 1);
         put(&a, mime, strlen(mime) + 1);
-        put(&a, "\3\0", 2);                                 /* pochette avant, description vide */
+        put(&a, "\3\0", 2);                                 /* front cover, empty description */
         put(&a, pic, npic);
         frame(&tag, "APIC", &a);
         free(a.p);
@@ -389,7 +389,7 @@ static int mp3_header(src_t *s, FILE *f, const item_t *it, const unsigned char *
     return ferror(f) ? -1 : 0;
 }
 
-/* ------------------------------------------------------------------ un titre */
+/* ------------------------------------------------------------------ one track */
 static unsigned char *pic;
 static size_t npic;
 static char pic_url[128];
@@ -415,7 +415,7 @@ static void fail(const char *why, const item_t *it)
     pthread_mutex_unlock(&mx);
     L("telechargement : %s (titre %u)", why, it->id);
 }
-/* recopie la suite de la source dans f */
+/* copies the rest of the source into f */
 static int copy_rest(src_t *s, FILE *f)
 {
     unsigned char *buf = malloc(32768);
@@ -429,7 +429,7 @@ static int copy_rest(src_t *s, FILE *f)
         if (s->len > 0) pct = (int)(s->got * 100 / s->len);
         pthread_mutex_unlock(&mx);
         off_t at = ftello(f);
-        if (at - synced > 1024 * 1024) {                   /* ecrit au fil de l'eau : la memoire cache reste petite */
+        if (at - synced > 1024 * 1024) {                   /* written as it comes: the cache memory stays small */
             fflush(f);
             fdatasync(fileno(f));
             posix_fadvise(fileno(f), 0, at, POSIX_FADV_DONTNEED);
@@ -440,7 +440,7 @@ static int copy_rest(src_t *s, FILE *f)
     free(buf);
     return ok;
 }
-/* ferme source et fichier ; complet : le .part prend son nom, sinon tout est efface. 1 si le fichier est la */
+/* closes source and file; complete: the .part takes its name, otherwise everything is deleted. 1 if the file is there */
 static int finish(src_t *s, FILE *f, int ok, const char *part, const char *file, const char *dir_a, const char *dir_b)
 {
     if (s->w) web_close(s->w);
@@ -453,7 +453,7 @@ static int finish(src_t *s, FILE *f, int ok, const char *part, const char *file,
     if (ok) ok = !rename(part, file);
     if (!ok) {
         unlink(part);
-        rmdir(dir_b);                                      /* ne reussit que s'ils sont vides */
+        rmdir(dir_b);                                      /* only succeeds if they are empty */
         rmdir(dir_a);
     }
     return ok;
@@ -464,8 +464,8 @@ static int card_full(const char *dir, long long len)
     return !statvfs(dir, &v) && (unsigned long long)v.f_bavail * v.f_frsize < SPARE + (len > 0 ? (unsigned long long)len : 0);
 }
 
-/* ------------------------------------------------------------------ un fichier du reseau local */
-/* extension d'apres les premiers octets (n >= 12) ; NULL : ce n'est pas un fichier audio connu */
+/* ------------------------------------------------------------------ a file of the local network */
+/* extension from the first bytes (n >= 12); NULL: not a known audio file */
 static const char *net_ext(const unsigned char *h, long n, const char *url)
 {
     if (n < 12) return NULL;
@@ -480,7 +480,7 @@ static const char *net_ext(const unsigned char *h, long n, const char *url)
     if (!memcmp(h, "FRM8", 4)) return "dff";
     if (h[0] == 0xff && (h[1] & 0xf6) == 0xf0) return "aac";      /* ADTS */
     const char *q = url + strcspn(url, "?#");
-    if (!memcmp(h, "ID3", 3)) {                             /* etiquette devant : l'adresse aide a trancher */
+    if (!memcmp(h, "ID3", 3)) {                             /* tag in front: the address helps to decide */
         if (q - url > 4 && !strncasecmp(q - 4, ".aac", 4)) return "aac";
         if (q - url > 5 && !strncasecmp(q - 5, ".flac", 5)) return "flac";
         return "mp3";
@@ -488,14 +488,14 @@ static const char *net_ext(const unsigned char *h, long n, const char *url)
     if (h[0] == 0xff && (h[1] & 0xe0) == 0xe0) return "mp3";
     return NULL;
 }
-/* pochette annoncee par le serveur : posee a cote (une image deja la, ou integree au fichier, passe avant) */
+/* cover announced by the server: put next to it (a picture already there, or embedded in the file, goes first) */
 static void net_cover(const item_t *it, const char *dir)
 {
     static const char *const names[] = {"cover.jpg", "cover.png", "folder.jpg", "folder.png"};
     char p[420];
     struct stat st;
     char url[600];
-    if (!it->album[0]) return;                              /* sans album, le dossier mele des titres sans rapport */
+    if (!it->album[0]) return;                              /* without an album, the folder mixes unrelated tracks */
     if (!strncmp(it->cover, "nv:", 3)) { if (nv_cover_url(it->cover + 3, 600, url, sizeof url)) return; }
     else if (!strncmp(it->cover, "http://", 7)) snprintf(url, sizeof url, "%s", it->cover);
     else return;
@@ -522,8 +522,8 @@ static int fetch_net(const item_t *it)
     unsigned char head[64];
     src_t s;
     memset(&s, 0, sizeof s);
-    const char *hint = it->url;                              /* aide a reconnaitre un fichier a etiquette devant */
-    if (is_nv(it)) {                                         /* le fichier d'origine, par « download » */
+    const char *hint = it->url;                              /* helps to recognize a file with a tag in front */
+    if (is_nv(it)) {                                         /* the original file, through "download" */
         if (nv_download_url(it->url + 5, s.url, sizeof s.url)) { fail(N_("Navidrome non configure"), it); return -1; }
         hint = it->url[3] == 'f' ? "x.flac" : "x";
     } else snprintf(s.url, sizeof s.url, "%s", it->url);
@@ -563,7 +563,7 @@ static int fetch_net(const item_t *it)
     return 0;
 }
 
-/* 0 : sur la carte ; -1 : echec */
+/* 0: on the card; -1: failure */
 static int fetch_one(const item_t *it)
 {
     char dir_a[400], dir_b[400], file[400], part[420], id[16];
@@ -606,7 +606,7 @@ static int fetch_one(const item_t *it)
 static void *worker(void *arg)
 {
     (void)arg;
-    setpriority(PRIO_PROCESS, 0, 10);                      /* ce fil seulement (Linux) : ne gene ni l'ecran ni le son */
+    setpriority(PRIO_PROCESS, 0, 10);                      /* this thread only (Linux): disturbs neither the screen nor the sound */
     pthread_mutex_lock(&mx);
     for (;;) {
         while (!nq) pthread_cond_wait(&cv, &mx);
@@ -639,7 +639,7 @@ static void *worker(void *arg)
 }
 
 /* ------------------------------------------------------------------ interface */
-static int queued(uint32_t id)                             /* mx tenu */
+static int queued(uint32_t id)                             /* mx held */
 {
     for (int i = 0; i < nq; i++) if (q[i].id == id) return 1;
     return 0;

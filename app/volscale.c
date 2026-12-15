@@ -1,7 +1,7 @@
-/* volscale.c : voir volscale.h */
+/* volscale.c: see volscale.h */
 #include "volscale.h"
 
-/* gain « High » (HDB) ; « Medium » et « Low » ajoutent 12 et 24 (6 et 12 dB) a chaque valeur, sauf au silence */
+/* "High" gain (HDB); "Medium" and "Low" add 12 and 24 (6 and 12 dB) to each value, except to silence */
 static const unsigned char HDB[101] = {
     255, 176, 166, 156, 146, 142, 138, 134, 130, 126, 124, 122, 120, 118, 116, 114, 112, 110, 108, 106,
     104, 102, 100,  98,  96,  94,  92,  90,  88,  86,  84,  82,  80,  78,  76,  74,  72,  70,  68,  66,

@@ -1,5 +1,5 @@
-/* ui_src.inc : ecran « Sources en ligne » des Reglages (inclus par ui.c) : ce que la Bibliotheque affiche, compte
- * Navidrome, identifiant Jamendo. Les valeurs vont dans DATA_DIR/online.conf (subsonic.c). */
+/* ui_src.inc: "Online sources" screen of the Settings (included by ui.c): what the Library shows, Navidrome
+ * account, Jamendo identifier. The values go into DATA_DIR/online.conf (subsonic.c). */
 
 static lv_obj_t *src_trk[SRC_N], *src_knob[SRC_N], *src_nv_url, *src_nv_user, *src_nv_pass, *src_nv_test, *src_jm_val;
 
@@ -20,14 +20,14 @@ static void src_refresh(void)
         set_txt(src_jm_val, b);
     } else set_txt(src_jm_val, tr("Aucune : Jamendo ne répondra pas"));
 }
-/* ligne de l'essai de connexion : a chaque tic tant que l'ecran est montre */
+/* line of the connection test: at each tick while the screen is shown */
 static void src_tick(void)
 {
     char m[96];
     int s = nv_test_state(m, sizeof m);
     set_txt(src_nv_test, s == 1 ? tr("Connexion…") : s == 2 ? m : tr("Vérifie l'adresse et le compte"));
 }
-/* les listes deja recues ne valent plus : la Bibliotheque repart de son menu */
+/* the lists already received are no longer valid: the Library starts again from its menu */
 static void src_changed(void)
 {
     jm_forget(-1);
@@ -35,12 +35,12 @@ static void src_changed(void)
     set_root(0);
     src_refresh();
 }
-/* retour de la saisie au clavier ; 0 si la valeur est acceptee */
+/* back from the keyboard input; 0 if the value is accepted */
 static const char *src_commit(int mode, const char *text)
 {
     char v[160];
     snprintf(v, sizeof v, "%s", text);
-    if (mode != NM_NVPASS) {                               /* un mot de passe est pris tel quel */
+    if (mode != NM_NVPASS) {                               /* a password is taken as it is */
         size_t l = strlen(v);
         while (l && v[l - 1] == ' ') v[--l] = 0;
         memmove(v, v + strspn(v, " "), strlen(v + strspn(v, " ")) + 1);
@@ -53,7 +53,7 @@ static const char *src_commit(int mode, const char *text)
         if (strlen(v) > NV_USER_MAX) return tr("Identifiant trop long");
         if (onl_set("navidrome_user", v)) return tr("Impossible d'enregistrer");
     } else if (mode == NM_NVPASS) {
-        if (!v[0]) return NULL;                            /* champ laisse vide : l'ancien reste */
+        if (!v[0]) return NULL;                            /* field left empty: the old one stays */
         if (strlen(v) > NV_PASS_MAX) return tr("Mot de passe trop long");
         if (onl_set("navidrome_pass", v)) return tr("Impossible d'enregistrer");
     } else {

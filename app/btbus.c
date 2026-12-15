@@ -1,5 +1,5 @@
-/* btbus.c : client D-Bus minimal, sans libdbus (le binaire est statique) : juste ce qu'il faut pour AudioSink.
- * Messages petit-boutistes comme le processeur ; appels sans argument ou avec une seule chaine. */
+/* btbus.c: minimal D-Bus client, without libdbus (the binary is static): just what AudioSink needs.
+ * Little-endian messages like the processor; calls without argument or with a single string. */
 #include <poll.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -58,7 +58,7 @@ static int send_call(int fd, uint32_t serial, const char *dest, const char *path
     o += bl;
     return send(fd, m, (size_t)o, MSG_NOSIGNAL) == o ? 0 : -1;
 }
-static int read_all(int fd, uint8_t *p, size_t n)                 /* p NULL : jeter */
+static int read_all(int fd, uint8_t *p, size_t n)                 /* p NULL: discard */
 {
     uint8_t junk[256];
     while (n) {
@@ -70,7 +70,7 @@ static int read_all(int fd, uint8_t *p, size_t n)                 /* p NULL : je
     }
     return 0;
 }
-/* lit un message entier : renvoie son type, le debut de son corps dans body (longueur dans *len) ; -1 : connexion perdue */
+/* reads a whole message: returns its type, the start of its body in body (length in *len); -1: connection lost */
 static int recv_msg(int fd, uint8_t *body, int cap, int *len)
 {
     uint8_t h[16];
@@ -84,7 +84,7 @@ static int recv_msg(int fd, uint8_t *body, int cap, int *len)
     *len = (int)n;
     return h[1];
 }
-/* appel et attente de la reponse : 0 reponse, 1 erreur renvoyee par le service, -1 bus injoignable */
+/* call and wait for the answer: 0 answer, 1 error returned by the service, -1 bus unreachable */
 static int call(int fd, uint32_t serial, const char *dest, const char *path, const char *iface, const char *member, const char *arg,
                 uint8_t *body, int cap, int *len)
 {
@@ -128,7 +128,7 @@ bad:
     close(fd);
     return -1;
 }
-/* valeur de la propriete "State" (variante chaine) dans un corps de message ; NULL si absente */
+/* value of the "State" property (string variant) in a message body; NULL if missing */
 static const char *state_value(const uint8_t *b, int len)
 {
     for (int i = 0; i + 9 <= len; i++) {
@@ -158,7 +158,7 @@ int btbus_sink(const char *mac)
     for (int i = o - (int)strlen(mac); i < o; i++) if (path[i] == ':') path[i] = '_';
     int r = call(fd, 3, "org.bluez", path, "org.bluez.AudioSink", "GetProperties", NULL, body, sizeof body, &len);
     if (r < 0) goto out;
-    res = SINK_NONE;                                  /* erreur du service : pas de sortie audio sur cet appareil */
+    res = SINK_NONE;                                  /* error from the service: no audio output on this device */
     const char *s = r ? NULL : state_value(body, len);
     if (s) res = !strcmp(s, "connected") || !strcmp(s, "playing") ? SINK_UP : !strcmp(s, "connecting") ? SINK_PENDING : SINK_NONE;
 out:

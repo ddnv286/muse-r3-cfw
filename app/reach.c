@@ -1,4 +1,4 @@
-/* reach.c : voir reach.h */
+/* reach.c: see reach.h */
 #include "app.h"
 #include "reach.h"
 #include "web.h"
@@ -18,16 +18,16 @@
 
 #define SLOTS 8
 #define TTL_S 60.0
-#define CONNECT_MS 5000                  /* Wi-Fi faible : laisse le temps a deux retransmissions */
-#define BOOT_GRACE_S 45.0                /* au demarrage le Wi-Fi met une vingtaine de secondes a monter */
-static double born;                      /* premiere demande */
+#define CONNECT_MS 5000                  /* weak Wi-Fi: leaves time for two retransmissions */
+#define BOOT_GRACE_S 45.0                /* at startup the Wi-Fi takes about twenty seconds to come up */
+static double born;                      /* first request */
 
 typedef struct { char host[128], port[8]; int state, busy; double at; } slot_t;
 static slot_t sl[SLOTS];
 static pthread_mutex_t mx = PTHREAD_MUTEX_INITIALIZER;
 static unsigned rev;
 
-/* « dl:x:http://hote:port/... » ou « nv:... » (adresse du compte) -> hote et port */
+/* "dl:x:http://host:port/..." or "nv:..." (address of the account) -> host and port */
 static int host_of(const char *path, char *host, size_t hn, char *port, size_t pn)
 {
     char u[600];
@@ -42,7 +42,7 @@ static int host_of(const char *path, char *host, size_t hn, char *port, size_t p
     if (at) { l -= (size_t)(at + 1 - s); s = at + 1; }
     const char *c = NULL, *h = s;
     size_t hl = l;
-    if (*s == '[') {                                    /* adresse IPv6 */
+    if (*s == '[') {                                    /* IPv6 address */
         const char *e = memchr(s, ']', l);
         if (!e) return -1;
         h = s + 1; hl = (size_t)(e - h);
@@ -83,11 +83,11 @@ static int connects(const char *host, const char *port)
 }
 static void *probe(void *arg)
 {
-    slot_t *s = arg;                                    /* hote et port ne changent pas tant que busy */
+    slot_t *s = arg;                                    /* host and port do not change while busy */
     web_hold(CONNECT_MS + 1000);
-    int up = net_wifi()->state == WF_ON;                /* releve AVANT : un essai lance trop tot peut finir apres */
+    int up = net_wifi()->state == WF_ON;                /* read BEFORE: a try started too early may finish after */
     int ok = connects(s->host, s->port);
-    int early = !ok && !up && mono() - born < BOOT_GRACE_S;                     /* Wi-Fi pas monte : ne rien conclure */
+    int early = !ok && !up && mono() - born < BOOT_GRACE_S;                     /* Wi-Fi not up: draw no conclusion */
     pthread_mutex_lock(&mx);
     s->busy = 0;
     if (!early) { s->state = ok; s->at = mono(); rev++; }
@@ -107,7 +107,7 @@ void reach_ask(const char *path)
     pthread_mutex_lock(&mx);
     if (!born) born = mono();
     slot_t *s = find(host, port);
-    if (!s) {                                           /* place libre, sinon la plus ancienne */
+    if (!s) {                                           /* free slot, otherwise the oldest one */
         for (int i = 0; i < SLOTS; i++) if (!sl[i].busy && (!s || sl[i].at < s->at)) s = &sl[i];
         if (s) { snprintf(s->host, sizeof s->host, "%s", host); snprintf(s->port, sizeof s->port, "%s", port); s->at = 0; }
     }

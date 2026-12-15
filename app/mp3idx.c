@@ -1,4 +1,4 @@
-/* mp3idx.c : voir mp3idx.h */
+/* mp3idx.c: see mp3idx.h */
 #define _GNU_SOURCE
 #define _FILE_OFFSET_BITS 64
 #include "mp3idx.h"
@@ -9,16 +9,16 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#define STEP 32                      /* un repere toutes les 32 trames : 0,8 s environ, 4 octets chacun */
+#define STEP 32                      /* one mark every 32 frames: about 0.8 s, 4 bytes each */
 #define BUFSZ 32768
 #define SYNC_MAX 65536
 
 static struct {
     char path[512];
-    uint64_t size, start, base, next;      /* base : premiere trame ; next : octet de la trame n, pas encore lue */
+    uint64_t size, start, base, next;      /* base: first frame; next: byte of frame n, not read yet */
     int64_t mtime;
-    uint32_t n, cap, key;            /* n : trames parcourues ; key : version, couche et frequence de la premiere */
-    uint32_t *pt;                    /* octet de la trame k * STEP, relatif a base */
+    uint32_t n, cap, key;            /* n: frames covered; key: version, layer and rate of the first one */
+    uint32_t *pt;                    /* byte of frame k * STEP, relative to base */
 } X;
 static uint8_t buf[BUFSZ];
 static uint64_t buf_at;
@@ -35,7 +35,7 @@ static const uint8_t *at(int fd, uint64_t p)
     }
     return buf + (p - buf_at);
 }
-/* octets de la trame (couche III seule), 0 si l'en-tete n'est pas valable */
+/* bytes of the frame (layer III only), 0 if the header is not valid */
 static unsigned hdr(const uint8_t *h, uint32_t *key, unsigned *spf)
 {
     static const uint16_t BR1[15] = {0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320};
@@ -59,7 +59,7 @@ static int walk(int fd, uint64_t *pos, uint32_t *key, unsigned *spf)
     *pos += len;
     return 0;
 }
-/* premiere trame : comme minimp3, un en-tete suivi de 10 autres coherents ; les octets parasites (etiquette mal remplie) sont sautes */
+/* first frame: like minimp3, a header followed by 10 other consistent ones; stray bytes (badly padded tag) are skipped */
 static int sync_first(int fd, uint64_t *pos)
 {
     for (uint64_t p = *pos, end = p + SYNC_MAX; p < end; p++) {
@@ -86,7 +86,7 @@ int mp3idx_find(const char *path, uint64_t start, uint64_t pcm, uint64_t *byte, 
         mp3idx_drop();
         snprintf(X.path, sizeof X.path, "%s", path);
         X.size = (uint64_t)st.st_size; X.mtime = (int64_t)st.st_mtime; X.start = X.next = start;
-        if (sync_first(fd, &X.next)) X.next = X.size;            /* rien de lisible : les essais suivants echouent tout de suite */
+        if (sync_first(fd, &X.next)) X.next = X.size;            /* nothing readable: the next tries fail at once */
         X.base = X.next;
     }
     const uint8_t *h = at(fd, X.base);

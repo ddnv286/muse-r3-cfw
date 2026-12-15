@@ -1,5 +1,5 @@
-/* net.c : horloge (fuseau POSIX, NTP via busybox ntpd, reglage manuel, RTC) et Wi-Fi (wpa_supplicant par sa socket de controle).
- * Rien n'est ecrit hors de /data/wpa_supplicant.conf (via SAVE_CONFIG de wpa_supplicant lui-meme) ; aucun acces aux partitions flash. */
+/* net.c: clock (POSIX time zone, NTP through busybox ntpd, manual setting, RTC) and Wi-Fi (wpa_supplicant through its control socket).
+ * Nothing is written outside /data/wpa_supplicant.conf (through SAVE_CONFIG of wpa_supplicant itself); no access to the flash partitions. */
 #include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -27,7 +27,7 @@
 #define IFACE "wlan0"
 #define NTP_SERVER "pool.ntp.org"
 
-/* ====================================================================== processus fils */
+/* ====================================================================== child processes */
 static pid_t spawn(char *const argv[])
 {
     pid_t p = fork();
@@ -53,7 +53,7 @@ static int reap(pid_t *p, int *status)
     return 0;
 }
 
-/* ====================================================================== horloge */
+/* ====================================================================== clock */
 const tz_t TZ_LIST[] = {
     {N_("Paris, Berlin, Rome"), "CET-1CEST,M3.5.0,M10.5.0/3"},
     {N_("Londres, Dublin"), "GMT0BST,M3.5.0/1,M10.5.0"},
@@ -72,7 +72,7 @@ const tz_t TZ_LIST[] = {
     {"Denver", "MST7MDT,M3.2.0,M11.1.0"},
     {"Los Angeles", "PST8PDT,M3.2.0,M11.1.0"},
     {"UTC", "UTC0"},
-    /* l'indice est enregistre dans l'etat : toujours ajouter a la fin ; l'ordre d'affichage est fixe dans ui.c (tz_pos) */
+    /* the index is saved in the state: always add at the end; the display order is set in ui.c (tz_pos) */
     {N_("Hanoï, Bangkok, Jakarta"), "<+07>-7"},
 };
 _Static_assert(sizeof TZ_LIST / sizeof TZ_LIST[0] <= TZ_MAX, "fuseaux : augmenter TZ_MAX et la plage A_TZ0 de ui.c");
@@ -125,7 +125,7 @@ int clk_set_manual(int y, int mo, int d, int h, int mi)
 int ntp_start(void)
 {
     if (ntp_pid > 0) return 0;
-    /* plusieurs pairs : un serveur du pool qui ne repond pas ne doit pas bloquer la synchro (constate : 30 s sans reponse) */
+    /* several peers: a pool server that does not answer must not block the sync (seen: 30 s without an answer) */
     char *a[] = {"/bin/busybox", "ntpd", "-q", "-n", "-p", (char *)NTP_SERVER, "-p", "0." NTP_SERVER, "-p", "1." NTP_SERVER, "-p", "2." NTP_SERVER, NULL};
     ntp_pid = spawn(a);
     if (ntp_pid < 0) { ntp_pid = 0; ntp_st = NTP_FAIL; return -1; }
@@ -136,7 +136,7 @@ int ntp_start(void)
 }
 int ntp_state(void) { return ntp_st; }
 
-/* ====================================================================== wpa_supplicant : socket de controle */
+/* ====================================================================== wpa_supplicant: control socket */
 static int wpa_cmd(const char *cmd, char *out, size_t n, int ms)
 {
     int s = socket(AF_UNIX, SOCK_DGRAM, 0);
@@ -168,7 +168,7 @@ static int wpa_ok(const char *cmd)
     if (r < 0 || strncmp(b, "OK", 2)) { L("wpa : %s -> %s", strncmp(cmd, "SET_NETWORK", 11) ? cmd : "SET_NETWORK ...", r < 0 ? "pas de reponse" : b); return -1; }
     return 0;
 }
-/* decode les echappements de wpa_supplicant (\xNN, \\, \", \n...) */
+/* decodes the escapes of wpa_supplicant (\xNN, \\, \", \n...) */
 static void unesc(char *d, size_t n, const char *s)
 {
     size_t k = 0;
@@ -185,7 +185,7 @@ static void unesc(char *d, size_t n, const char *s)
 
 /* ====================================================================== Wi-Fi */
 static pid_t wf_pid;
-static int wf_want;                    /* 1 = allumage demande, 0 = extinction */
+static int wf_want;                    /* 1 = turning on requested, 0 = turning off */
 
 static int ifaddr(char *ip, size_t n)
 {
@@ -219,11 +219,11 @@ void wifi_status(wstat_t *s)
         s->state = WF_CONN;
     else s->state = WF_DISC;
 }
-/* wifi_on.sh ne demande une adresse qu'une fois (udhcpc -q) : en changeant de reseau sans couper le Wi-Fi,
- * l'appareil gardait l'adresse, la passerelle et le DNS de l'ancien, donc plus aucune connexion (§92). */
+/* wifi_on.sh only asks for an address once (udhcpc -q): when the network changed without turning Wi-Fi off,
+ * the device kept the address, gateway and DNS of the old one, so no connection at all any more (§92). */
 static pid_t dhcp_pid;
-static char lease_ssid[40];            /* reseau pour lequel l'adresse a ete demandee */
-static double away_t;                  /* depuis quand on n'est plus associe */
+static char lease_ssid[40];            /* network the address was requested for */
+static double away_t;                  /* since when it is no longer associated */
 static void dhcp_renew(void)
 {
     static char *a[] = {"/bin/sh", "-c", "killall udhcpc 2>/dev/null; exec /sbin/udhcpc -i " IFACE " -q "
@@ -240,7 +240,7 @@ static void dhcp_follow(const wstat_t *w, double now)
     snprintf(lease_ssid, sizeof lease_ssid, "%s", w->ssid);
     if (renew) { L("wifi : nouvelle demande d'adresse"); dhcp_renew(); }
 }
-void wifi_dhcp_forget(void) { snprintf(lease_ssid, sizeof lease_ssid, "?"); }     /* essai : redemande l'adresse */
+void wifi_dhcp_forget(void) { snprintf(lease_ssid, sizeof lease_ssid, "?"); }     /* trial: asks for the address again */
 
 static int slp_opt, slp_cut, slp_dry;
 int wifi_set(int on)
@@ -251,7 +251,7 @@ int wifi_set(int on)
     wf_pid = spawn(on ? a_on : a_off);
     if (wf_pid < 0) { wf_pid = 0; return -1; }
     wf_want = on;
-    lease_ssid[0] = 0; away_t = 0;        /* le script s'occupe de l'adresse */
+    lease_ssid[0] = 0; away_t = 0;        /* the script takes care of the address */
     L("wifi : %s", on ? "allumage (wifi_on.sh)" : "extinction (wifi_off.sh)");
     return 0;
 }
@@ -266,7 +266,7 @@ int net_sleep_ready(void)
         if (w->state != WF_BUSY && wifi_set(0) == 0) { slp_cut = 1; L("veille : Wi-Fi coupe (reglage), il sera rallume au reveil"); }
         return 0;
     }
-    return wf_pid <= 0;                       /* attend la fin de wifi_off.sh */
+    return wf_pid <= 0;                       /* waits for the end of wifi_off.sh */
 }
 void net_wake_restore(void)
 {
@@ -288,14 +288,14 @@ int wifi_scan(void)
     int r = wpa_cmd("SCAN", b, sizeof b, 800);
     return r > 0 && (!strncmp(b, "OK", 2) || strstr(b, "BUSY")) ? 0 : -1;
 }
-static int known_list(wnet_t *v, int max)           /* LIST_NETWORKS : netid, ssid */
+static int known_list(wnet_t *v, int max)           /* LIST_NETWORKS: netid, ssid */
 {
     char b[2048];
     int n = 0;
     if (wpa_cmd("LIST_NETWORKS", b, sizeof b, 800) <= 0) return 0;
     char *sv;
     char *l = strtok_r(b, "\n", &sv);
-    for (l = strtok_r(NULL, "\n", &sv); l && n < max; l = strtok_r(NULL, "\n", &sv)) {      /* 1re ligne : en-tete */
+    for (l = strtok_r(NULL, "\n", &sv); l && n < max; l = strtok_r(NULL, "\n", &sv)) {      /* 1st line: header */
         char *t1 = strchr(l, '\t');
         if (!t1) continue;
         *t1++ = 0;
@@ -330,7 +330,7 @@ int wifi_list(wnet_t *v, int max)
             unesc(ssid, sizeof ssid, f[4]);
             if (!ssid[0] || ssid[0] == '\n') continue;
             int rssi = atoi(f[2]), sec = strstr(f[3], "WPA") || strstr(f[3], "WEP") || strstr(f[3], "PSK") || strstr(f[3], "SAE");
-            int unsup = strstr(f[3], "PSK") ? 0 : strstr(f[3], "SAE") ? 1 : strstr(f[3], "EAP") ? 2 : 0;     /* wpa_supplicant sans SAE ; pas d'entreprise */
+            int unsup = strstr(f[3], "PSK") ? 0 : strstr(f[3], "SAE") ? 1 : strstr(f[3], "EAP") ? 2 : 0;     /* wpa_supplicant without SAE; no enterprise */
             int i;
             for (i = 0; i < n; i++) if (!strcmp(v[i].ssid, ssid)) break;
             if (i == n) {
@@ -342,14 +342,14 @@ int wifi_list(wnet_t *v, int max)
             } else if (rssi > v[i].rssi) v[i].rssi = rssi;
         }
     }
-    for (int k = 0; k < nk; k++) {                      /* reseaux enregistres : marque, ou ajoute hors de portee */
+    for (int k = 0; k < nk; k++) {                      /* saved networks: marks them, or adds those out of range */
         int i;
         for (i = 0; i < n; i++) if (!strcmp(v[i].ssid, kn[k].ssid)) break;
         if (i == n) { if (n >= max) continue; v[n] = kn[k]; v[n].rssi = 0; n++; }
         else v[i].netid = kn[k].netid;
     }
     for (int i = 0; i < n; i++) v[i].cur = st.state != WF_OFF && st.ssid[0] && !strcmp(v[i].ssid, st.ssid) && st.state != WF_DISC;
-    for (int i = 1; i < n; i++) {                       /* tri : courant, enregistres, puis par signal */
+    for (int i = 1; i < n; i++) {                       /* order: current, saved, then by signal */
         wnet_t t = v[i];
         int ki = (t.cur ? 4 : 0) + (t.netid >= 0 ? 2 : 0), j = i;
         while (j > 0) {
@@ -423,7 +423,7 @@ int wifi_forget(int netid)
     return 0;
 }
 
-/* ====================================================================== suivi des processus et automatismes */
+/* ====================================================================== tracking of the processes and automatic actions */
 static wstat_t g_ws;
 static double ws_t;
 static int prev_ws = -1, auto_ntp = 1;
@@ -463,7 +463,7 @@ int net_tick(int screen_on)
         if (w.state != g_ws.state || strcmp(w.ssid, g_ws.ssid) || strcmp(w.ip, g_ws.ip) || abs(w.rssi - g_ws.rssi) >= 4) ch = 1;
         g_ws = w;
         dhcp_follow(&w, now);
-        int ip = w.state == WF_ON && w.ip[0];           /* associe ne suffit pas : l'adresse arrive apres */
+        int ip = w.state == WF_ON && w.ip[0];           /* being associated is not enough: the address comes later */
         if (ip && !had_ip && auto_ntp && (!g_synced || time(NULL) - g_synced > 6 * 3600)) { ntp_due = now + 3.0; ntp_tries = 0; }
         had_ip = ip;
         if (w.state != prev_ws) {

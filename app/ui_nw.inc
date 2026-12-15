@@ -1,16 +1,16 @@
-/* ui_nw.inc : « Réseau » dans la Bibliotheque : serveurs de musique DLNA / UPnP (inclus par ui.c, avant ui_jm.inc).
- * Les pages viennent de dlna.c : meme liste, memes gestes que Jamendo. Les titres d'un dossier forment une bibliotheque
- * partielle (la file les traite comme les autres) ; les sous-dossiers s'ouvrent comme des pages. */
+/* ui_nw.inc: "Network" in the Library: DLNA / UPnP music servers (included by ui.c, before ui_jm.inc).
+ * The pages come from dlna.c: same list, same gestures as Jamendo. The tracks of a folder form a partial
+ * library (the queue handles them like the others); the subfolders open like pages. */
 
 static int nw_view(int kind) { return kind == M_NW_HOME || kind == M_NW_PAGE; }
-static unsigned nw_last_scan;                                  /* heure (s) de la derniere recherche de serveurs */
+static unsigned nw_last_scan;                                  /* time (s) of the last search for servers */
 static time_t nw_mono(void)
 {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
     return t.tv_sec;
 }
-static void nw_enter(void)                                     /* ouverture de la page des serveurs */
+static void nw_enter(void)                                     /* opening of the server page */
 {
     time_t now = nw_mono();
     if (!nw_last_scan || !dn_nsrv() || now - (time_t)nw_last_scan > 120) { dn_scan(); nw_last_scan = (unsigned)now; }
@@ -112,7 +112,7 @@ static void nw_fill(vlist_t *v, int slot, int i)
             if (r->ti >= 0 && p->lib) {
                 const track_t *t = &p->lib->tr[r->ti];
                 const char *ar = LS(p->lib, t->artist), *al = LS(p->lib, t->album);
-                snprintf(b, sizeof b, "%s · %s%s%s", nw_fmt(LS(p->lib, t->path)), *ar ? nm(ar) : "", *ar && *al ? " - " : "", al);     /* le format d'abord : la fin de ligne est coupee */
+                snprintf(b, sizeof b, "%s · %s%s%s", nw_fmt(LS(p->lib, t->path)), *ar ? nm(ar) : "", *ar && *al ? " - " : "", al);     /* the format first: the end of the line is cut */
                 if (!*ar && !*al) snprintf(b, sizeof b, "%s", nw_fmt(LS(p->lib, t->path)));
                 if (t->dur_ms) fmt_dur(c, sizeof c, t->dur_ms);
                 playing = cur.path[0] && !strcmp(cur.path, LS(p->lib, t->path));
@@ -157,7 +157,7 @@ static void nw_click(int i)
     dpage_t *p = nw_cur();
     if (!p) return;
     if (i >= p->n) { dn_more(m->arg, m->oid); vl_update(&vl, 1); return; }
-    dlrow_t r = p->row[i];                                       /* copie : la nouvelle page peut chasser celle-ci */
+    dlrow_t r = p->row[i];                                       /* copy: the new page may drop this one */
     if (r.ti >= 0) { if (p->lib) { jm_hint_set(NULL, "", ""); audio_play_queue(p->lib, p->idx, p->nt, r.ti); } return; }
     nw_push(m->arg, r.oid, r.name);
 }

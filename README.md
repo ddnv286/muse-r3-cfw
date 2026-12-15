@@ -93,7 +93,7 @@ Please read these before flashing.
 - DSD512 shows a slight noise at high volume.
 - Battery life has not been measured against the stock firmware. The battery percentage is an estimate from the voltage, tuned on a single unit with a replaced battery; the original HiBy interface still shows its own value.
 - Line out and coaxial play at full level: **never** use line out with headphones.
-- Most source comments and development scripts are in French.
+- The interface texts in the code and the messages of some development scripts are in French: the French text is the translation key (see `app/i18n/strings.txt`).
 
 ## Settings you may want
 

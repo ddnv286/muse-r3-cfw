@@ -1,4 +1,4 @@
-/* pwrlog.c : voir pwrlog.h. Un seul fil (interface). */
+/* pwrlog.c: see pwrlog.h. A single thread (interface). */
 #define _GNU_SOURCE
 #include "pwrlog.h"
 #include <stdarg.h>
@@ -8,34 +8,34 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#define SAMPLE_S 60.0                 /* une ligne de battery.csv par minute */
-#define FLUSH_N 5                     /* ecriture groupee : le dernier signe de vie est connu a 5 min pres */
-#define MAX_B (4 * 1024 * 1024)       /* par fichier ; au-dela il devient .1 (environ un mois d'utilisation continue) */
-#define SHORT_PLUG_S 600              /* branchement bref sans gain : la decharge en cours continue */
+#define SAMPLE_S 60.0                 /* one line of battery.csv per minute */
+#define FLUSH_N 5                     /* grouped writes: the last sign of life is known within 5 min */
+#define MAX_B (4 * 1024 * 1024)       /* per file; beyond this it becomes .1 (about a month of continuous use) */
+#define SHORT_PLUG_S 600              /* short plug without gain: the current discharge goes on */
 
-/* cumuls d'une decharge : de son debut, et du palier precedent */
+/* totals of a discharge: from its start, and from the previous milestone */
 typedef struct {
-    long t0;                          /* heure de debut */
+    long t0;                          /* start time */
     int pct, mv;
-    double on, play, screen, sleep, off;      /* secondes : allume (veille exclue), lecture, ecran, veille, eteint */
+    double on, play, screen, sleep, off;      /* seconds: on (sleep excluded), playback, screen, sleep, off */
     int raw;                          /* kernel percentage at the start */
-    int offs, lost, sleeps, hiby, plugs;      /* extinctions ou redemarrages, dont sans adieu ; veilles ; passages par HiBy ; branchements brefs */
+    int offs, lost, sleeps, hiby, plugs;      /* shutdowns or restarts, including unclean ones; sleeps; HiBy sessions; short plugs */
 } leg_t;
 static struct {
     char boot_id[48], reason[24], from[24];
-    long alive;                       /* dernier signe de vie */
-    int pct, mv, next, cyc, plugged;  /* next : prochain palier (0 : aucun) ; cyc : decharge suivie */
+    long alive;                       /* last sign of life */
+    int pct, mv, next, cyc, plugged;  /* next: next milestone (0: none); cyc: discharge being followed */
     long plug_t; int plug_pct;
-    long blog;                        /* boot.log deja lu jusqu'ici */
+    long blog;                        /* boot.log already read up to here */
     leg_t tot, leg;
 } P;
 static char f_state[200], f_ev[200], f_csv[200], d_diag[200], f_blog[200];
-static char csv[4096], ev[8192];      /* en attente : carte absente ou pretee au PC */
+static char csv[4096], ev[8192];      /* waiting: card missing or lent to the PC */
 static int ncsv, opened;
 static double last_m, last_row, tick_m;
 static pl_sample_t cur;
 
-/* ---------------------------------------------------------------- fichiers */
+/* ---------------------------------------------------------------- files */
 static const char *stamp(time_t t)
 {
     static char b[2][40];
@@ -130,7 +130,7 @@ static void event(time_t now, const char *name, const char *fmt, ...)
 }
 static void flush_all(void) { put(f_csv, csv, CSV_HEAD); put(f_ev, ev, NULL); ncsv = 0; save(); }
 
-/* ------------------------------------------------------------------ mesures */
+/* ------------------------------------------------------------------ measurements */
 static void row(time_t now)
 {
     char b[300];
@@ -146,7 +146,7 @@ static void add(leg_t *g, double dt)
     if (cur.play == 2) g->play += dt;
     if (cur.screen) g->screen += dt;
 }
-/* le temps ecoule depuis le dernier appel est compte avec l'ancien etat */
+/* the time elapsed since the last call is counted with the old state */
 static void account(double mono)
 {
     double dt = mono - last_m;
@@ -163,7 +163,7 @@ static void take(const pl_sample_t *s)
 {
     int pct = cur.pct, mv = cur.mv;
     cur = *s;
-    if (cur.pct < 0 || cur.mv < 2000) { cur.pct = pct; cur.mv = mv; }     /* lecture ratee : on garde la precedente */
+    if (cur.pct < 0 || cur.mv < 2000) { cur.pct = pct; cur.mv = mv; }     /* failed reading: the previous one is kept */
 }
 static void leg_start(leg_t *g, time_t now) { memset(g, 0, sizeof *g); g->t0 = (long)now; g->pct = cur.pct; g->raw = cur.raw; g->mv = cur.mv; }
 static void cycle_start(time_t now, const char *why)
@@ -181,7 +181,7 @@ static void leg_text(char *b, size_t n, const leg_t *g, time_t now)
              g->pct, cur.pct, g->raw, cur.raw, g->mv, cur.mv, dur((double)((long)now - g->t0)), dur(g->on), dur(g->play), dur(g->screen), dur(g->sleep), dur(g->off),
              g->offs ? "no" : "yes", g->offs, g->lost, g->sleeps, g->hiby, g->plugs, h > 0.01 ? d / h : 0.0);
 }
-/* jauge manifestement fausse (constate sur un R3 a batterie remplacee : 0 % au demarrage) : pas de palier sur cette lecture */
+/* gauge obviously wrong (seen on an R3 with a replaced battery: 0 % at startup): no milestone on this reading */
 static int gauge_bad(void) { return cur.pct <= 3 && cur.mv > 3600; }
 static void milestones(time_t now)
 {
@@ -212,7 +212,7 @@ static void plug(time_t now, int on)
     }
     save();
 }
-/* passages par l'interface HiBy depuis la derniere fois : le script de demarrage les note dans boot.log */
+/* HiBy interface sessions since the last time: the startup script notes them in boot.log */
 static int hiby_sessions(void)
 {
     struct stat st;
@@ -243,7 +243,7 @@ void pwrlog_open(const pl_open_t *o, time_t now, double mono, const pl_sample_t 
     take(s);
     last_m = last_row = tick_m = mono;
     int hiby = hiby_sessions();
-    if (!known) hiby = 0;                                   /* premier lancement : l'ancien boot.log ne compte pas */
+    if (!known) hiby = 0;                                   /* first launch: the old boot.log does not count */
     int same = known && P.boot_id[0] && !strcmp(P.boot_id, o->boot_id);
     if (same) event(now, o->relaunch ? "UI_RESTART" : "APP_RESTART", "pct=%d mv=%d by=%s", cur.pct, cur.mv, o->relaunch ? "language_change" : P.reason[0] ? P.reason : "crash");
     else {
@@ -264,7 +264,7 @@ void pwrlog_open(const pl_open_t *o, time_t now, double mono, const pl_sample_t 
             for (int i = 0; i < 2; i++) { g[i]->offs++; g[i]->lost += !clean; g[i]->hiby += hiby; if (hiby) continue; g[i]->off += gap; }
         }
         if (known) gauge_check(now, P.pct, P.mv);
-        /* remontee pendant l'arret : recharge eteint, ou jauge qui se recale (la tension permet de trancher) */
+        /* level up while off: charged while off, or gauge settling again (the voltage decides) */
         if (P.cyc && !P.plugged && cur.pct >= P.pct + 3) {
             if (cur.plugged) P.cyc = 0; else cycle_start(now, "level_rose_while_off");
         }
@@ -291,7 +291,7 @@ void pwrlog_tick(time_t now, double mono, const pl_sample_t *s)
     account(mono);
     take(s);
     gauge_check(now, P.pct, P.mv);
-    long jump = (long)now - P.alive - (long)(mono - tick_m);        /* horloge remise a l'heure (reseau, reglage) : decaler les departs */
+    long jump = (long)now - P.alive - (long)(mono - tick_m);        /* clock set (network, setting): shift the start times */
     tick_m = mono;
     if (jump > 60 || jump < -60) {
         P.tot.t0 += jump; P.leg.t0 += jump; P.plug_t += jump;
@@ -318,7 +318,7 @@ void pwrlog_sleep(time_t now, double mono, const pl_sample_t *s, int alarm_s)
 void pwrlog_wake(time_t now, double mono, const pl_sample_t *s, double slept, int ok, const char *by)
 {
     if (!opened) return;
-    last_m = tick_m = mono;                                 /* la veille n'est pas du temps allume */
+    last_m = tick_m = mono;                                 /* sleep is not time spent on */
     take(s);
     P.alive = (long)now; P.pct = cur.pct; P.mv = cur.mv;
     if (ok && P.cyc && !P.plugged) { P.tot.sleep += slept; P.leg.sleep += slept; P.tot.sleeps++; P.leg.sleeps++; }

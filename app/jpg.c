@@ -1,4 +1,4 @@
-/* jpg.c : voir jpg.h */
+/* jpg.c: see jpg.h */
 #include <stdlib.h>
 #include <string.h>
 #include "jpg.h"
@@ -19,7 +19,7 @@ static size_t in_cb(JDEC *jd, uint8_t *buf, size_t n)
 static int out_cb(JDEC *jd, void *bitmap, JRECT *r)
 {
     src_t *s = jd->device;
-    const uint8_t *p = bitmap;                  /* la copie de LVGL sort les pixels dans l'ordre B, V, R */
+    const uint8_t *p = bitmap;                  /* the copy of LVGL outputs the pixels in B, G, R order */
     int rw = r->right - r->left + 1;
     for (int y = r->top; y <= r->bottom; y++, p += rw * 3) {
         if (y >= s->h) break;
@@ -29,9 +29,9 @@ static int out_cb(JDEC *jd, void *bitmap, JRECT *r)
     return 1;
 }
 /* ----------------------------------------------------------------------------------------------------------------------------
- * JPEG progressif reduit : on ne garde que la composante continue (1/8) ou les 4 plus basses frequences (1/4) de chaque bloc.
- * Les passes d'affinage des hautes frequences sont ignorees (effet de l'ordre d'un niveau de gris sur une vignette).
- * Memoire : 2 ou 8 octets par bloc 8x8 au lieu de 9 octets par pixel avec stb_image. */
+ * Reduced progressive JPEG: only the DC component (1/8) or the 4 lowest frequencies (1/4) of each block are kept.
+ * The refinement passes of the high frequencies are ignored (effect of about one grey level on a thumbnail).
+ * Memory: 2 or 8 bytes per 8x8 block instead of 9 bytes per pixel with stb_image. */
 typedef struct { uint16_t count[17]; uint8_t val[256]; int ok; } huff_t;
 typedef struct { int id, h, v, q, bw, bh, sw, sh; int16_t *c; int pred, td, ta, have_dc; } comp_t;
 typedef struct { const uint8_t *p; size_t n, off; uint32_t acc; int bits, stop; } bits_t;
@@ -44,7 +44,7 @@ static int bit(bits_t *b)
             c = b->p[b->off];
             if (c == 0xFF) {
                 if (b->off + 1 < b->n && b->p[b->off + 1] == 0) b->off += 2;
-                else { b->stop = 1; c = 0; }                      /* marqueur : le flux de la passe est fini */
+                else { b->stop = 1; c = 0; }                      /* marker: the stream of the pass is over */
             } else b->off++;
         }
         b->acc = c;
@@ -71,9 +71,9 @@ static int clip(int v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
 
 static uint8_t *progressive(const uint8_t *p, size_t n, int min_side, int *ow, int *oh)
 {
-    huff_t *huff = calloc(8, sizeof *huff);                       /* [classe 0 = DC, 1 = AC][4 tables] */
+    huff_t *huff = calloc(8, sizeof *huff);                       /* [class 0 = DC, 1 = AC][4 tables] */
     comp_t cp[3];
-    uint16_t qt[4][5];                                            /* 5 premiers coefficients (ordre zigzag) de chaque table */
+    uint16_t qt[4][5];                                            /* first 5 coefficients (zigzag order) of each table */
     int W = 0, H = 0, nc = 0, hmax = 1, vmax = 1, mcux = 0, mcuy = 0, ri = 0, dc_only = 0;
     uint8_t *out = NULL;
     memset(cp, 0, sizeof cp);
@@ -126,7 +126,7 @@ static uint8_t *progressive(const uint8_t *p, size_t n, int min_side, int *ow, i
                 if (cp[i].v > vmax) vmax = cp[i].v;
             }
             int side = W < H ? W : H;
-            if ((side >> 2) < min_side * 3 / 4) goto done;        /* trop petite pour etre reduite : stb (elle coute peu) */
+            if ((side >> 2) < min_side * 3 / 4) goto done;        /* too small to be reduced: stb (it costs little) */
             if ((side >> 3) >= min_side) dc_only = 1;
             mcux = (W + 8 * hmax - 1) / (8 * hmax);
             mcuy = (H + 8 * vmax - 1) / (8 * vmax);
@@ -140,7 +140,7 @@ static uint8_t *progressive(const uint8_t *p, size_t n, int min_side, int *ow, i
                 if (!c->c) goto done;
             }
         } else if (m == 0xC0 || m == 0xC1 || (m >= 0xC3 && m <= 0xCF && m != 0xC8 && m != 0xCC)) {
-            goto done;                                            /* pas un progressif Huffman */
+            goto done;                                            /* not a Huffman progressive */
         } else if (m == 0xDD) {
             if (sl >= 2) ri = (s[0] << 8) | s[1];
         } else if (m == 0xDA) {                                   /* SOS */
@@ -160,12 +160,12 @@ static uint8_t *progressive(const uint8_t *p, size_t n, int min_side, int *ow, i
             int ss = s[1 + 2 * ns], se = s[2 + 2 * ns], ah = s[3 + 2 * ns] >> 4, al = s[3 + 2 * ns] & 15;
             if (se > 63 || ss > se || al > 13) goto done;
             int want = ss == 0 || (!dc_only && ah == 0 && ss <= 4 && ns == 1);
-            if (!want) continue;                                  /* donnees entropiques sautees par la recherche de marqueur */
+            if (!want) continue;                                  /* entropy data skipped by the search for a marker */
             bits_t b = {p, n, off, 0, 0, 0};
             long total = ns > 1 ? (long)mcux * mcuy : (long)sc[0]->sw * sc[0]->sh, left = ri;
             int eob = 0, per = dc_only ? 1 : 4;
             for (long u = 0; u < total; u++) {
-                if (ri && !left) {                                /* marqueur de reprise */
+                if (ri && !left) {                                /* restart marker */
                     b.bits = 0;
                     b.stop = 0;
                     while (b.off + 1 < n && !(p[b.off] == 0xFF && p[b.off + 1] >= 0xD0 && p[b.off + 1] <= 0xD7)) b.off++;
@@ -204,7 +204,7 @@ static uint8_t *progressive(const uint8_t *p, size_t n, int min_side, int *ow, i
                         if (z) {
                             k += r;
                             int v = extend(receive(&b, z), z) * (1 << al);
-                            if (k == 1) co[1] = (int16_t)v;       /* zigzag 1 = frequence horizontale, 2 = verticale, 4 = les deux */
+                            if (k == 1) co[1] = (int16_t)v;       /* zigzag 1 = horizontal frequency, 2 = vertical, 4 = both */
                             else if (k == 2) co[2] = (int16_t)v;
                             else if (k == 4) co[3] = (int16_t)v;
                         } else if (r != 15) {
@@ -234,7 +234,7 @@ static uint8_t *progressive(const uint8_t *p, size_t n, int min_side, int *ow, i
             int v[3] = {128, 128, 128};
             for (int i = 0; i < nc; i++) {
                 const comp_t *c = &cp[i];
-                int px = x * c->h / hmax, py = y * c->v / vmax;   /* position dans la composante a l'echelle de sortie */
+                int px = x * c->h / hmax, py = y * c->v / vmax;   /* position in the component at the output scale */
                 if (dc_only) {
                     const int16_t *co = c->c + (size_t)py * c->bw + px;
                     v[i] = clip((co[0] * qt[c->q][0] + (128 * 8 + 4)) >> 3);
@@ -242,7 +242,7 @@ static uint8_t *progressive(const uint8_t *p, size_t n, int min_side, int *ow, i
                     const int16_t *co = c->c + ((size_t)(py / 2) * c->bw + px / 2) * per;
                     int sx = px & 1 ? -1 : 1, sy = py & 1 ? -1 : 1;
                     int dc = co[0] * qt[c->q][0], fx = co[1] * qt[c->q][1], fy = co[2] * qt[c->q][2], fxy = co[3] * qt[c->q][4];
-                    /* 0,906 = moyenne de la base DCT sur une moitie de bloc ; en 1/1024 : 928 et 841 pour le carre */
+                    /* 0.906 = mean of the DCT basis over half a block; in 1/1024: 928 and 841 for the square */
                     int s = dc * 1024 + sx * fx * 928 + sy * fy * 928 + sx * sy * fxy * 841;
                     v[i] = clip(((s >> 10) + (128 * 8 + 4)) >> 3);
                 }
@@ -268,8 +268,8 @@ uint8_t *jpg_decode_scaled(const uint8_t *img, size_t len, int min_side, int *w,
     if (len < 4 || img[0] != 0xFF || img[1] != 0xD8) return NULL;
     src_t s = {img, len, 0, NULL, 0, 0};
     JDEC jd;
-    static uint8_t pool[16384];                 /* un seul fil de decodage (cover.c) */
-    if (jd_prepare(&jd, in_cb, pool, sizeof pool, &s) != JDR_OK) {          /* progressif : decodeur reduit ci-dessus */
+    static uint8_t pool[16384];                 /* a single decoding thread (cover.c) */
+    if (jd_prepare(&jd, in_cb, pool, sizeof pool, &s) != JDR_OK) {          /* progressive: reduced decoder above */
         return progressive(img, len, min_side, w, h);
     }
     if (!jd.width || !jd.height || jd.width > JPG_MAX_SIDE || jd.height > JPG_MAX_SIDE) return NULL;

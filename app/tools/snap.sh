@@ -1,7 +1,7 @@
 #!/bin/bash
-# snap.sh <nom> [commande ctl ...] : envoie les commandes ctl (FIFO /tmp/hibyui.ctl), capture l'ecran reel (rendu LVGL,
-# commande ctl `snap`), compresse cote appareil (gzip), convertit en PNG dans snaps/<nom>.png.
-# usage : tools/snap.sh home "page home" "tap 60 456"
+# snap.sh <name> [ctl command ...]: sends the ctl commands (FIFO /tmp/hibyui.ctl), captures the real screen (LVGL rendering,
+# ctl command `snap`), compresses on the device (gzip), converts to PNG in snaps/<name>.png.
+# usage: tools/snap.sh home "page home" "tap 60 456"
 H=${HIBY_HOST:?set HIBY_HOST=root@<device address>}
 D=$(dirname "$0")/../snaps
 N=$1; shift
@@ -10,7 +10,7 @@ for c in "$@"; do cmds="$cmds echo '$c' > /tmp/hibyui.ctl; sleep 0.7;"; done
 for t in 1 2 3 4; do
   timeout 60 ssh -n -o ConnectTimeout=30 $H "$cmds echo 'snap /tmp/s_$N.raw' > /tmp/hibyui.ctl; sleep 1; gzip -1 -c /tmp/s_$N.raw; rm -f /tmp/s_$N.raw" > "$D/$N.raw.gz" 2>/dev/null
   if gzip -dc "$D/$N.raw.gz" 2>/dev/null | wc -c | grep -q '^691200$'; then break; fi
-  cmds=""    # les commandes ont deja ete envoyees : ne pas les rejouer
+  cmds=""    # the commands have already been sent: do not replay them
   sleep 2
 done
 python3 -I - "$D/$N" <<'PY'

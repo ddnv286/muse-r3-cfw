@@ -1,9 +1,9 @@
-/* hang.h : chien de garde passif. Si l'interface ou le moteur audio ne tourne plus, une fiche est ajoutee a
- * R3_RESCUE/Diagnostics/hang.log sur la carte (le journal normal est en RAM et disparait au redemarrage). N'arrete rien. */
+/* hang.h: passive watchdog. If the interface or the audio engine stops turning, a record is added to
+ * R3_RESCUE/Diagnostics/hang.log on the card (the normal log is in RAM and disappears at restart). It stops nothing. */
 #ifndef HANG_H
 #define HANG_H
-void hang_init(const char *log);                 /* log : journal en RAM, dont la fin est recopiee dans la fiche */
-void hang_ui(void);                              /* un tour de la boucle principale */
-void hang_audio(int busy);                       /* un tour du moteur ; 0 : il va dormir en attendant un ordre */
-void hang_note(const char *what, const char *path, unsigned ms);   /* dernier travail long du moteur */
+void hang_init(const char *log);                 /* log: log in RAM, its end is copied into the record */
+void hang_ui(void);                              /* one turn of the main loop */
+void hang_audio(int busy);                       /* one turn of the engine; 0: it is going to sleep until a command comes */
+void hang_note(const char *what, const char *path, unsigned ms);   /* last long job of the engine */
 #endif

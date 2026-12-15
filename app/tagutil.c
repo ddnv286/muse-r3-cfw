@@ -1,4 +1,4 @@
-/* tagutil.c : petits utilitaires partages par lib.c et lyrics.c pour lire les etiquettes (ID3v2, FLAC, RIFF). */
+/* tagutil.c: small helpers shared by lib.c and lyrics.c to read the tags (ID3v2, FLAC, RIFF). */
 #include "tagutil.h"
 #include <string.h>
 #include <unistd.h>
@@ -24,7 +24,7 @@ void tu_put_utf8(char *d, size_t n, size_t *o, unsigned c)
     memcpy(d + *o, tmp, k);
     *o += k;
 }
-/* decode un champ texte ID3 (octet d'encodage + donnees) en UTF-8 */
+/* decodes an ID3 text field (encoding byte + data) to UTF-8 */
 void tu_id3_text(const uint8_t *b, size_t n, char *dst, size_t dn)
 {
     size_t o = 0;

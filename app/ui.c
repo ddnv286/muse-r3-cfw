@@ -1,6 +1,6 @@
-/* ui.c : interface de M.U.S.E., derivee de Tierce CF (design B « Le fil » + Lecture en cours du concept A, themes par jetons).
- * Ecrans : home (tete + « A suivre »), lib (bibliotheque), np (lecture en cours), set (reglages), thm (themes), usb.
- * Aucune couleur litterale (sauf pochettes/pastilles de themes) : tout passe par les styles de role de theme.c. */
+/* ui.c: interface of M.U.S.E., derived from Tierce CF (design B "The thread" + Now playing from concept A, themes by tokens).
+ * Screens: home (head + "Up next"), lib (library), np (now playing), set (settings), thm (themes), usb.
+ * No literal colour (except covers/theme swatches): everything goes through the role styles of theme.c. */
 #define _GNU_SOURCE
 #include "ui.h"
 #include "dac.h"
@@ -36,9 +36,9 @@
 #define S14 (&lv_font_montserrat_14)
 #define S20 (&lv_font_montserrat_20)
 #define S28 (&lv_font_montserrat_28)
-#define ROW_H 56                    /* hauteur de ligne par defaut (vlist_t.rh) */
+#define ROW_H 56                    /* default line height (vlist_t.rh) */
 #define POOL 8
-#define LIB_TOP0 88                  /* haut de la liste a la racine (plus de titre) ; 140 sous l'en-tete (fil d'Ariane + grande ligne) */
+#define LIB_TOP0 88                  /* top of the list at the root (no title any more); 140 under the header (breadcrumb + large line) */
 #define LIB_TOP1 156
 #define SB_H 28
 #define NAV_Y 432
@@ -51,12 +51,12 @@
 enum { M_ROOT, M_ARTISTS, M_ALBUMS, M_GENRES, M_TRACKS_ALL, M_PLAYLISTS, M_RECENT_ADD, M_RECENT_PLAY, M_FOLDER,
        M_ALBUMS_OF, M_TRACKS_ALBUM, M_ALBUMS_GENRE, M_TRACKS_GALB, M_PLAYLIST, M_JM_HOME, M_JM_GENRES, M_JM_PAGE, M_NW_HOME, M_NW_PAGE };
 enum { R_ART, R_ALB, R_GEN, R_TIT, R_PL, R_NEW, R_HIST, R_DIR, R_JAM, R_AU, R_NET, R_NAVI, R_N };
-static const int ROOT_ORDER[R_N] = {R_NAVI, R_JAM, R_AU, R_NET, R_ART, R_ALB, R_GEN, R_TIT, R_PL, R_NEW, R_HIST, R_DIR};   /* lignes du menu */
-/* sources en ligne affichees ou non (Reglages › Sources en ligne, ui_src.inc) */
+static const int ROOT_ORDER[R_N] = {R_NAVI, R_JAM, R_AU, R_NET, R_ART, R_ALB, R_GEN, R_TIT, R_PL, R_NEW, R_HIST, R_DIR};   /* lines of the menu */
+/* online sources shown or not (Settings › Online sources, ui_src.inc) */
 enum { SRC_NV, SRC_JAM, SRC_AU, SRC_NET, SRC_N };
 static const char *const SRC_KEY[SRC_N] = {"src_navidrome", "src_jamendo", "src_audius", "src_dlna"};
 static int src_on[SRC_N] = {1, 1, 1, 1};
-static int root_vis[R_N], root_nvis;                     /* lignes du menu, sources masquees retirees */
+static int root_vis[R_N], root_nvis;                     /* lines of the menu, hidden sources removed */
 static void root_build(void)
 {
     root_nvis = 0;
@@ -66,9 +66,9 @@ static void root_build(void)
         root_vis[root_nvis++] = r;
     }
 }
-typedef struct { int kind, arg, n, scroll; char title[96]; uint32_t jid; char jtag[48]; char oid[DL_OID]; } model_t;      /* jid : Jamendo ; jtag : genre, ou element Navidrome ; arg + oid : serveur et dossier DLNA */
+typedef struct { int kind, arg, n, scroll; char title[96]; uint32_t jid; char jtag[48]; char oid[DL_OID]; } model_t;      /* jid: Jamendo; jtag: genre, or Navidrome item; arg + oid: DLNA server and folder */
 
-/* identifiants d'action (user_data des evenements) */
+/* action identifiers (user_data of the events) */
 enum {
     A_PREV, A_PLAY, A_NEXT, A_SHUF, A_REP, A_TO_HOME, A_TO_NP, A_NAV_LIB, A_NAV_SEARCH, A_NAV_SET, A_BACK,
     A_AZ, A_THE, A_CAP_M, A_CAP_P, A_SL_M, A_SL_P, A_RESCAN, A_THEME_OPEN, A_SET_BACK, A_USB_STORAGE, A_USB_IGNORE, A_USB_DAC, A_DAC_QUIT, A_RG_OPEN, A_EQ_OPEN, A_EQ_TOG, A_EQ_RESET, A_FLT_OPEN, A_FLT0, A_FLT1, A_FLT2, A_OUT_OPEN, A_OUT0, A_OUT1, A_OUT2,
@@ -78,8 +78,8 @@ enum {
     A_RAD_EXPLORE, A_RAD_LIKED, A_RB_FLAC, A_RB_KBPS, A_NP_LIST, A_LIKE, A_TIMER, A_EQ_MAGIC, A_NP_BACK, A_RESUME, A_JM_DL, A_JM_SORT, A_NP_DL,
     A_RQ_OPEN, A_RSHOW_OPEN, A_RSHOW0, A_RSHOW1, A_RSHOW2, A_RSHOW3, A_RSHOW4, A_LANG_OPEN, A_NB_M, A_NB_P, A_CC_M, A_CC_P, A_CC_CLEAR, A_DL_DIR, A_BT_CODEC,
     A_GAIN = 201, A_PO_M = 202, A_PO_P = 203,
-    A_SV_OPEN = 204, A_SV_BACK, A_SV0, A_SV1, A_SV2, A_SV_M, A_SV_P, A_SV_FILE, A_SV_TEST,      /* economiseur d'ecran */
-    A_LYRICS = 200,                                    /* A_BT_CODEC vaut deja 99 : place libre entre A_BTN0 + BT_MAX (150) et A_RG0 */
+    A_SV_OPEN = 204, A_SV_BACK, A_SV0, A_SV1, A_SV2, A_SV_M, A_SV_P, A_SV_FILE, A_SV_TEST,      /* screensaver */
+    A_LYRICS = 200,                                    /* A_BT_CODEC is already 99: free room between A_BTN0 + BT_MAX (150) and A_RG0 */
     A_WFN0 = 100, A_BTN0 = 140, A_TZ0 = 120, A_RG0 = 220, A_PRE0 = 230, A_LANG0 = 240, A_LANG_LAST = A_LANG0 + LANG_N - 1, A_SRC0 = 260, A_AZ0 = 300, A_SH0 = 450, A_KEY0 = 500
 };
 enum { SA_URL = SRC_N, SA_USER, SA_PASS, SA_TEST, SA_JMKEY, SA_OPEN, SA_NPFAV, SA_N };     /* A_SRC0 + ... */
@@ -92,20 +92,20 @@ _Static_assert(A_LYRICS >= A_BTN0 + 10 && A_LYRICS < A_RG0, "identifiants d'acti
 typedef struct vlist {
     lv_obj_t *obj, *spacer, *row[POOL];
     int idx[POOL], n;
-    int rpad;                                          /* bande reservee a droite (index alphabetique) */
+    int rpad;                                          /* strip reserved on the right (alphabetical index) */
     void (*fill)(struct vlist *, int slot, int i);
     void (*click)(struct vlist *, int i);
-    int (*rz)(struct vlist *, int i);                  /* zone droite de la ligne : RZ_* (NULL : aucune) */
-    void (*act)(struct vlist *, int i, int which);     /* RA_PLAY / RA_PLUS / RA_DOTS / RA_HOLD (appui long) */
-    int held;                                          /* un appui long vient d'etre traite : ignorer le CLICKED qui suit */
-    int center_solo;                                   /* ligne sans sous-titre : titre centre en hauteur */
-    int rh;                                            /* hauteur de ligne (56 ; 64 avec miniature de 52 px ; 48 en recherche) */
-    int (*thumb)(struct vlist *, int i, const char **path, const char **album, const char **artist);   /* miniature : 0 aucune, sinon cote (40 ou 52) */
-    uint16_t *tbuf[POOL];                              /* pixels des miniatures (alloues a la demande) */
+    int (*rz)(struct vlist *, int i);                  /* right area of the line: RZ_* (NULL: none) */
+    void (*act)(struct vlist *, int i, int which);     /* RA_PLAY / RA_PLUS / RA_DOTS / RA_HOLD (long press) */
+    int held;                                          /* a long press has just been handled: ignore the CLICKED that follows */
+    int center_solo;                                   /* line without a subtitle: title centred vertically */
+    int rh;                                            /* line height (56; 64 with a 52 px thumbnail; 48 in search) */
+    int (*thumb)(struct vlist *, int i, const char **path, const char **album, const char **artist);   /* thumbnail: 0 none, otherwise its side (40 or 52) */
+    uint16_t *tbuf[POOL];                              /* pixels of the thumbnails (allocated on demand) */
     lv_image_dsc_t tdsc[POOL];
     int tpx[POOL];
 } vlist_t;
-/* zone droite des lignes (design B) : « + » seul (titres), « ▶ » et « + » en anneau (albums, artistes...), « ··· » (file) */
+/* right area of the lines (design B): "+" alone (tracks), "▶" and "+" in a ring (albums, artists...), "···" (queue) */
 enum { RZ_NONE, RZ_PLUS, RZ_PLAYPLUS, RZ_DOTS };
 enum { RA_PLAY, RA_PLUS, RA_DOTS, RA_HOLD };
 
@@ -113,8 +113,8 @@ static const lv_font_t *f13, *f16, *f20, *f24;
 static lib_t *lib;
 static model_t stk[8];
 static int depth, tab, tab_scroll[4];
-static lv_obj_t *n_mg, *n_mg_bg, *n_mg_on, *n_mg_off;                           /* egaliseur magique (ecran de lecture) */
-static lv_obj_t *n_ly, *n_ly_bg, *n_ly_ic, *ly_ov, *ly_list;                    /* paroles (ecran de lecture) : bouton, voile sur la pochette, lignes */
+static lv_obj_t *n_mg, *n_mg_bg, *n_mg_on, *n_mg_off;                           /* magic equalizer (player screen) */
+static lv_obj_t *n_ly, *n_ly_bg, *n_ly_ic, *ly_ov, *ly_list;                    /* lyrics (player screen): button, veil over the cover, lines */
 static lv_obj_t *l_load, *l_dl_btn, *l_sort_chip, *l_sort_lb, *l_sort_ar, *l_dlp, *l_dlp_t, *n_dl, *n_dl_t;      /* Jamendo (ui_jm.inc) */
 static astatus_t cur;
 static unsigned seen_rev = (unsigned)-1;
@@ -125,7 +125,7 @@ static lv_obj_t *scr_dac, *dac_l1, *dac_l2;
 static void dac_refresh(void);
 static lv_obj_t *scr_home, *scr_lib, *scr_np, *scr_set, *scr_thm, *scr_ted, *scr_cp, *scr_about, *scr_usb, *scr_search, *scr_name, *scr_radio, *scr_rlist, *scr_src, *scr_rshow, *scr_lang;
 static lv_obj_t *set_rshow_val, *rad_fhead;
-/* barre d'etat (layer_top) */
+/* status bar (layer_top) */
 static lv_obj_t *sb_bg, *sb_mid, *sb_pct, *sb_ico, *sb_clk, *sb_wf, *sb_bt;
 /* home */
 static lv_obj_t *h_shuf_b, *h_rep_b, *n_shuf_b, *n_rep_b;
@@ -140,22 +140,22 @@ static lv_obj_t *l_back, *l_title, *l_empty, *l_plus_btn, *l_menu_btn, *l_all_bt
 static vlist_t vl;
 /* np */
 static lv_obj_t *n_img, *n_ph, *n_title, *n_sub, *n_fmt, *n_slider, *n_t0, *n_t1, *n_play, *n_shuf, *n_rep;
-/* reglages / themes */
+/* settings / themes */
 static lv_obj_t *set_the_trk, *set_the_knob, *set_res_trk, *set_res_knob, *set_rq_val, *set_nb_sub, *set_cc_all, *set_cc_sub, *set_dl_sub;
-static long cache_b, cover_b;                        /* cache d'images en tout, grandes pochettes seules (bornees par le reglage) */
+static long cache_b, cover_b;                        /* picture cache in total, large covers only (limited by the setting) */
 static void cache_measure(void) { cache_b = app_cache_bytes(); cover_b = app_cover_bytes(); }
 static lv_obj_t *set_ver, *set_bat, *set_bat2, *set_cap, *set_sleep, *set_aoff, *set_scan, *set_info, *set_theme_val;
 /* usb / toast / volume */
 static lv_obj_t *usb_prompt, *toast_lbl, *vol_ov;
 static lv_timer_t *toast_tmr, *vol_tmr;
 
-/* pochettes : source 248x248 RGB565 + reductions (tete 108, mini 40) */
+/* covers: 248x248 RGB565 source + reductions (head 108, mini 40) */
 static char cover_for[400];
 static uint8_t *cover_buf, *head_buf, *mini_buf;
 static lv_image_dsc_t cover_dsc, head_dsc, mini_dsc;
-static int cover_wait;                             /* la pochette du titre en cours est en train d'etre lue */
-static int cover_ev;                               /* cover_show est appele par la reponse du decodeur */
-static unsigned cover_rev;                         /* change a chaque nouvelle image dans cover_buf */
+static int cover_wait;                             /* the cover of the current track is being read */
+static int cover_ev;                               /* cover_show is called by the answer of the decoder */
+static unsigned cover_rev;                         /* changes at each new picture in cover_buf */
 
 static void act_cb(lv_event_t *e);
 static void settings_refresh(void);
@@ -176,7 +176,7 @@ static void eq_magic_act(void);
 static void mg_modal(int on, const char *state_extra, const char *l1, const char *l2);
 static void np_back(void);
 static const char *thm_label(int i);
-enum { TN_PLAY, TN_NEXT, TN_END };                        /* message apres une mise en file */
+enum { TN_PLAY, TN_NEXT, TN_END };                        /* message after queueing */
 static void jm_hint_set(const lib_t *l, const char *key, const char *name);
 static void nw_enter(void);
 static void src_load(void);
@@ -189,7 +189,7 @@ static void np_fav_refresh(void);
 static void fav_close(void);
 static void pl_last_set(const char *path);
 static void pl_view_changed(const char *path);
-static int fav_stale = 1;                                 /* playlists modifiees : le coeur de lecture les relit */
+static int fav_stale = 1;                                 /* playlists changed: the heart of the player reads them again */
 static int net_title(const char *p) { return lib_is_online(p) && (p[0] == 'n' || p[0] == 'd'); }   /* Navidrome, DLNA */
 static void nv_fav_set(const char *id, int on);
 static int pl_fetch(const lib_t *l, const int *idx, int n);
@@ -197,7 +197,7 @@ static void plw_open(lib_t *l, const int *idx, int n, const char *name);      /*
 static void pl_add_to(const char *plpath, const char *plname, const lib_t *l, const int *idx, int n, int created);
 static int pl_remove_from(const char *plpath, int k);
 static void fav_leave(lv_obj_t *act);
-static int plrm_k;                                        /* feuille d'une playlist ouverte : entree visee */
+static int plrm_k;                                        /* sheet of an open playlist: target entry */
 static lv_obj_t *n_fav, *n_fav_bg, *n_fav_ic, *n_fav_on;
 static void eq_magic_refresh(void);
 static void eq_magic_track(void);
@@ -221,7 +221,7 @@ static void sv_bar_refresh(void);
 static void wf_sheet_act(int id);
 static void model_show(void);
 static void go(lv_obj_t *scr);
-static lv_obj_t *scr_svs, *scr_svl, *set_sv_val;         /* economiseur d'ecran : ui_saver.inc */
+static lv_obj_t *scr_svs, *scr_svl, *set_sv_val;         /* screensaver: ui_saver.inc */
 static int sv_act(int id);
 static void sv_tick(void);
 static int sv_is_on(void);
@@ -238,7 +238,7 @@ static void build_nav(lv_obj_t *s, int act);
 static void gesture_cb(lv_event_t *e);
 /* radio */
 static lv_obj_t *n_phic, *n_phname, *n_live, *h_phic, *h_phname, *h_live, *h_local;
-static int r_sel = -1;                              /* station visee par la feuille d'actions */
+static int r_sel = -1;                              /* station targeted by the action sheet */
 static unsigned logo_seen;
 static int logo_read(int st, uint16_t *out, int px);
 static int logo_thumb(int st, uint16_t *out);
@@ -252,7 +252,7 @@ static void rshow_refresh(void);
 static void rshow_toggle(int k);
 static void tg_set(lv_obj_t *trk, lv_obj_t *kn, int on);
 static void rlist_open(int group);
-static const int RAD_GROUPS[4] = {RGRP_PARADISE, RGRP_FRANCE, RGRP_KEXP, RGRP_NTS};      /* tuiles de la page Radio, dans l'ordre */
+static const int RAD_GROUPS[4] = {RGRP_PARADISE, RGRP_FRANCE, RGRP_KEXP, RGRP_NTS};      /* tiles of the Radio page, in order */
 static void rl_back(void);
 static void title_act(int id);
 static void timer_act(int id);
@@ -263,7 +263,7 @@ static void img_dsc(lv_image_dsc_t *d, uint8_t *buf, int px);
 static lv_obj_t *station_name_on(lv_obj_t *ph, const lv_font_t *f, int w);
 static void np_img_set(void) { lv_image_set_src(n_img, &cover_dsc); lv_obj_invalidate(n_img); cover_rev++; }
 
-/* ====================================================================== utilitaires */
+/* ====================================================================== helpers */
 static void fmt_dur(char *b, size_t n, uint32_t ms)
 {
     uint32_t s = ms / 1000;
@@ -271,7 +271,7 @@ static void fmt_dur(char *b, size_t n, uint32_t ms)
     else snprintf(b, n, "%u:%02u", s / 60, s % 60);
 }
 static void vis(lv_obj_t *o, int on) { if (on) lv_obj_clear_flag(o, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN); }
-/* pas de quadratin (U+2014) a l'ecran : remplace par un tiret, y compris dans les etiquettes des fichiers et des radios */
+/* no em dash (U+2014) on the screen: replaced by a hyphen, including in the tags of the files and radios */
 static const char *no_emdash(const char *t, char *buf, size_t n)
 {
     if (!strstr(t, "\xe2\x80\x94")) return t;
@@ -303,12 +303,12 @@ static void codec_of(const char *path, char *out, size_t n)
     if (e) for (e++; *e && k + 1 < n && k < 5; e++) out[k++] = (*e >= 'a' && *e <= 'z') ? *e - 32 : *e;
     out[k] = 0;
 }
-/* ligne de format : « FLAC 16/44,1 » ; fiche complete : « FLAC · 16 bits · 44,1 kHz · RG -3,2 dB » ; codecs a perte sans profondeur : « AAC · 44,1 kHz » */
+/* format line: "FLAC 16/44.1"; full record: "FLAC · 16 bits · 44.1 kHz · RG -3.2 dB"; lossy codecs without depth: "AAC · 44.1 kHz" */
 static void fmt_line(char *b, size_t n, int full)
 {
     char c[8], k[16], rg[24] = "";
     const station_t *x = cur.radio ? radio_station(cur.radio - 1) : NULL;
-    if (x) {                                            /* « FLAC · Radio Paradise », « AAC 192 · FIP » */
+    if (x) {                                            /* "FLAC · Radio Paradise", "AAC 192 · FIP" */
         int q = cur.rqual >= 0 && cur.rqual < STREAM_QUALS && x->qual[cur.rqual] ? cur.rqual : 0;
         snprintf(b, n, "%s · %s", x->qual[q], x->group == RGRP_PARADISE ? radio_group_name(x->group) : x->name);
         return;
@@ -326,7 +326,7 @@ static void fmt_line(char *b, size_t n, int full)
         return;
     }
     if (!cur.rate) { b[0] = 0; return; }
-    if (cur.fmt == FMT_DSD && cur.bits == 1) {          /* DSD brut : l'horloge dit la famille (64, 128, 256, 512) */
+    if (cur.fmt == FMT_DSD && cur.bits == 1) {          /* raw DSD: the clock tells the family (64, 128, 256, 512) */
         snprintf(b, n, full ? tr("DSD%d · sans conversion") : "DSD%d", (int)(cur.rate / 44100));
         return;
     }
@@ -336,7 +336,7 @@ static void fmt_line(char *b, size_t n, int full)
     else snprintf(b, n, "%s %d/%s", c, cur.bits, k);
 }
 
-/* ====================================================================== primitives themees */
+/* ====================================================================== themed primitives */
 static lv_obj_t *obj(lv_obj_t *p, int x, int y, int w, int h)
 {
     lv_obj_t *o = lv_obj_create(p);
@@ -372,7 +372,7 @@ static lv_obj_t *lbt(lv_obj_t *p, const lv_font_t *f, int role, int x, int y, in
     lv_label_set_text(l, t);
     return l;
 }
-/* attente : trois points qui respirent, a la couleur du theme. L'animation n'existe que quand ils sont visibles. */
+/* waiting: three breathing dots, in the colour of the theme. The animation only exists while they are visible. */
 static lv_obj_t *loader_build(lv_obj_t *p, int y)
 {
     lv_obj_t *o = obj(p, SW / 2 - 33, y, 66, 14);
@@ -401,16 +401,16 @@ static void loader_show(lv_obj_t *o, int on)
     }
     if (on) lv_obj_clear_flag(o, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
 }
-/* icone/texte centre dans (x,y,w,h) */
+/* icon/text centred in (x,y,w,h) */
 static lv_obj_t *ico(lv_obj_t *p, const char *s, const lv_font_t *f, int role, int x, int y, int w, int h)
 {
     lv_obj_t *l = lbl(p, f, role, x, y + (h - lv_font_get_line_height(f)) / 2, w, CENTER);
     lv_label_set_text(l, s);
     return l;
 }
-/* ---- glissements. LVGL envoie CLICKED au relachement meme si le doigt a glisse de cote, et prend un doigt encore pose apres un
- * changement d'ecran pour un nouvel appui (donc un nouveau geste, ou un clic sur ce qui se trouve dessous). */
-#define TAP_SLOP 32                 /* au-dela (4 mm), ce n'est plus un toucher */
+/* ---- swipes. LVGL sends CLICKED on release even if the finger slid sideways, and takes a finger still down after a
+ * screen change for a new press (so a new gesture, or a click on what is underneath). */
+#define TAP_SLOP 32                 /* beyond this (4 mm), it is no longer a touch */
 #define SWIPE_GUARD_MS 300
 static lv_point_t sw_p0;
 static int sw_moved;
@@ -419,20 +419,20 @@ static void swipe_track_cb(lv_event_t *e)
 {
     lv_event_code_t c = lv_event_get_code(e);
     lv_indev_t *d = lv_indev_active();
-    if (!d || (c != LV_EVENT_PRESSED && c != LV_EVENT_LONG_PRESSED && c != LV_EVENT_RELEASED)) return;      /* PRESSING n'est pas transmis ici */
+    if (!d || (c != LV_EVENT_PRESSED && c != LV_EVENT_LONG_PRESSED && c != LV_EVENT_RELEASED)) return;      /* PRESSING is not forwarded here */
     lv_point_t p;
     lv_indev_get_point(d, &p);
     if (c == LV_EVENT_PRESSED) { sw_p0 = p; sw_moved = 0; }
     else if (LV_ABS(p.x - sw_p0.x) > TAP_SLOP || LV_ABS(p.y - sw_p0.y) > TAP_SLOP) sw_moved = 1;
 }
-/* un geste = une seule action : plus rien jusqu'au relachement, et un rebond du contact est ignore (touch_drain) */
+/* one gesture = a single action: nothing more until the release, and a bounce of the contact is ignored (touch_drain) */
 static void swipe_lock(void)
 {
     lv_indev_wait_release(lv_indev_active());
     sw_nav_t = lv_tick_get() | 1;
 }
 int ui_swipe_guard(void) { return sw_nav_t && lv_tick_elaps(sw_nav_t) < SWIPE_GUARD_MS; }
-/* zone tactile (fond optionnel) */
+/* touch area (optional background) */
 static lv_obj_t *tap(lv_obj_t *p, int x, int y, int w, int h, int fill, int r, int id)
 {
     lv_obj_t *o = obj(p, x, y, w, h);
@@ -460,7 +460,7 @@ static lv_obj_t *mk_slider(lv_obj_t *p, int x, int y, int w, int h, int knob)
         lv_obj_set_style_pad_all(s, 6, LV_PART_KNOB);
     } else lv_obj_set_style_bg_opa(s, LV_OPA_TRANSP, LV_PART_KNOB);
     lv_obj_set_ext_click_area(s, 22);
-    lv_obj_clear_flag(s, LV_OBJ_FLAG_GESTURE_BUBBLE);            /* tirer le curseur vers la droite n'est pas un « retour » */
+    lv_obj_clear_flag(s, LV_OBJ_FLAG_GESTURE_BUBBLE);            /* pulling the slider to the right is not a "back" */
     return s;
 }
 static lv_obj_t *new_screen(void)
@@ -473,10 +473,10 @@ static lv_obj_t *new_screen(void)
     return s;
 }
 
-/* coins arrondis des pochettes : 4 masques A8 (alpha = exterieur du quart de cercle) recolores a la couleur du fond */
+/* rounded corners of the covers: 4 A8 masks (alpha = outside of the quarter circle) recoloured with the background colour */
 typedef struct { lv_image_dsc_t d[4]; uint8_t *buf[4]; int r; } cmask_t;
 static cmask_t cm_np, cm_head, cm_mini, cm_th, cm_tile;
-#define CSET_MAX 92                                 /* 7 listes de 8 lignes, 12 tuiles, 3 grandes pochettes, 4 logos Radio */
+#define CSET_MAX 92                                 /* 7 lists of 8 lines, 12 tiles, 3 large covers, 4 Radio logos */
 static struct { lv_obj_t *o[4]; int bg; } cset[CSET_MAX];
 static int ncset;
 static void cmask_make(cmask_t *c, int r)
@@ -511,9 +511,9 @@ static const lv_image_dsc_t *icon_dsc(int k)
     }
     return &d[k];
 }
-static lv_obj_t *sec_ic[16];             /* icones des titres des Reglages : a reteinter avec le theme */
+static lv_obj_t *sec_ic[16];             /* icons of the Settings titles: to be tinted again with the theme */
 static int nsec_ic;
-/* titres des Reglages et de l'accueil Radio : pastille d'accent avec icone, puis un filet. */
+/* titles of the Settings and of the Radio home: accent pill with an icon, then a thin line. */
 #define SEC_H 48
 #define PILL_H 30
 enum { SI_GLOBE, SI_WIFI, SI_SUN, SI_HEAD, SI_BOOKS, SI_POWER, SI_GEAR, SI_BATT, SI_DEVICE, SI_FLASK, SI_CHIP,
@@ -521,7 +521,7 @@ enum { SI_GLOBE, SI_WIFI, SI_SUN, SI_HEAD, SI_BOOKS, SI_POWER, SI_GEAR, SI_BATT,
        SI_BT, SI_THEME, SI_CAP, SI_SORT, SI_USER, SI_RADIO, SI_WAIT, SI_PICTURE, SI_TRASH, SI_FOLDER, SI_RESUME, SI_MOON,
        SI_WIFIOFF, SI_CLOCK, SI_REFRESH, SI_INFO, SI_BOLT, SI_SHEET, SI_GAUGE, SI_UPLOAD, SI_UTURN, SI_EYE, SI_LANG };
 _Static_assert(SI_LANG < SICON_N, "icons.h a regenerer");
-static lv_obj_t *acc_ic[48];             /* icones a la couleur d'accent (lignes et choix des Reglages) */
+static lv_obj_t *acc_ic[48];             /* icons in the accent colour (lines and choices of the Settings) */
 static int nacc_ic;
 static const lv_image_dsc_t *sicon_dsc(int k)
 {
@@ -559,7 +559,7 @@ static void set_section(lv_obj_t *p, int y, int icon, const char *t)
     if (nsec_ic < (int)(sizeof sec_ic / sizeof *sec_ic)) sec_ic[nsec_ic++] = im;
     lbt(c, f16, T_ON, 34, (PILL_H - lv_font_get_line_height(f16)) / 2, sz.x + 4, LEFT, t);
 }
-static lv_obj_t *rad_bar, *rad_globe;     /* barre « Explorer » de l'accueil Radio : suit la couleur d'accent */
+static lv_obj_t *rad_bar, *rad_globe;     /* "Explore" bar of the Radio home: follows the accent colour */
 static void corners_recolor(void)
 {
     const hb_theme_t *t = theme_cur();
@@ -577,7 +577,7 @@ static void corners_recolor(void)
         lv_obj_set_style_image_recolor(rad_globe, lv_color_hex(t->accent), 0);
     }
 }
-/* superpose les 4 coins sur le rectangle (x,y,w,h) de p ; bg = role du fond derriere la pochette */
+/* lays the 4 corners over the rectangle (x,y,w,h) of p; bg = role of the background behind the cover */
 static void add_corners(lv_obj_t *p, int x, int y, int w, int h, cmask_t *c, int bg)
 {
     int r = c->r;
@@ -590,23 +590,23 @@ static void add_corners(lv_obj_t *p, int x, int y, int w, int h, cmask_t *c, int
     }
     cset[ncset++].bg = bg;
 }
-/* l'icone Lecture est visuellement trop a gauche dans son cercle : decalage optique */
+/* the Play icon looks too far left in its circle: optical shift */
 static void play_icon(lv_obj_t *l, int playing, int shift)
 {
     set_txt(l, playing ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
     lv_obj_set_style_translate_x(l, playing ? 0 : shift, 0);
 }
-/* bouton a bascule (aleatoire/repetition) : actif = fond de l'etat "appuye" conserve + icone d'accent */
+/* toggle button (shuffle/repeat): active = background of the "pressed" state kept + accent icon */
 static void set_toggle(lv_obj_t *b, lv_obj_t *l, int on)
 {
     if (on) theme_fill(b, F_SFHI, 0); else theme_unfill(b, 0);
     theme_text(l, on ? T_ACC : T_TX2);
 }
 
-/* ====================================================================== listes virtualisees */
+/* ====================================================================== virtualized lists */
 static void box_scale(const uint16_t *s, int sw, uint16_t *d, int dw);
-/* mise en page d'une ligne : [0]=titre [1]=sous-titre [2]=duree [3]=filet [4]=▶ [5]=+ [6]=··· [7]=fond de miniature [8]=miniature ;
- * th = cote de la miniature (0 : aucune), mode = RZ_* (zone droite) */
+/* layout of a line: [0]=title [1]=subtitle [2]=duration [3]=thin line [4]=▶ [5]=+ [6]=··· [7]=thumbnail background [8]=thumbnail;
+ * th = side of the thumbnail (0: none), mode = RZ_* (right area) */
 static void row_layout(vlist_t *v, lv_obj_t *r, int th, int mode)
 {
     lv_obj_t *c4 = lv_obj_get_child(r, 4), *c5 = lv_obj_get_child(r, 5), *c6 = lv_obj_get_child(r, 6);
@@ -631,7 +631,7 @@ static void row_layout(vlist_t *v, lv_obj_t *r, int th, int mode)
     lv_obj_set_pos(sep, tx, rh - 1);
     lv_obj_set_width(sep, SW - 12 - tx - rp);
 }
-/* miniature de la ligne : fond uni tant que la pochette n'est pas lue/decodee */
+/* thumbnail of the line: plain background until the cover is read/decoded */
 static void row_thumb(vlist_t *v, int slot, lv_obj_t *r, int th, const char *p, const char *al, const char *ar)
 {
     lv_obj_t *ph = lv_obj_get_child(r, 7), *im = lv_obj_get_child(r, 8);
@@ -644,7 +644,7 @@ static void row_thumb(vlist_t *v, int slot, lv_obj_t *r, int th, const char *p, 
     }
     lv_obj_set_pos(ph, 12, y); lv_obj_set_size(ph, th, th); lv_obj_clear_flag(ph, LV_OBJ_FLAG_HIDDEN);
     lv_obj_set_pos(im, 12, y);
-    if (!strncmp(p, "icon:", 5)) {                                /* icone du menu : A8 teintee par la couleur d'accent du theme */
+    if (!strncmp(p, "icon:", 5)) {                                /* icon of the menu: A8 tinted with the accent colour of the theme */
         int k = atoi(p + 5);
         if (k < 0 || k >= ICON_N) { lv_obj_add_flag(im, LV_OBJ_FLAG_HIDDEN); return; }
         lv_image_set_src(im, icon_dsc(k));
@@ -654,7 +654,7 @@ static void row_thumb(vlist_t *v, int slot, lv_obj_t *r, int th, const char *p, 
         lv_obj_clear_flag(im, LV_OBJ_FLAG_HIDDEN);
         return;
     }
-    lv_obj_set_style_image_recolor_opa(im, LV_OPA_TRANSP, 0);     /* pochette : pas de teinte (la ligne a pu servir a une icone) */
+    lv_obj_set_style_image_recolor_opa(im, LV_OPA_TRANSP, 0);     /* cover: no tint (the line may have been used for an icon) */
     uint16_t big[TH_PX * TH_PX];
     int rc = !strncmp(p, "radio:", 6) ? logo_thumb(atoi(p + 6), big) : !strncmp(p, "http", 4) || !strncmp(p, "nv:", 3) ? jm_thumb(p, big) : !p[0] ? -1 : cover_thumb(p, al, ar, big);
     if (rc != 1) { lv_obj_add_flag(im, LV_OBJ_FLAG_HIDDEN); return; }
@@ -712,7 +712,7 @@ static void row_click_cb(lv_event_t *e)
     for (int k = 0; k < POOL; k++)
         if (v->row[k] == r) { if (v->idx[k] >= 0 && v->idx[k] < v->n) v->click(v, v->idx[k]); return; }
 }
-static int row_find(vlist_t *v, lv_obj_t *o)             /* indice de ligne contenant l'objet o (3 niveaux au plus) */
+static int row_find(vlist_t *v, lv_obj_t *o)             /* index of the line that contains the object o (3 levels at most) */
 {
     for (int up = 0; up < 4 && o; up++, o = lv_obj_get_parent(o))
         for (int k = 0; k < POOL; k++)
@@ -735,9 +735,9 @@ static void row_hold_cb(lv_event_t *e)
     if (i >= 0 && v->act) { v->held = 1; v->act(v, i, RA_HOLD); }
 }
 static void row_press_cb(lv_event_t *e) { ((vlist_t *)lv_event_get_user_data(e))->held = 0; }
-/* bouton rond « en anneau » 48x48 (design B : ▶ et + des listes, + / ··· des en-tetes) ; renvoie la zone tactile */
-/* ---- icones dessinees (traits arrondis, couleur de role) : memes formes que le design, independantes de la police.
- * Chaque icone tient dans une boite 24x24 ; « \001X » dans un libelle designe l'icone X (voir IC_*). */
+/* round "ring" button 48x48 (design B: ▶ and + of the lists, + / ··· of the headers); returns the touch area */
+/* ---- drawn icons (rounded strokes, role colour): same shapes as the design, independent of the font.
+ * Each icon fits in a 24x24 box; "\001X" in a label designates icon X (see IC_*). */
 #define IC_UP   "\001U"
 #define IC_DN   "\001D"
 #define IC_RM   "\001X"
@@ -776,7 +776,7 @@ static lv_obj_t *icon_at(lv_obj_t *p, char kind, int cx, int cy, int role)
     static const pt_t e1[] = {{5, 7}, {19, 7}}, e2[] = {{5, 12}, {19, 12}}, e3[] = {{5, 17}, {19, 17}};
     lv_obj_t *b = obj(p, cx - 12, cy - 12, 24, 24);
     switch (kind) {
-    case 'P': ico(b, LV_SYMBOL_PLAY, S14, role, 0, 0, 24, 24); break;           /* triangle plein : glyphe du jeu de symboles */
+    case 'P': ico(b, LV_SYMBOL_PLAY, S14, role, 0, 0, 24, 24); break;           /* solid triangle: glyph of the symbol set */
     case 'N': ico(b, LV_SYMBOL_PLAY, S14, role, -3, 0, 24, 24); poly(b, bar, 2, 3, role); break;
     case 'U': poly(b, up, 3, 3, role); break;
     case 'D': poly(b, dn, 3, 3, role); break;
@@ -786,7 +786,7 @@ static lv_obj_t *icon_at(lv_obj_t *p, char kind, int cx, int cy, int role)
     }
     return b;
 }
-/* trois points (le glyphe « ··· » de la police perd le point central) */
+/* three dots (the "···" glyph of the font loses the middle dot) */
 static void dots3(lv_obj_t *p, int w, int h, int role)
 {
     for (int k = 0; k < 3; k++) fbox(p, w / 2 - 2 + (k - 1) * 9 - 0, h / 2 - 2, 5, 5, role, LV_RADIUS_CIRCLE);
@@ -794,7 +794,7 @@ static void dots3(lv_obj_t *p, int w, int h, int role)
 static lv_obj_t *ring_btn(lv_obj_t *p, int x, int y, const char *sym, const lv_font_t *f, lv_event_cb_t cb, void *ud)
 {
     lv_obj_t *c = obj(p, x, y, 48, 48);
-    fbox(c, 1, 1, 46, 46, F_SEP, LV_RADIUS_CIRCLE);                 /* anneau fin, discret (design) */
+    fbox(c, 1, 1, 46, 46, F_SEP, LV_RADIUS_CIRCLE);                 /* thin, discreet ring (design) */
     lv_obj_t *in = fbox(c, 3, 3, 42, 42, F_BG, LV_RADIUS_CIRCLE);
     lv_obj_add_flag(in, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLL_CHAIN_VER);
     theme_pressed(in, F_SFHI);
@@ -805,14 +805,14 @@ static lv_obj_t *ring_btn(lv_obj_t *p, int x, int y, const char *sym, const lv_f
     lv_obj_add_event_cb(in, cb, LV_EVENT_CLICKED, ud);
     return in;
 }
-/* ligne : [0]=titre, [1]=sous-titre, [2]=duree, [3]=filet, [4]=▶, [5]=+, [6]=··· */
+/* line: [0]=title, [1]=subtitle, [2]=duration, [3]=thin line, [4]=▶, [5]=+, [6]=··· */
 static void row_set(lv_obj_t *r, const char *a, const char *b, const char *c, int playing)
 {
     lv_obj_t *t = lv_obj_get_child(r, 0);
     set_txt(t, a);
     theme_text(t, playing ? T_ACC : T_TX);
     set_txt(lv_obj_get_child(r, 1), b);
-    int ty = b[0] ? 6 : 18;                                 /* sans sous-titre : titre au milieu de la ligne */
+    int ty = b[0] ? 6 : 18;                                 /* without a subtitle: title in the middle of the line */
     if (lv_obj_get_style_y(t, 0) != ty) lv_obj_set_y(t, ty);
     set_txt(lv_obj_get_child(r, 2), c);
 }
@@ -831,7 +831,7 @@ static lv_obj_t *row_create(vlist_t *v, lv_obj_t *parent)
     lv_obj_t *b;
     b = ring_btn(r, 244, 4, IC_PLAY, f13, rz_cb, v); lv_obj_set_user_data(b, (void *)(intptr_t)RA_PLAY);
     b = ring_btn(r, 300, 4, IC_ADD, f24, rz_cb, v); lv_obj_set_user_data(b, (void *)(intptr_t)RA_PLUS);
-    b = obj(r, 296, 4, 56, 48);                                  /* « ··· » : ouvre la modification de la file */
+    b = obj(r, 296, 4, 56, 48);                                  /* "···": opens the editing of the queue */
     lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLL_CHAIN_VER);
     theme_pressed(b, F_SFHI);
     lv_obj_set_style_radius(b, 24, 0);
@@ -841,12 +841,12 @@ static lv_obj_t *row_create(vlist_t *v, lv_obj_t *parent)
     lv_obj_add_flag(lv_obj_get_child(r, 4), LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(lv_obj_get_child(r, 5), LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(lv_obj_get_child(r, 6), LV_OBJ_FLAG_HIDDEN);
-    fbox(r, 12, 6, 40, 40, F_SFHI, 3);                          /* [7] fond de miniature */
+    fbox(r, 12, 6, 40, 40, F_SFHI, 3);                          /* [7] thumbnail background */
     lv_obj_add_flag(lv_obj_get_child(r, 7), LV_OBJ_FLAG_HIDDEN);
-    lv_obj_t *im = lv_image_create(r);                           /* [8] miniature */
+    lv_obj_t *im = lv_image_create(r);                           /* [8] thumbnail */
     lv_obj_add_flag(im, LV_OBJ_FLAG_HIDDEN);
     lv_obj_clear_flag(im, LV_OBJ_FLAG_CLICKABLE);
-    add_corners(r, 12, 6, 40, 40, &cm_th, F_BG);                 /* [9..12] coins arrondis */
+    add_corners(r, 12, 6, 40, 40, &cm_th, F_BG);                 /* [9..12] rounded corners */
     for (int k = 9; k < 13; k++) lv_obj_add_flag(lv_obj_get_child(r, k), LV_OBJ_FLAG_HIDDEN);
     return r;
 }
@@ -869,12 +869,12 @@ static void vl_build(vlist_t *v, lv_obj_t *parent, int y, int h, void (*fill)(vl
     lv_obj_add_event_cb(l, vl_scroll_cb, LV_EVENT_SCROLL, v);
 }
 
-/* ====================================================================== modele bibliotheque */
-static int *hist_idx, hist_n;           /* « Joues recemment » : pistes resolues (rafraichi a l'ouverture) */
-static pl_info_t *pls; static int npl;  /* playlists M3U du dossier Playlists */
-static int *pl_idx, pl_n;               /* pistes de la playlist ouverte */
-static lib_t *pl_lib;                   /* leur bibliotheque (partielle si la playlist a des titres de serveurs) */
-static lib_t *col_lib;                  /* bibliotheque des indices rendus par lib_collect */
+/* ====================================================================== library model */
+static int *hist_idx, hist_n;           /* "Recently played": resolved tracks (refreshed when opened) */
+static pl_info_t *pls; static int npl;  /* M3U playlists of the Playlists folder */
+static int *pl_idx, pl_n;               /* tracks of the open playlist */
+static lib_t *pl_lib;                   /* their library (partial if the playlist has server tracks) */
+static lib_t *col_lib;                  /* library of the indexes returned by lib_collect */
 static const char *const ROOT_NAME[R_N] = {N_("Artistes"), N_("Albums"), N_("Genres"), N_("Titres"), N_("Playlists"), N_("Ajoutés récemment"), N_("Joués récemment"), N_("Dossiers"), "Jamendo", "Audius", N_("Réseau"), "Navidrome"};
 static const char *const ROOT_DESC[R_N] = {N_("Par artiste de l'album"), N_("Par titre d'album"), N_("Par genre musical"), N_("Tous les titres, A–Z"),
                                             N_("Fichiers .m3u de la carte"), N_("Les 200 derniers fichiers"), N_("Les 50 derniers titres écoutés"), N_("Arborescence de la carte"), N_("Musique libre en ligne"), N_("Musique indépendante en ligne"), N_("Serveurs DLNA du Wi-Fi"), N_("Ton serveur de musique")};
@@ -886,7 +886,7 @@ static void data_free(void)
     if (pl_lib) { lib_unref(pl_lib); pl_lib = NULL; }
     fav_stale = 1;
 }
-/* contenu d'une playlist : pistes de la carte, et titres de serveurs avec leur copie telechargee si elle existe */
+/* content of a playlist: tracks of the card, and server tracks with their downloaded copy if it exists */
 static void pl_open(const char *path)
 {
     free(pl_idx); pl_idx = NULL; pl_n = 0;
@@ -967,7 +967,7 @@ static int model_count(const model_t *m)
     return 0;
 }
 static lib_t *mlib(const model_t *m) { return m->kind == M_PLAYLIST && pl_lib ? pl_lib : lib; }
-/* un titre de serveur range dans une playlist est aussi telecharge : il reste lisible hors de la maison */
+/* a server track put into a playlist is downloaded too: it stays playable away from home */
 static int pl_fetch(const lib_t *l, const int *idx, int n)
 {
     int *a = malloc(sizeof(int) * (size_t)(n + 1)), k = 0;
@@ -977,7 +977,7 @@ static int pl_fetch(const lib_t *l, const int *idx, int n)
     free(a);
     return r;
 }
-/* modeles de pistes : tableau d'indices, *n pistes, *off lignes non-pistes en tete (sous-dossiers) */
+/* track models: array of indexes, *n tracks, *off non-track lines at the top (subfolders) */
 static const int *track_list(const model_t *m, int *n, int *off)
 {
     *off = 0; *n = 0;
@@ -1000,7 +1000,7 @@ static const track_t *track_of(const model_t *m, int i)
     if (!l || i < off || i - off >= n) return NULL;
     return &mlib(m)->tr[l[i - off]];
 }
-/* A–Z : modeles tries par un nom */
+/* A–Z: models sorted by a name */
 static int model_az(const model_t *m)
 {
     return m->kind == M_ARTISTS || m->kind == M_ALBUMS || m->kind == M_GENRES || m->kind == M_TRACKS_ALL || m->kind == M_PLAYLISTS;
@@ -1019,7 +1019,7 @@ static const char *az_name(const model_t *m, int i)
 static void alb_row(char *a, size_t na, char *b, size_t nb, char *c, size_t nc, uint32_t name, uint32_t artist, int nt, int year, int own)
 {
     snprintf(a, na, "%s", *LS(lib, name) ? LS(lib, name) : tr("(sans album)"));
-    if (own) {                                       /* page d'un artiste (design B2) : « 1998 · 10 pistes » */
+    if (own) {                                       /* page of an artist (design B2): "1998 · 10 tracks" */
         if (year) snprintf(b, nb, "%d · %s", year, trc(nt, "%d piste", "%d pistes")); else snprintf(b, nb, "%s", trc(nt, "%d piste", "%d pistes"));
     } else if (year) snprintf(b, nb, "%s · %d", nm(LS(lib, artist)), year); else snprintf(b, nb, "%s", nm(LS(lib, artist)));
     snprintf(c, nc, "%d", nt);
@@ -1086,7 +1086,7 @@ static void lib_fill(vlist_t *v, int slot, int i)
         else snprintf(b, sizeof b, "%s", nm(LS(tl, t->artist)));
         if (t->dur_ms) fmt_dur(c, sizeof c, t->dur_ms);
         playing = cur.path[0] && !strcmp(cur.path, LS(tl, t->path));
-        if (net_title(LS(tl, t->path)) && !reach_state(LS(tl, t->path))) {          /* serveur absent : grise, saute a la lecture */
+        if (net_title(LS(tl, t->path)) && !reach_state(LS(tl, t->path))) {          /* server missing: greyed out, skipped by playback */
             snprintf(b, sizeof b, tr("%s · hors ligne"), nm(LS(tl, t->artist)));
             dim = 1;
         }
@@ -1163,7 +1163,7 @@ static void lib_click(vlist_t *v, int i)
     }
 }
 
-/* ====================================================================== file « A suivre » */
+/* ====================================================================== "Up next" queue */
 static void queue_sync(int force)
 {
     unsigned r = audio_queue_rev();
@@ -1247,15 +1247,15 @@ static void q_refresh(int reset_scroll)
     vl_reset(&vq, n, reset_scroll ? 0 : lv_obj_get_scroll_y(vq.obj));
 }
 
-/* ====================================================================== jalon 3 : actions, feuille d'actions, playlists */
+/* ====================================================================== milestone 3: actions, action sheet, playlists */
 enum { S_PLAY = 1, S_NEXT, S_END, S_TOPL, S_UP, S_DN, S_RM, S_EDIT, S_REN, S_DEL, S_DELOK, S_SAVEQ, S_CLEARQ, S_WF_CONN, S_WF_FORGET, S_WF_FORGETOK, S_BT_CONN, S_BT_DISC, S_BT_FORGET, S_BT_FORGETOK, S_PWROFF, S_REBOOT, S_FW_GO, S_HIBY_GO, S_R_PLAY, S_R_UP, S_R_DN, S_R_PIN, S_R_UNPIN, S_L_PLAY, S_L_ADD, S_L_DEL, S_T15, S_T30, S_T45, S_T60, S_TOFF, S_JM_DL, S_JA_PLAY, S_JA_NEXT, S_JA_END, S_JA_DL, S_JM_DLSTOP, S_Q_MAX, S_Q_HIGH, S_Q_ECO, S_CC_CLEAR, S_BC_0, S_BC_1, S_BC_2, S_BC_3, S_BC_4, S_BC_5, S_SORT0, S_SORT1, S_SORT2, S_SORT3, S_SORT4, S_SORT5, S_TH_BLANK, S_TH_DUP, S_TH_DROP, S_TH_DELOK, S_JA_PL, S_PLRM, S_LINE_GO, S_COAX_GO };
 enum { NM_NEW, NM_RENAME, NM_DLDIR, NM_THEME, NM_NVURL, NM_NVUSER, NM_NVPASS, NM_JMKEY };
 static void thm_sheet_act(int id);
 static void ted_set_name(const char *s);
 static void ted_cancel(void);
-typedef struct { const char *icon, *label; int id, danger, off; } gc_t;      /* case de la feuille : icone, libelle, action */
+typedef struct { const char *icon, *label; int id, danger, off; } gc_t;      /* cell of the sheet: icon, label, action */
 
-/* cible de l'action en cours : jeu de pistes (indices dans cx.lib), playlist visee */
+/* target of the current action: set of tracks (indexes in cx.lib), target playlist */
 static struct { lib_t *lib; int *idx, n; char name[96], plpath[320]; } cx;
 static void cx_clear(void)
 {
@@ -1263,7 +1263,7 @@ static void cx_clear(void)
     if (cx.lib) { lib_unref(cx.lib); cx.lib = NULL; }
     cx.plpath[0] = 0; cx.name[0] = 0;
 }
-static void cx_set(lib_t *l, int *idx, int n, const char *name)      /* prend la possession de idx */
+static void cx_set(lib_t *l, int *idx, int n, const char *name)      /* takes ownership of idx */
 {
     cx_clear();
     cx.lib = l;
@@ -1305,7 +1305,7 @@ static void toast_n(int how, int n)
              : trc(n, "%d titre ajouté à la file", "%d titres ajoutés à la file"));
 }
 
-#if __has_include("codec_logos.h")                 /* logos officiels : marques, absents du depot public */
+#if __has_include("codec_logos.h")                 /* official logos: trademarks, not in the public repository */
 #include "codec_logos.h"
 #define N_LOGO ((int)(sizeof CODEC_LOGO / sizeof CODEC_LOGO[0]))
 static const lv_image_dsc_t *logo_dsc(int k)
@@ -1325,7 +1325,7 @@ static const lv_image_dsc_t *logo_dsc(int k)
 static const lv_image_dsc_t *logo_dsc(int k) { (void)k; return NULL; }
 #endif
 
-/* ---- cases de la feuille d'actions : 6 gros boutons (3 x 2), icone au-dessus du libelle (design B4) */
+/* ---- cells of the action sheet: 6 large buttons (3 x 2), icon above the label (design B4) */
 typedef struct { lv_obj_t *b, *ic, *ib, *lb; int id; } cell_t;
 static void cells_build(lv_obj_t *p, int y, cell_t *c, lv_event_cb_t cb)
 {
@@ -1352,7 +1352,7 @@ static void cells_set(cell_t *c, const gc_t *it, int n)
         int role = it[k].off ? T_TX2 : it[k].danger ? T_ERR : T_TX;
         lv_obj_clean(c[k].ib);
         theme_text(c[k].ic, role); theme_text(c[k].lb, role);
-        /* icone {2, 'A' + codec, '*' si choisi} : case de codec, logo ou nom centre, contour d'accent sur le choix */
+        /* icon {2, 'A' + codec, '*' if chosen}: codec cell, logo or name centred, accent outline on the choice */
         int cod = it[k].icon[0] == 2, sel = cod && it[k].icon[2] == '*';
         int ldachq = cod && it[k].icon[1] - 'A' == BTC_LDACHQ;
         const lv_image_dsc_t *logo = cod ? logo_dsc(ldachq ? BTC_LDAC : it[k].icon[1] - 'A') : NULL;
@@ -1378,11 +1378,11 @@ static void cells_set(cell_t *c, const gc_t *it, int n)
     }
 }
 
-/* ---- feuille d'actions modale (calque superieur) : poignee, titre + sous-titre, ✕, cases */
+/* ---- modal action sheet (top layer): handle, title + subtitle, ✕, cells */
 static lv_obj_t *sh_ov, *sh_card, *sh_title, *sh_sub;
 static cell_t sh_c[6];
-static int sh_power;                                             /* la feuille ouverte est le menu d'alimentation */
-static int sh_fw;                                                /* la feuille attend la verification du firmware */
+static int sh_power;                                             /* the open sheet is the power menu */
+static int sh_fw;                                                /* the sheet is waiting for the firmware check */
 static void sheet_act(int id);
 static void sheet_close(void) { if (sh_ov) lv_obj_add_flag(sh_ov, LV_OBJ_FLAG_HIDDEN); }
 static int sheet_up(void) { return sh_ov && !lv_obj_has_flag(sh_ov, LV_OBJ_FLAG_HIDDEN); }
@@ -1395,7 +1395,7 @@ static void sheet_open(const char *title, const char *sub, const gc_t *it, int n
     set_txt(sh_sub, sub);
     cells_set(sh_c, it, n);
     int rows = (n + 2) / 3, h = 64 + rows * 64 + 4;
-    lv_obj_set_size(sh_card, SW, h + 20);                        /* depasse en bas : seuls les coins du haut sont arrondis */
+    lv_obj_set_size(sh_card, SW, h + 20);                        /* overflows at the bottom: only the top corners are rounded */
     lv_obj_set_y(sh_card, SH - SB_H - h);
     lv_obj_clear_flag(sh_ov, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(sh_ov);
@@ -1415,7 +1415,7 @@ static void build_sheet(void)
     lv_obj_add_event_cb(sh_ov, sheet_bg_cb, LV_EVENT_CLICKED, NULL);
     sh_card = fbox(sh_ov, 0, 0, SW, 100, F_SF, 16);
     lv_obj_add_flag(sh_card, LV_OBJ_FLAG_CLICKABLE);
-    fbox(sh_card, SW / 2 - 18, 6, 36, 4, F_SEP, 2);              /* poignee */
+    fbox(sh_card, SW / 2 - 18, 6, 36, 4, F_SEP, 2);              /* handle */
     sh_title = lbl(sh_card, f16, T_TX, 16, 16, SW - 80, LEFT);
     sh_sub = lbl(sh_card, f13, T_TX2, 16, 38, SW - 80, LEFT);
     lv_obj_t *x = tap(sh_card, SW - 52, 10, 44, 44, -1, 22, A_SH0);
@@ -1426,16 +1426,16 @@ static void build_sheet(void)
     lv_obj_add_flag(sh_ov, LV_OBJ_FLAG_HIDDEN);
 }
 
-/* ====================================================================== clavier AZERTY (4 couches, design planche_clavier) */
+/* ====================================================================== AZERTY keyboard (4 layers, design planche_clavier) */
 #define KB_H 192
 #define KB_NK 44
 static lv_obj_t *kb_box, *kb_acc, *kb_k[KB_NK], *kb_l[KB_NK], *kb_bub, *kb_bub_l;
-static int kb_layer, kb_shift;                    /* couche : 0 minuscules, 1 majuscules, 2 chiffres, 3 symboles ; shift : 0 non, 1 une fois, 2 verrouille */
+static int kb_layer, kb_shift;                    /* layer: 0 lower case, 1 upper case, 2 digits, 3 symbols; shift: 0 no, 1 once, 2 locked */
 static char *kb_tgt;
 static int kb_cap;
 static void (*kb_cb)(void), (*kb_enter)(void);
-/* disposition selon la langue : AZERTY (francais), QWERTZ (allemand), QWERTY avec ñ (espagnol), QWERTY sinon ;
- * chinois et japonais : QWERTY, sans saisie d'ideogrammes. La rangee d'accents suit la langue aussi. */
+/* layout by language: AZERTY (French), QWERTZ (German), QWERTY with ñ (Spanish), QWERTY otherwise;
+ * Chinese and Japanese: QWERTY, without ideograph input. The accent row follows the language too. */
 typedef struct { const char *r[2][3], *acc[2]; } kb_lang_t;
 #define KB_QWERTY(acc_lo, acc_up) {{{"qwertyuiop", "asdfghjkl", "zxcvbnm"}, {"QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"}}, {acc_lo, acc_up}}
 static const kb_lang_t KB_LANG[LANG_N] = {
@@ -1452,7 +1452,7 @@ static const char *const KB_SYM[2][3] = {
     {"1234567890", "-/:;()€&@\"", ".,?!'"},
     {"[]{}#%^*+=", "_\\|~<>$£¥·", ".,?!'"},
 };
-/* couche : 0 minuscules, 1 majuscules, 2 chiffres, 3 symboles */
+/* layer: 0 lower case, 1 upper case, 2 digits, 3 symbols */
 static const char *kb_row(int layer, int r) { return layer < 2 ? KB_LANG[i18n_lang()].r[layer][r] : KB_SYM[layer - 2][r]; }
 static const char *kb_accents(void) { return KB_LANG[i18n_lang()].acc[kb_layer == 1]; }
 static int u8split(const char *s, char out[][5], int max)
@@ -1467,7 +1467,7 @@ static int u8split(const char *s, char out[][5], int max)
     }
     return n;
 }
-/* rangee 2 : 9 ou 10 touches, centrees ; rangee 3 : ⌃ (ou #+= / 123), 5 a 7 touches, ⌫ : les deux touches des bords prennent le reste */
+/* row 2: 9 or 10 keys, centred; row 3: ⌃ (or #+= / 123), 5 to 7 keys, ⌫: the two edge keys take the rest */
 static void kb_refresh(void)
 {
     char c[10][5];
@@ -1511,7 +1511,7 @@ static void kb_back(void)
     kb_tgt[l] = 0;
     kb_changed();
 }
-/* indices : 0-9 rangee 1, 10-19 rangee 2, 20 gauche (⌃/#+=/123), 21-26 et 31 rangee 3, 27 ⌫, 28 mode (123/abc), 29 espace, 30 ✓, 34-43 accents */
+/* indexes: 0-9 row 1, 10-19 row 2, 20 left (⌃/#+=/123), 21-26 and 31 row 3, 27 ⌫, 28 mode (123/abc), 29 space, 30 ✓, 34-43 accents */
 static void kb_press(int k)
 {
     char c[10][5];
@@ -1531,7 +1531,7 @@ static void kb_press(int k)
     else if (k >= 34 && k < KB_NK) { u8split(kb_accents(), c, 10); kb_append(c[k - 34]); }
 }
 static void kb_bs_repeat_cb(lv_event_t *e) { (void)e; kb_back(); }
-/* bulle d'apercu au-dessus de la touche appuyee (calque superieur : deborde du clavier) */
+/* preview bubble above the pressed key (top layer: goes beyond the keyboard) */
 static void kb_bub_cb(lv_event_t *e)
 {
     int k = (int)(intptr_t)lv_event_get_user_data(e);
@@ -1577,7 +1577,7 @@ static void build_kb(lv_obj_t *parent)
     theme_text(kb_l[30], T_ON);
     theme_text(kb_l[29], T_TX2);
     theme_text(kb_l[28], T_TX2);
-    kb_acc = obj(kb_box, 0, -48, SW, 48);                         /* rangee d'accents (saisie de noms uniquement) */
+    kb_acc = obj(kb_box, 0, -48, SW, 48);                         /* accent row (typing names only) */
     for (int i = 0; i < 10; i++) kb_key(kb_acc, 34 + i, i * 36, 0, 36, F_SFHI, f20, 1);
     lv_obj_add_flag(kb_acc, LV_OBJ_FLAG_HIDDEN);
     kb_bub = fbox(lv_layer_top(), 0, 0, 48, 56, F_SFHI, 8);
@@ -1586,7 +1586,7 @@ static void build_kb(lv_obj_t *parent)
     kb_layer = kb_shift = 0;
     kb_refresh();
 }
-/* attache le clavier a un ecran (y = haut du clavier, acc = rangee d'accents) */
+/* attaches the keyboard to a screen (y = top of the keyboard, acc = accent row) */
 static void kb_attach(lv_obj_t *scr, int y, int acc, char *tgt, int cap, void (*cb)(void), void (*enter)(void), int shift_once)
 {
     lv_obj_set_parent(kb_box, scr);
@@ -1599,7 +1599,7 @@ static void kb_attach(lv_obj_t *scr, int y, int acc, char *tgt, int cap, void (*
     lv_obj_clear_flag(kb_box, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(kb_box);
 }
-/* zone de texte : fin du texte + curseur, « … » si trop long */
+/* text field: end of the text + cursor, "…" if too long */
 static void field_show(lv_obj_t *l, const char *buf, const char *hint, int caret)
 {
     char b[80];
@@ -1617,17 +1617,17 @@ static void field_show(lv_obj_t *l, const char *buf, const char *hint, int caret
     theme_text(l, T_TX);
 }
 
-/* ====================================================================== playlists : ecran de saisie de nom */
+/* ====================================================================== playlists: name input screen */
 static lv_obj_t *nm_title, *nm_field, *nm_err, *nm_ret;
 static char nm_buf[112];
 static int nm_mode;
-static char nm_path[320];                         /* playlist a renommer */
+static char nm_path[320];                         /* playlist to rename */
 static const char *const SRC_HINT[] = {"192.168.1.10:4533", N_("Identifiant"), N_("Mot de passe"), "client_id"};      /* NM_NVURL... */
 static void nm_changed(void) { field_show(nm_field, nm_buf, nm_mode >= NM_NVURL ? tr(SRC_HINT[nm_mode - NM_NVURL]) : nm_mode == NM_DLDIR ? tr("Dossier sur la carte") : nm_mode == NM_THEME ? tr("Nom du thème") : tr("Nom de la playlist"), 1); set_txt(nm_err, ""); }
 static void pl_after_edit(void);
 static void nm_commit(void)
 {
-    if (nm_mode >= NM_NVURL) {                           /* compte Navidrome, cle Jamendo */
+    if (nm_mode >= NM_NVURL) {                           /* Navidrome account, Jamendo key */
         const char *err = src_commit(nm_mode, nm_buf);
         if (err) set_txt(nm_err, err);
         else go(nm_ret);
@@ -1647,7 +1647,7 @@ static void nm_commit(void)
         return;
     }
     char path[340];
-    if (nm_mode == NM_DLDIR) {                       /* dossier de telechargement : revient aux reglages */
+    if (nm_mode == NM_DLDIR) {                       /* download folder: goes back to the settings */
         app_set_dldir(s);
         char d[64], b[120];
         app_get_dldir(d, sizeof d);
@@ -1671,7 +1671,7 @@ static void nm_commit(void)
     }
     cx_clear();
     go(nm_ret);
-    if (nm_mode == NM_RENAME && nm_ret == scr_lib && stk[depth].kind == M_PLAYLIST) pop();    /* le chemin a change : retour a la liste */
+    if (nm_mode == NM_RENAME && nm_ret == scr_lib && stk[depth].kind == M_PLAYLIST) pop();    /* the path changed: back to the list */
     pl_after_edit();
 }
 static void name_open(int mode, const char *init)
@@ -1692,7 +1692,7 @@ static void build_name(void)
     scr_name = new_screen();
     lv_obj_t *b = tap(scr_name, 8, 34, 100, 44, -1, 22, A_NM_CANCEL);
     ico(b, tr("Annuler"), f16, T_TX2, 0, 0, 100, 44);
-    b = tap(scr_name, SW - 12 - 104, 36, 104, 40, F_ACC, 20, A_NM_OK);        /* pastille comme « Terminé » / « Tout lire » */
+    b = tap(scr_name, SW - 12 - 104, 36, 104, 40, F_ACC, 20, A_NM_OK);        /* pill like "Done" / "Play all" */
     ico(b, "OK", f16, T_ON, 0, 0, 104, 40);
     nm_title = lbl(scr_name, f20, T_TX, 16, 96, SW - 32, LEFT);
     fbox(scr_name, 12, 134, 336, 48, F_SF, 24);
@@ -1700,11 +1700,11 @@ static void build_name(void)
     nm_err = lbl(scr_name, f13, T_ERR, 16, 190, SW - 32, LEFT);
 }
 
-/* ====================================================================== « Modifier la file » / « Modifier la playlist » (design B4) */
+/* ====================================================================== "Edit the queue" / "Edit the playlist" (design B4) */
 static lv_obj_t *scr_edit, *ed_hdr, *ed_ret, *ed_ct, *ed_cs, *ed_menu_c;
 static vlist_t ve;
 static cell_t ed_c[6];
-static int ed_src, ed_sel;                         /* 0 = file « A suivre », 1 = playlist */
+static int ed_src, ed_sel;                         /* 0 = "Up next" queue, 1 = playlist */
 static char ed_pl[320];
 static int ed_count(void) { return ed_src == 0 ? q_count() : pl_n; }
 static const track_t *ed_track(int i, lib_t **l, int *ti)
@@ -1747,7 +1747,7 @@ static void ed_refresh(int keep_scroll)
     int n = ed_count();
     if (ed_sel >= n) ed_sel = n - 1;
     if (ed_sel < 0 && n > 0) ed_sel = 0;
-    int sc = keep_scroll ? lv_obj_get_scroll_y(ve.obj) : 0, vh = 204;       /* hauteur de la liste (non mise en page tant que l'ecran n'est pas affiche) */
+    int sc = keep_scroll ? lv_obj_get_scroll_y(ve.obj) : 0, vh = 204;       /* height of the list (no layout until the screen is shown) */
     if (ed_sel >= 0) {
         if (ed_sel * ve.rh < sc) sc = ed_sel * ve.rh;
         if ((ed_sel + 1) * ve.rh > sc + vh) sc = (ed_sel + 1) * ve.rh - vh;
@@ -1819,7 +1819,7 @@ static void ed_done(void)
     if (ed_src == 1) { pl_after_edit(); }
     go(ed_ret);
 }
-static void ed_menu(void)                          /* en-tete : enregistrer / vider (file seulement) */
+static void ed_menu(void)                          /* header: save / clear (queue only) */
 {
     queue_sync(0);
     if (ed_src != 0 || !q_lib || !q_n) return;
@@ -1846,14 +1846,14 @@ static void build_edit(void)
     cells_build(card, 64, ed_c, edit_cell_cb);
 }
 
-/* ====================================================================== actions de ligne (▶ + ···, appui long) */
+/* ====================================================================== line actions (▶ + ···, long press) */
 static void pl_cur_path(char *out, size_t n)
 {
     out[0] = 0;
     const model_t *m = &stk[depth];
     if (m->kind == M_PLAYLIST && m->arg >= 0 && m->arg < npl) snprintf(out, n, "%s", pls[m->arg].path);
 }
-/* apres une modification de playlist : liste ou contenu ouverts rafraichis, compteurs relus */
+/* after a playlist change: open list or content refreshed, counters read again */
 static void pl_after_edit(void)
 {
     model_t *m = &stk[depth];
@@ -1868,11 +1868,11 @@ static void pl_after_edit(void)
         model_show();
     }
 }
-/* playlist changee par la fenetre : la liste ouverte derriere est relue */
+/* playlist changed by the window: the list open behind is read again */
 static void pl_view_changed(const char *path)
 {
     model_t *m = &stk[depth];
-    if (lv_screen_active() == scr_edit) {                 /* « Modifier la playlist » ouvert sur elle */
+    if (lv_screen_active() == scr_edit) {                 /* "Edit the playlist" open on it */
         if (ed_src == 1 && !strcmp(ed_pl, path)) { pl_open(ed_pl); ed_refresh(1); }
         return;
     }
@@ -1897,7 +1897,7 @@ static int lib_rz(vlist_t *v, int i)
     default: return RZ_PLUS;
     }
 }
-/* pochette d'une ligne de bibliotheque : albums et artistes (52 px), pistes hors page d'album (40 px) */
+/* cover of a library line: albums and artists (52 px), tracks outside an album page (40 px) */
 static int lib_rows_big(int kind) { return kind == M_ARTISTS || kind == M_ALBUMS || kind == M_ALBUMS_OF || kind == M_ALBUMS_GENRE; }
 static int lib_thumb(vlist_t *v, int i, const char **p, const char **al, const char **ar)
 {
@@ -1931,14 +1931,14 @@ static int lib_thumb(vlist_t *v, int i, const char **p, const char **al, const c
     tr_thumb(lib, &lib->tr[ti], p, al, ar);
     return 52;
 }
-/* pistes de la ligne i du modele courant : tableau malloc ; name = libelle, sub = sous-titre de la feuille */
+/* tracks of line i of the current model: malloc'ed array; name = label, sub = subtitle of the sheet */
 static int *lib_collect(int i, int *n, char *name, size_t nn, char *sub, size_t ns)
 {
     const model_t *m = &stk[depth];
     int *a = NULL;
     *n = 0; name[0] = sub[0] = 0;
     if (!lib) return NULL;
-    lib_t *use = mlib(m);                                 /* playlist : sa propre bibliotheque */
+    lib_t *use = mlib(m);                                 /* playlist: its own library */
     lib_ref(use);
     if (col_lib) lib_unref(col_lib);
     col_lib = use;
@@ -1980,7 +1980,7 @@ static int *lib_collect(int i, int *n, char *name, size_t nn, char *sub, size_t 
     }
     return a;
 }
-/* feuille d'une ligne de bibliotheque (appui long) */
+/* sheet of a library line (long press) */
 static void lib_sheet(int i)
 {
     int n; char name[96], sub[96];
@@ -1999,7 +1999,7 @@ static void lib_sheet(int i)
     gc_t it[5] = {{IC_PLAY, tr("Lire"), S_PLAY, 0, 0}, {IC_NEXT, tr("Lire ensuite"), S_NEXT, 0, 0}, {IC_END, tr("En dernier"), S_END, 0, 0}, {IC_ADD, tr("Playlist…"), S_TOPL, 0, 0},
                   {IC_RM, tr("Retirer"), S_PLRM, 1, 0}};
     int nit = 4;
-    if (m->kind == M_PLAYLIST && m->arg < npl) {         /* dans une playlist ouverte : l'en retirer */
+    if (m->kind == M_PLAYLIST && m->arg < npl) {         /* in an open playlist: remove it from there */
         snprintf(cx.plpath, sizeof cx.plpath, "%s", pls[m->arg].path);
         plrm_k = i;
         nit = 5;
@@ -2019,7 +2019,7 @@ static void lib_act(vlist_t *v, int i, int which)
     else { audio_queue_add(col_lib, a, n, 0); toast_n(TN_END, n); }
     free(a);
 }
-/* « Tout lire » : toutes les pistes de la page */
+/* "Play all": all the tracks of the page */
 static int *page_tracks(int *n)
 {
     const model_t *m = &stk[depth];
@@ -2058,7 +2058,7 @@ static void q_act(vlist_t *v, int i, int which)
     (void)v; (void)which;
     ed_open(0, i);
 }
-static void pl_menu(void)                          /* « ··· » d'une playlist ouverte */
+static void pl_menu(void)                          /* "···" of an open playlist */
 {
     const model_t *m = &stk[depth];
     if (m->kind != M_PLAYLIST || !lib || m->arg >= npl) return;
@@ -2079,7 +2079,7 @@ void ui_power_menu(void)
 }
 void ui_power_close(void) { if (sh_power) { sh_power = 0; sheet_close(); } }
 
-/* ---- mise a jour du firmware (r3.upt sur la carte) et retour au lecteur HiBy */
+/* ---- firmware update (r3.upt on the card) and return to the HiBy player */
 #define FW_FILE "/mnt/sd_0/r3.upt"
 #define FW_TITLE tr("Mise à jour du firmware")
 static int fw_power_ok(void) { return !g_bat.valid || g_bat.cap >= 30 || g_bat.usb_online || g_bat.ac_online; }
@@ -2096,7 +2096,7 @@ static void fw_ask(void)
     else if (stat(FW_FILE, &st)) fw_message(tr("Aucun fichier r3.upt sur la carte"));
     else if (!fw_power_ok()) fw_message(tr("Batterie sous 30 % : branchez l'appareil"));
     else {
-        if (!fw_start(FW_FILE)) L("firmware : verification lancee");   /* deja en cours : on attend le meme resultat */
+        if (!fw_start(FW_FILE)) L("firmware : verification lancee");   /* already in progress: wait for the same result */
         gc_t it[1] = {{"↩", tr("Annuler"), 0, 0, 0}};
         sheet_open(FW_TITLE, tr("Vérification de r3.upt…"), it, 1);
         sh_fw = 1;
@@ -2108,7 +2108,7 @@ static void fw_poll(void)
     char ver[40];
     if (!fw_done(&res, ver, sizeof ver)) return;
     L("firmware : verification de %s = %d (%s)", FW_FILE, res, ver);
-    if (!sh_fw || lv_obj_has_flag(sh_ov, LV_OBJ_FLAG_HIDDEN)) return;   /* feuille fermee entre-temps */
+    if (!sh_fw || lv_obj_has_flag(sh_ov, LV_OBJ_FLAG_HIDDEN)) return;   /* sheet closed in the meantime */
     if (res == FW_OK) {
         gc_t it[2] = {{LV_SYMBOL_REFRESH, tr("Redémarrer"), S_FW_GO, 1, 0}, {"↩", tr("Annuler"), 0, 0, 0}};
         sheet_open(FW_TITLE, tr("Fichier vérifié. Ne pas éteindre ensuite."), it, 2);
@@ -2190,12 +2190,12 @@ static void sheet_act(int id)
 }
 
 
-/* ====================================================================== recherche (design B5 : puces Tout / Artistes / Albums / Titres / Radios / Jamendo)
- * Le local repond tout de suite ; l'en ligne (annuaire des radios, Jamendo) part 300 ms apres la derniere touche et
- * s'ajoute en bas de la liste dans l'ordre d'arrivee : les lignes deja affichees ne bougent jamais. */
+/* ====================================================================== search (design B5: chips All / Artists / Albums / Tracks / Radios / Jamendo)
+ * Local results come at once; the online ones (radio directory, Jamendo) leave 300 ms after the last key and
+ * are added at the bottom of the list in order of arrival: the lines already shown never move. */
 enum { SR_ART, SR_ALB, SR_TRK, SR_RAD, SR_RB, SR_JART, SR_JALB, SR_JTRK, SR_WAIT, SR_MSG, SR_SORT, SR_MORE };
-enum { SF_ALL, SF_ART, SF_ALB, SF_TRK, SF_RAD, SF_JAM, SF_AU, SF_NV, SF_N };      /* SF_AU, SF_NV : Audius, Navidrome (jamais dans « Tout ») */
-#define SR_NET_MIN 2                               /* caracteres au moins avant la premiere demande en ligne */
+enum { SF_ALL, SF_ART, SF_ALB, SF_TRK, SF_RAD, SF_JAM, SF_AU, SF_NV, SF_N };      /* SF_AU, SF_NV: Audius, Navidrome (never in "All") */
+#define SR_NET_MIN 2                               /* at least this many characters before the first online request */
 #define SR_NET_MS 300
 #define SR_RAD_MAX 32
 static lv_obj_t *sr_field, *sr_clear, *sr_hint, *sr_nav, *sr_chip[SF_N], *sr_chip_l[SF_N], *sr_chip_end, *sr_load;
@@ -2205,28 +2205,28 @@ static search_t sres;
 static struct { int type, i; } *srr;
 static int nsr, sr_kb_on, sr_depth, sr_filter;
 static lv_timer_t *sr_tmr, *sr_net_tmr;
-static int sr_rad[SR_RAD_MAX], sr_nrad;            /* stations integrees dont le nom (ou le groupe) correspond */
-static rbst_t *sr_rb;                              /* copie des resultats de l'annuaire */
-static int sr_nrb, sr_rb_state, sr_first;          /* sr_first : 1 radios arrivees d'abord, 2 Jamendo d'abord */
+static int sr_rad[SR_RAD_MAX], sr_nrad;            /* built-in stations whose name (or group) matches */
+static rbst_t *sr_rb;                              /* copy of the directory results */
+static int sr_nrb, sr_rb_state, sr_first;          /* sr_first: 1 radios arrived first, 2 Jamendo first */
 static unsigned sr_rb_tok, sr_sig;
-static char sr_net_q[64];                          /* texte pour lequel les demandes en ligne sont parties ("" : aucune) */
-static const int SR_TOP = 134;                     /* haut de la liste de resultats */
+static char sr_net_q[64];                          /* text the online requests were sent for ("": none) */
+static const int SR_TOP = 134;                     /* top of the result list */
 static void jm_push(int kind, int jkind, uint32_t id, const char *tag, const char *title);
 static void jm_track_sheet(const lib_t *l, int i);
 static void jm_album_sheet(uint32_t id, const char *tag, const char *name, const char *sub);
 static void jm_sort_sheet(int kind, const char *what);
 
 static int sr_online(int f) { return f == SF_ALL || f == SF_RAD || f == SF_JAM || f == SF_AU || f == SF_NV; }
-static int sr_page_chip(int f) { return f == SF_JAM || f == SF_AU || f == SF_NV; }          /* une seule source, par pages */
-static int sr_jm_on(void) { return sr_filter != SF_ALL || src_on[SRC_JAM]; }             /* « Tout » sans Jamendo s'il est masque */
+static int sr_page_chip(int f) { return f == SF_JAM || f == SF_AU || f == SF_NV; }          /* a single source, by pages */
+static int sr_jm_on(void) { return sr_filter != SF_ALL || src_on[SRC_JAM]; }             /* "All" without Jamendo if it is hidden */
 static const char *sr_src_name(void) { return sr_filter == SF_NV ? "Navidrome" : sr_filter == SF_AU ? "Audius" : "Jamendo"; }
 static int sr_u8len(const char *s) { int n = 0; for (; *s; s++) if ((*s & 0xC0) != 0x80) n++; return n; }
-static void sr_trim(char *out, size_t n)           /* la requete sans espaces aux bords */
+static void sr_trim(char *out, size_t n)           /* the query without spaces at the ends */
 {
     snprintf(out, n, "%s", sq + strspn(sq, " "));
     for (size_t k = strlen(out); k && out[k - 1] == ' ';) out[--k] = 0;
 }
-static int sr_jk(void) { return sr_filter == SF_AU ? JQ_AU_SEARCH : sr_filter == SF_NV ? JQ_NV_SEARCH : JQ_SEARCH; }      /* page de recherche de la puce courante */
+static int sr_jk(void) { return sr_filter == SF_AU ? JQ_AU_SEARCH : sr_filter == SF_NV ? JQ_NV_SEARCH : JQ_SEARCH; }      /* search page of the current chip */
 static jpage_t *sr_jm(void) { return sr_net_q[0] && sr_jm_on() ? jm_peek(sr_jk(), 0, sr_net_q) : NULL; }
 static int sr_jm_state(void) { jpage_t *p = sr_jm(); return p ? p->state : 0; }
 static int sr_jm_rows(void) { jpage_t *p = sr_jm(); return p && p->state == JS_OK ? p->n + p->nit : 0; }
@@ -2237,7 +2237,7 @@ static void search_reset(void)
     search_free(&sres);
     free(srr); srr = NULL; nsr = 0;
 }
-static void sr_net_stop(void)                      /* abandonne les demandes en cours et oublie les resultats en ligne */
+static void sr_net_stop(void)                      /* gives up the requests in progress and forgets the online results */
 {
     if (sr_rb_busy() && rb_token() == sr_rb_tok) rb_cancel();
     if (sr_jm_busy()) jm_cancel();
@@ -2250,12 +2250,12 @@ static void sr_rb_copy(void)
     sr_rb = malloc(sizeof *sr_rb * RB_FIND_MAX);
     sr_nrb = 0;
     for (int i = 0; sr_rb && sr_nrb < RB_FIND_MAX && rb_get(i, &sr_rb[sr_nrb]); i++) {
-        int dup = 0;                               /* deja dans l'onglet Radio : pas de doublon */
+        int dup = 0;                               /* already in the Radio tab: no duplicate */
         for (int k = 0; k < radio_n() && !dup; k++) dup = !strcasecmp(radio_station(k)->name, sr_rb[sr_nrb].name);
         if (!dup) sr_nrb++;
     }
 }
-static const char *sr_msg(void)                    /* explication quand rien n'est venu de l'en ligne */
+static const char *sr_msg(void)                    /* explanation when nothing came from online */
 {
     if (!sr_net_q[0]) return NULL;
     int f = sr_filter, js = sr_jm_state();
@@ -2271,7 +2271,7 @@ static const char *sr_msg(void)                    /* explication quand rien n'e
     else if (f == SF_JAM) {
         if (js == JS_NOKEY) return tr("Identifiant Jamendo absent");
         bad = jm_bad; off = js == JS_OFFLINE;
-    } else {                                       /* Tout : seulement si toutes les sources ont echoue */
+    } else {                                       /* All: only if all the sources failed */
         bad = rb_bad && (!sr_jm_on() || jm_bad || js == JS_NOKEY);
         off = bad && (sr_rb_state == RB_OFFLINE || js == JS_OFFLINE);
     }
@@ -2303,10 +2303,10 @@ static void sr_chips(void)
         theme_fill(sr_chip[k], on ? F_ACC : F_SF, 0);
         theme_text(sr_chip_l[k], on ? T_ON : T_TX);
     }
-    lv_obj_set_pos(sr_chip_end, x + 6, 0);         /* marge a droite du dernier */
+    lv_obj_set_pos(sr_chip_end, x + 6, 0);         /* margin to the right of the last one */
 }
-/* liste affichee : local, radios integrees, puis l'en ligne dans l'ordre d'arrivee, enfin l'attente ou un message.
- * reset : retour en haut ; sinon la liste ne fait que s'allonger et le defilement reste en place. */
+/* shown list: local, built-in radios, then online in order of arrival, finally the wait or a message.
+ * reset: back to the top; otherwise the list only gets longer and the scroll stays in place. */
 static void sr_rows(int reset)
 {
     int all = sr_filter == SF_ALL;
@@ -2315,7 +2315,7 @@ static void sr_rows(int reset)
     int jn = ok ? jp->n : 0, nart = ok ? jp->nart : 0, nalb = ok ? jp->nit - jp->nart : 0;
     free(srr);
     srr = malloc(sizeof(*srr) * (size_t)(sres.nart + sres.nalb + sres.ntrk + sr_nrad + sr_nrb + nart + nalb + jn + 4));
-    int sortrow = (sr_filter == SF_JAM || sr_filter == SF_AU) && sq[0];        /* première ligne : « Trier par » (jamais dans « Tout ») */
+    int sortrow = (sr_filter == SF_JAM || sr_filter == SF_AU) && sq[0];        /* first line: "Sort by" (never in "All") */
     nsr = 0;
 #define ADD(t, k) do { srr[nsr].type = (t); srr[nsr].i = (k); nsr++; } while (0)
     if (srr) {
@@ -2341,7 +2341,7 @@ static void sr_rows(int reset)
     else if (srr && msg && (sr_filter == SF_RAD || sr_page_chip(sr_filter) || all)) ADD(SR_MSG, 0);
 #undef ADD
     if (reset) vl_reset(&vs, nsr, 0);
-    else {                                          /* meme position : seul le bas change */
+    else {                                          /* same position: only the bottom changes */
         vs.n = nsr;
         lv_obj_set_pos(vs.spacer, 0, nsr > 0 ? nsr * vs.rh - 1 : 0);
         vl_update(&vs, 1);
@@ -2358,7 +2358,7 @@ static void sr_rows(int reset)
         lv_obj_clear_flag(sr_hint, LV_OBJ_FLAG_HIDDEN);
     } else lv_obj_add_flag(sr_hint, LV_OBJ_FLAG_HIDDEN);
 }
-/* demandes en ligne pour le texte saisi ; retry : refait aussi celles qui ont echoue */
+/* online requests for the typed text; retry: also repeats those that failed */
 static void sr_net_go(int retry)
 {
     char q[64];
@@ -2366,8 +2366,8 @@ static void sr_net_go(int retry)
     if (!sr_online(sr_filter) || sr_u8len(q) < SR_NET_MIN || (!retry && !strcmp(sr_net_q, q) && (sr_filter == SF_AU || sr_filter == SF_NV ? jm_peek(sr_jk(), 0, q) != NULL : sr_rb_state != 0))) return;
     sr_net_stop();
     snprintf(sr_net_q, sizeof sr_net_q, "%s", q);
-    if (sr_filter != SF_AU && sr_filter != SF_NV) { /* Audius et Navidrome ont leur propre demande ; l'annuaire des radios et Jamendo partent ensemble */
-        sr_rb_tok = rb_find(q);                     /* chacune renvoie hors ligne sans rien demander si le Wi-Fi est coupe */
+    if (sr_filter != SF_AU && sr_filter != SF_NV) { /* Audius and Navidrome have their own request; the radio directory and Jamendo leave together */
+        sr_rb_tok = rb_find(q);                     /* each one returns offline without requesting anything if Wi-Fi is off */
         sr_rb_state = rb_state();
     }
     if (!sr_jm_on()) { sr_rows(0); return; }
@@ -2390,25 +2390,25 @@ static void sr_run(void)
 }
 static void sr_tmr_cb(lv_timer_t *t) { lv_timer_pause(t); sr_run(); }
 static void sr_net_tmr_cb(lv_timer_t *t) { lv_timer_pause(t); sr_net_go(0); }
-/* un tic de l'interface : l'annuaire ou Jamendo ont repondu */
+/* a tick of the interface: the directory or Jamendo answered */
 static void sr_tick(void)
 {
     static unsigned seen_rev_sr;
-    if (cur.rev != seen_rev_sr) { seen_rev_sr = cur.rev; vl_update(&vs, 1); }      /* la ligne en lecture change de couleur */
+    if (cur.rev != seen_rev_sr) { seen_rev_sr = cur.rev; vl_update(&vs, 1); }      /* the line being played changes colour */
     if (!sr_net_q[0]) return;
     if (sr_rb_state == RB_BUSY) {
-        if (rb_token() != sr_rb_tok) sr_rb_state = RB_ERR;          /* l'onglet Radio a repris l'annuaire */
+        if (rb_token() != sr_rb_tok) sr_rb_state = RB_ERR;          /* the Radio tab took the directory back */
         else if (rb_state() != RB_BUSY) { sr_rb_state = rb_state(); if (sr_rb_state == RB_OK) sr_rb_copy(); }
     }
     jpage_t *p = sr_jm();
-    if (sr_jm_on() && (!p || p->state == JS_LOADING)) p = jm_page(sr_jk(), 0, sr_net_q);    /* page chassee du cache, ou demande abandonnee : on relance */
+    if (sr_jm_on() && (!p || p->state == JS_LOADING)) p = jm_page(sr_jk(), 0, sr_net_q);    /* page dropped from the cache, or request given up: start again */
     unsigned sig = (unsigned)sr_rb_state * 1000003u + (unsigned)sr_nrb * 7919u + (p ? (unsigned)p->state * 1009u + (unsigned)(p->n + p->nit) + (unsigned)p->more * 104729u : 0u);
     if (sig == sr_sig) return;
     sr_sig = sig;
     if (!sr_first) sr_first = sr_nrb ? 1 : sr_jm_rows() ? 2 : 0;
     sr_rows(0);
 }
-static void sr_leave(void)                          /* on quitte l'ecran : plus de trafic pour rien */
+static void sr_leave(void)                          /* the screen is left: no more useless traffic */
 {
     lv_timer_pause(sr_net_tmr);
     if (sr_rb_busy() || sr_jm_busy()) sr_net_stop();
@@ -2420,9 +2420,9 @@ static void sr_changed(void)
     if (sq[0]) lv_obj_clear_flag(sr_clear, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(sr_clear, LV_OBJ_FLAG_HIDDEN);
     char q[64];
     sr_trim(q, sizeof q);
-    if (strcmp(q, sr_net_q)) sr_net_stop();         /* les demandes et resultats d'avant ne valent plus */
+    if (strcmp(q, sr_net_q)) sr_net_stop();         /* the earlier requests and results are no longer valid */
     if (!sq[0]) { lv_timer_pause(sr_tmr); lv_timer_pause(sr_net_tmr); sr_run(); return; }
-    lv_timer_reset(sr_tmr);                         /* debounce : le local part 150 ms apres la derniere touche, l'en ligne 300 ms */
+    lv_timer_reset(sr_tmr);                         /* debounce: local leaves 150 ms after the last key, online 300 ms */
     lv_timer_resume(sr_tmr);
     lv_timer_reset(sr_net_tmr);
     lv_timer_resume(sr_net_tmr);
@@ -2442,7 +2442,7 @@ static void sr_set_kb(int on)
     vl_update(&vs, 1);
     field_show(sr_field, sq, tr("Rechercher"), on);
 }
-static void sr_enter(void)                          /* « ✓ » du clavier : on n'attend plus */
+static void sr_enter(void)                          /* "✓" of the keyboard: no more waiting */
 {
     sr_set_kb(0);
     lv_timer_pause(sr_tmr);
@@ -2456,7 +2456,7 @@ static void search_open(void)
     sr_set_kb(1);
     sr_changed();
     if (!sq[0]) sr_run();
-    lv_obj_update_layout(sr_chip[sr_filter]);           /* puce deja choisie (Audius, Navidrome) : en vue */
+    lv_obj_update_layout(sr_chip[sr_filter]);           /* chip already chosen (Audius, Navidrome): in view */
     lv_obj_scroll_to_view(sr_chip[sr_filter], LV_ANIM_OFF);
 }
 static void sr_fill(vlist_t *v, int slot, int i)
@@ -2524,12 +2524,12 @@ static void sr_fill(vlist_t *v, int slot, int i)
     case SR_MSG: snprintf(a, sizeof a, "%s", sr_msg() ? sr_msg() : ""); dim = 1; break;
     case SR_SORT: snprintf(a, sizeof a, tr("Trier par : %s"), jm_sort_name(sr_jk(), jm_sort_get(sr_jk()))); snprintf(b, sizeof b, tr("Toucher pour changer")); dim = 1; break;
     case SR_MORE: snprintf(a, sizeof a, "%s", jp && jp->more == 2 ? tr("Chargement…") : tr("Voir plus")); break;
-    default: break;                                 /* SR_WAIT : trois points par-dessus */
+    default: break;                                 /* SR_WAIT: three dots on top */
     }
     row_set(v->row[slot], a, b, c, hl);
     if (dim) theme_text(lv_obj_get_child(v->row[slot], 0), T_TX2);
 }
-/* cible d'une ligne de resultat local : pistes (malloc), nom, sous-titre */
+/* target of a local result line: tracks (malloc), name, subtitle */
 static int *sr_collect(int i, int *n, char *name, size_t nn, char *sub, size_t ns)
 {
     int *a = NULL;
@@ -2552,13 +2552,13 @@ static int *sr_collect(int i, int *n, char *name, size_t nn, char *sub, size_t n
     }
     return a;
 }
-static int sr_station(int i)                        /* station de l'application pour une ligne de radio */
+static int sr_station(int i)                        /* station of the application for a radio line */
 {
     if (srr[i].type == SR_RAD) return sr_rad[srr[i].i];
     const rbst_t *s = &sr_rb[srr[i].i];
     return radio_add_external(s->uuid, s->name, s->url, s->codec, s->bitrate, playing_station());
 }
-static void sr_open_jm(int kind, uint32_t id, const char *tag, const char *name)       /* page en ligne ; le retour ramene ici */
+static void sr_open_jm(int kind, uint32_t id, const char *tag, const char *name)       /* online page; going back leads here */
 {
     char t[96];
     snprintf(t, sizeof t, "%s", name);
@@ -2601,19 +2601,19 @@ static void sr_click(vlist_t *v, int i)
     case SR_RAD: case SR_RB: station_play(sr_station(i)); break;
     case SR_JART: case SR_JALB:
         if (jp && jp->it) {
-            const jitem_t x = jp->it[srr[i].type == SR_JART ? srr[i].i : jp->nart + srr[i].i];    /* copie : la page peut etre chassee */
+            const jitem_t x = jp->it[srr[i].type == SR_JART ? srr[i].i : jp->nart + srr[i].i];    /* copy: the page may be dropped */
             if (sr_filter == SF_NV) sr_open_jm(srr[i].type == SR_JART ? JQ_NV_ARTIST : JQ_NV_ALBUM, 0, x.sid, x.name);
             else sr_open_jm(srr[i].type == SR_JART ? JQ_ARTIST : JQ_ALBUM, x.id, "", x.name);
         }
         break;
     case SR_JTRK: if (jp && jp->lib) audio_play_queue(jp->lib, jp->idx, jp->n, srr[i].i); break;
     case SR_MSG: sr_net_go(1); break;
-    case SR_SORT: jm_sort_sheet(sr_jk(), sr_filter == SF_AU ? tr("Recherche Audius") : tr("Recherche Jamendo")); break;     /* pas de tri chez Navidrome */
+    case SR_SORT: jm_sort_sheet(sr_jk(), sr_filter == SF_AU ? tr("Recherche Audius") : tr("Recherche Jamendo")); break;     /* no sorting with Navidrome */
     case SR_MORE: if (jp) { jm_more(sr_jk(), 0, sr_net_q); sr_rows(0); } break;
     default: break;
     }
 }
-static int sr_rz(vlist_t *v, int i) { (void)v; (void)i; return RZ_NONE; }          /* design B5 : lignes sans boutons ; appui long = feuille */
+static int sr_rz(vlist_t *v, int i) { (void)v; (void)i; return RZ_NONE; }          /* design B5: lines without buttons; long press = sheet */
 static int sr_thumb(vlist_t *v, int i, const char **p, const char **al, const char **ar)
 {
     (void)v;
@@ -2627,7 +2627,7 @@ static int sr_thumb(vlist_t *v, int i, const char **p, const char **al, const ch
     case SR_ALB: if (!lib) return 0; ti = lib->alb_tracks[lib->albs[sres.alb[srr[i].i]].t0]; break;
     case SR_TRK: if (!lib) return 0; ti = sres.trk[srr[i].i]; break;
     case SR_RAD: snprintf(tp, sizeof tp, "radio:%d", sr_rad[srr[i].i]); *p = tp; return 40;
-    case SR_RB: *p = ""; return 40;                 /* pas de logo : l'emplacement reste, aligne avec les autres */
+    case SR_RB: *p = ""; return 40;                 /* no logo: the place stays, aligned with the others */
     case SR_JART: case SR_JALB:
         if (!jp || !jp->it) return 0;
         *p = jp->it[srr[i].type == SR_JART ? srr[i].i : jp->nart + srr[i].i].img;
@@ -2664,7 +2664,7 @@ static void sr_act(vlist_t *v, int i, int which)
     if (!a) return;
     if (which == RA_PLAY) { audio_play_queue(lib, a, n, 0); toast_n(TN_PLAY, n); free(a); return; }
     if (which == RA_PLUS) { audio_queue_add(lib, a, n, 0); toast_n(TN_END, n); free(a); return; }
-    cx_set(lib, a, n, name);                        /* appui long : feuille d'actions */
+    cx_set(lib, a, n, name);                        /* long press: action sheet */
     if (n > 1) snprintf(sub + strlen(sub), sizeof sub - strlen(sub), tr(" · %d titres"), n);
     gc_t it[4] = {{IC_PLAY, tr("Lire"), S_PLAY, 0, 0}, {IC_NEXT, tr("Lire ensuite"), S_NEXT, 0, 0}, {IC_END, tr("En dernier"), S_END, 0, 0}, {IC_ADD, tr("Playlist…"), S_TOPL, 0, 0}};
     sheet_open(name, sub, it, 4);
@@ -2673,10 +2673,10 @@ static void sr_chip_cb(lv_event_t *e)
 {
     int f = (int)(intptr_t)lv_event_get_user_data(e);
     int a = f == SF_AU || f == SF_NV ? f : 0, b = sr_filter == SF_AU || sr_filter == SF_NV ? sr_filter : 0;
-    if (a != b) sr_net_stop();                                          /* autre source en ligne : on repart de zero */
+    if (a != b) sr_net_stop();                                          /* another online source: start again from zero */
     sr_filter = f;
     sr_run();
-    sr_net_go(0);                                   /* les filtres locaux ne demandent rien */
+    sr_net_go(0);                                   /* the local filters request nothing */
     lv_obj_update_layout(sr_chip[sr_filter]);
     lv_obj_scroll_to_view(sr_chip[sr_filter], LV_ANIM_ON);
 }
@@ -2690,7 +2690,7 @@ static void build_search(void)
     sr_clear = tap(f, 336 - 52, 0, 52, 48, -1, 24, A_SR_CLEAR);
     icon_at(sr_clear, 'X', 26, 24, T_TX2);
     lv_obj_add_flag(sr_clear, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_t *row = obj(scr_search, 0, 88, SW, 40);        /* les puces defilent de cote : six ne tiennent pas */
+    lv_obj_t *row = obj(scr_search, 0, 88, SW, 40);        /* the chips scroll sideways: six do not fit */
     lv_obj_add_flag(row, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_scroll_dir(row, LV_DIR_HOR);
     lv_obj_set_scrollbar_mode(row, LV_SCROLLBAR_MODE_OFF);
@@ -2708,7 +2708,7 @@ static void build_search(void)
     vs.act = sr_act;
     vs.rz = sr_rz;
     vs.thumb = sr_thumb;
-    sr_load = loader_build(vs.obj, 0);                     /* dans la liste : defile avec elle, juste sous la derniere ligne */
+    sr_load = loader_build(vs.obj, 0);                     /* in the list: scrolls with it, just below the last line */
     sr_hint = lbl(scr_search, f16, T_TX2, 20, SR_TOP + 24, SW - 40, CENTER);
     lv_label_set_long_mode(sr_hint, LV_LABEL_LONG_WRAP);
     lv_obj_set_height(sr_hint, 80);
@@ -2723,7 +2723,7 @@ static void build_search(void)
     sr_chips();
 }
 
-/* ====================================================================== navigation bibliotheque */
+/* ====================================================================== library navigation */
 static lv_obj_t *l_az, *l_az_btn, *l_az_lbl[27];
 static int az_open;
 static void az_close(void) { az_open = 0; lv_obj_add_flag(l_az, LV_OBJ_FLAG_HIDDEN); }
@@ -2737,7 +2737,7 @@ static void az_show(void)
     az_open = 1;
     lv_obj_clear_flag(l_az, LV_OBJ_FLAG_HIDDEN);
 }
-/* premiere entree de rang >= k (liste triee : recherche par dichotomie) */
+/* first entry of rank >= k (sorted list: binary search) */
 static int az_first(const model_t *m, int k)
 {
     int a = 0, b = m->n;
@@ -2747,11 +2747,11 @@ static int az_first(const model_t *m, int k)
     }
     return a < m->n ? a : m->n - 1;
 }
-/* bande alphabetique au bord droit des longues listes triees, comme chez HiBy : on pose le doigt et on glisse, la liste suit */
+/* alphabet strip at the right edge of the long sorted lists, as in HiBy: put the finger down and slide, the list follows */
 #define STR_W 24
-#define STR_PAD 14                  /* decalage des boutons de ligne pour laisser la bande libre */
-#define STR_N 28                    /* #, A..Z, autres ecritures */
-#define STR_MIN 15                  /* entrees : en dessous, la liste se parcourt d'un geste */
+#define STR_PAD 14                  /* shift of the line buttons to leave the strip free */
+#define STR_N 28                    /* #, A..Z, other scripts */
+#define STR_MIN 15                  /* entries: below this, the list is covered in one gesture */
 static lv_obj_t *l_str, *l_str_lb[14], *l_bub, *l_bub_t;
 static int str_k = -1;
 static const char *str_name(int k)
@@ -2789,7 +2789,7 @@ static void str_cb(lv_event_t *e)
 }
 static void str_build(void)
 {
-    static const int8_t K[14] = {0, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27};       /* une lettre sur deux : 276 px pour 28 rangs */
+    static const int8_t K[14] = {0, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27};       /* one letter out of two: 276 px for 28 ranks */
     l_str = obj(scr_lib, SW - STR_W, LIB_TOP1, STR_W, NAV_Y - LIB_TOP1);
     lv_obj_add_flag(l_str, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_clear_flag(l_str, LV_OBJ_FLAG_GESTURE_BUBBLE);
@@ -2827,7 +2827,7 @@ static void az_jump(int k)
     vl_reset(&vl, m->n, sc);
 }
 static const char *plur(int n, const char *one, const char *many) { return n > 1 ? many : one; }
-/* sous-titre de page : « 3 albums · 33 titres » */
+/* page subtitle: "3 albums · 33 tracks" */
 static void page_sub(const model_t *m, char *o, size_t n)
 {
     o[0] = 0;
@@ -2858,9 +2858,9 @@ static void top_refresh(void)
     int jd = jm_has_dlbtn(m), js = jm_has_sort(m);
     int right = pl || jd ? 12 + 104 + 8 + 48 + 8 : pa ? 12 + 104 + 8 : m->kind == M_PLAYLISTS ? 12 + 48 + 8 : az ? 12 + 64 + 8 : 12;
     const char *sn = js ? jm_sort_short(m->arg, jm_sort_get(m->arg)) : "";
-    int sw = js ? (int)lv_text_get_width(sn, strlen(sn), f13, 0) : 0, cw = sw + 24 + 28;       /* pastille de tri : texte + fleche */
+    int sw = js ? (int)lv_text_get_width(sn, strlen(sn), f13, 0) : 0, cw = sw + 24 + 28;       /* sort pill: text + arrow */
     if (js) right = (pa ? 12 + 104 + 8 : 12) + cw + 8;
-    int top = depth ? LIB_TOP1 : LIB_TOP0, by = depth ? 112 : 88;                /* ligne des boutons de droite */
+    int top = depth ? LIB_TOP1 : LIB_TOP0, by = depth ? 112 : 88;                /* line of the right buttons */
     if (depth) {
         char b[400] = "", sub[96];
         for (int i = 0; i <= depth; i++) {
@@ -2871,7 +2871,7 @@ static void top_refresh(void)
         lv_obj_clear_flag(l_crumb_t, LV_OBJ_FLAG_HIDDEN);
         page_sub(m, sub, sizeof sub);
         lv_obj_clear_flag(l_title, LV_OBJ_FLAG_HIDDEN);
-        /* la grande ligne montre le sous-titre (« 63 titres ») : le titre est deja dans le fil d'Ariane */
+        /* the large line shows the subtitle ("63 tracks"): the title is already in the breadcrumb */
         const char *t = sub[0] ? sub : m->title;
         int avail = SW - 12 - right;
         const lv_font_t *f = lv_text_get_width(t, strlen(t), f24, 0) > avail ? f20 : f24;
@@ -2883,7 +2883,7 @@ static void top_refresh(void)
     } else {
         lv_obj_add_flag(l_crumb_t, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(l_sub, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(l_title, LV_OBJ_FLAG_HIDDEN);                /* racine : plus de titre « Bibliotheque » */
+        lv_obj_add_flag(l_title, LV_OBJ_FLAG_HIDDEN);                /* root: no "Library" title any more */
     }
     lv_obj_set_width(l_title, SW - 12 - right);
     lv_obj_set_y(l_all_btn, by);
@@ -2922,7 +2922,7 @@ static void model_show(void)
     top_refresh();
     vl_reset(&vl, m->n, m->scroll);
     if (jm_view(m->kind)) { lv_obj_add_flag(l_empty, LV_OBJ_FLAG_HIDDEN); jm_message(); return; }
-    jm_message();                                     /* hors Jamendo : retire l'attente */
+    jm_message();                                     /* outside Jamendo: removes the wait */
     if (m->n == 0) {
         const char *t = scan_running && (!lib || !lib->ntr) ? tr("Analyse de la bibliothèque…")
                       : !lib || !lib->ntr ? tr("Aucune musique trouvée")
@@ -2967,7 +2967,7 @@ static void pop(void)
     if (back_to_search) { sr_depth = 0; go(scr_search); }
 }
 
-/* ====================================================================== pochettes */
+/* ====================================================================== covers */
 static void box_scale(const uint16_t *s, int sw, uint16_t *d, int dw)
 {
     for (int y = 0; y < dw; y++) {
@@ -2986,8 +2986,8 @@ static void box_scale(const uint16_t *s, int sw, uint16_t *d, int dw)
         }
     }
 }
-/* demande la pochette du titre en cours. Une lecture qui echoue faute de memoire ne laisse rien en cache : sans limite, chaque
- * reponse relancerait la meme demande sans fin */
+/* requests the cover of the current track. A read that fails for lack of memory leaves nothing in the cache: without a limit, each
+ * answer would send the same request again endlessly */
 static int cover_ask(void)
 {
     static char p[400];
@@ -2997,7 +2997,7 @@ static int cover_ask(void)
     cover_request(cur.path, cur.album, cur.artist);
     return 1;
 }
-/* pochette du titre suivant, lue d'avance : au changement de titre elle est deja en cache */
+/* cover of the next track, read in advance: at the track change it is already in the cache */
 static void cover_prefetch(void)
 {
     static char last[400];
@@ -3048,11 +3048,11 @@ static void cover_show(void)
     lv_obj_set_style_bg_color(n_ph, c, 0); lv_obj_set_style_bg_color(h_ph, c, 0); lv_obj_set_style_bg_color(l_mini_ph, c, 0);
 }
 
-/* ====================================================================== radio : tuiles des favoris, listes, lecture */
-#define RT_PX 156                                   /* cote d'une tuile */
+/* ====================================================================== radio: favourite tiles, lists, playback */
+#define RT_PX 156                                   /* side of a tile */
 #define RT_H  (RT_PX + 54)
 #define RT_Y0 30
-/* un seul ecran de liste pour toute la radio : seul son contenu change */
+/* a single list screen for the whole radio: only its content changes */
 enum { RL_GROUP, RL_EXPLORE, RL_GENRES, RL_COUNTRIES, RL_RESULTS, RL_LIKED, RL_HIST };
 typedef struct { const char *key, *name; } choice_t;
 static const choice_t GENRES[] = {
@@ -3081,11 +3081,11 @@ static struct { char tag[24], cc[4], title[48]; int parent, flac, kbps, scroll; 
 static unsigned rb_seen;
 static rtitle_t rl_hist[24];
 static int rl_hist_n, rl_hist_st;
-static rtitle_t rl_sel;                             /* titre vise par la feuille d'actions */
+static rtitle_t rl_sel;                             /* title targeted by the action sheet */
 static int rl_sel_k;
-static uint16_t *thumbs[64];                        /* miniatures des stations integrees : lues une fois */
+static uint16_t *thumbs[64];                        /* thumbnails of the built-in stations: read once */
 
-/* fichier 248x248 RGB565 reduit a px ; 0 s'il n'existe pas */
+/* 248x248 RGB565 file reduced to px; 0 if it does not exist */
 static int rgb_read(const char *f, uint16_t *out, int px)
 {
     FILE *h = fopen(f, "rb");
@@ -3114,7 +3114,7 @@ static lv_color_t station_color(int st)
     for (const char *p = x ? x->id : ""; *p; p++) h = h * 31 + (unsigned char)*p;
     return lv_color_hsv_to_rgb(h % 360, 55, 55);
 }
-/* miniature d'une ligne : l'image, sinon un carre a la couleur de la station */
+/* thumbnail of a line: the picture, otherwise a square in the colour of the station */
 static int logo_thumb(int st, uint16_t *out)
 {
     int keep = st >= 0 && st < radio_n() && st < 64;
@@ -3127,7 +3127,7 @@ static int logo_thumb(int st, uint16_t *out)
     for (int i = 0; i < TH_PX * TH_PX; i++) out[i] = c;
     return 1;
 }
-/* nom ecrit au milieu d'un fond colore, pour les stations sans image */
+/* name written in the middle of a coloured background, for stations without a picture */
 static lv_obj_t *station_name_on(lv_obj_t *ph, const lv_font_t *f, int w)
 {
     lv_obj_t *l = lv_label_create(ph);
@@ -3152,7 +3152,7 @@ static const char *radio_state_text(void)
     default: return tr("Connexion…");
     }
 }
-static void station_play(int st)                    /* lance la station (sans la relancer si elle joue deja) */
+static void station_play(int st)                    /* starts the station (without starting it again if it is already playing) */
 {
     if (!radio_station(st)) return;
     if (st != playing_station() || cur.state != AS_PLAYING) audio_play_station(st);
@@ -3171,7 +3171,7 @@ static void station_sheet(int st)
                       {IC_DN, tr("Descendre"), S_R_DN, 0, k == n - 1}, {IC_RM, tr("Retirer"), S_R_UNPIN, 0, 0}};
         snprintf(sub, sizeof sub, tr("%s · favori %d sur %d"), radio_group_name(x->group), k + 1, n);
         sheet_open(x->name, sub, it, 4);
-    } else if (radio_is_fav(st)) {                   /* favori d'une source masquee */
+    } else if (radio_is_fav(st)) {                   /* favourite of a hidden source */
         gc_t it[2] = {{IC_PLAY, tr("Lire"), S_R_PLAY, 0, 0}, {IC_RM, tr("Retirer"), S_R_UNPIN, 0, 0}};
         snprintf(sub, sizeof sub, tr("%s · favori, source masquée"), radio_group_name(x->group));
         sheet_open(x->name, sub, it, 2);
@@ -3190,10 +3190,10 @@ static void tile_cb(lv_event_t *e)
     default: break;
     }
 }
-/* accueil Radio : barre « Explorer » en haut (toujours visible a l'arrivee), favoris, puis les stations et « Reperes » */
-#define RAD_TOP 82                              /* pris au-dessus des tuiles favorites par la barre et le titre « Favoris » */
-#define RAD_LG 36                               /* logo d'un groupe de stations */
-static lv_obj_t *rad_head;                      /* titre « Stations », place sous les favoris */
+/* Radio home: "Explore" bar at the top (always visible on arrival), favourites, then the stations and "Marked" */
+#define RAD_TOP 82                              /* taken above the favourite tiles by the bar and the "Favourites" title */
+#define RAD_LG 36                               /* logo of a group of stations */
+static lv_obj_t *rad_head;                      /* "Stations" title, placed below the favourites */
 static struct { lv_obj_t *img; lv_image_dsc_t dsc; uint16_t px[RAD_LG * RAD_LG]; int ok, tried; unsigned rev; } rlg[4];
 static void radio_group_logos(void)
 {
@@ -3225,7 +3225,7 @@ static void radio_refresh(void)
             tile[k].st = st;
             tile[k].rev = logo_seen;
             tile[k].ok = tile[k].px && logo_read(st, tile[k].px, RT_PX);
-            radio_logo_request(st);                  /* telecharge ou rafraichit l'image si besoin */
+            radio_logo_request(st);                  /* downloads or refreshes the picture if needed */
             if (tile[k].ok) {
                 img_dsc(&tile[k].dsc, (uint8_t *)tile[k].px, RT_PX);
                 lv_image_set_src(tile[k].img, &tile[k].dsc);
@@ -3238,14 +3238,14 @@ static void radio_refresh(void)
         set_txt(tile[k].name, x->name);
         theme_text(tile[k].name, st == on ? T_ACC : T_TX);
         char s[330];
-        if (st != on) {                              /* titre en cours si la station le publie (Radio Paradise) */
+        if (st != on) {                              /* current title if the station publishes it (Radio Paradise) */
             if (!radio_np_text(st, s, sizeof s)) snprintf(s, sizeof s, "%s", radio_group_name(x->group));
         } else if (cur.state != AS_PLAYING || cur.rstate != SS_PLAY || !cur.rsong) snprintf(s, sizeof s, "%s", radio_state_text());
         else snprintf(s, sizeof s, "%s%s%s", cur.rsong == 1 ? cur.artist : "", cur.rsong == 1 ? " - " : "", cur.title);
         set_txt(tile[k].sub, s);
     }
     unsigned hid = radio_hidden();
-    int up = hid >> RGRP_OTHER & 1 ? 60 : 0;      /* sans la barre « Explorer », tout remonte d'autant */
+    int up = hid >> RGRP_OTHER & 1 ? 60 : 0;      /* without the "Explore" bar, everything moves up by as much */
     vis(rad_src[4], !up);
     lv_obj_set_y(rad_fhead, 64 - up);
     for (int k = 0; k < RADIO_FAV_MAX; k++) lv_obj_set_y(tile[k].b, RAD_TOP - up + RT_Y0 + k / 2 * RT_H);
@@ -3254,7 +3254,7 @@ static void radio_refresh(void)
     int y = RAD_TOP - up + (n ? RT_Y0 + (n + 1) / 2 * RT_H + 2 : RT_Y0 + 64);
     vis(rad_none, !n);
     lv_obj_set_y(rad_head, y - 2);
-    int ng = 0;                                      /* tuiles des sources affichees, deux par ligne */
+    int ng = 0;                                      /* tiles of the shown sources, two per line */
     for (int c = 0; c < 4; c++) {
         int on_ = !(hid >> RAD_GROUPS[c] & 1);
         vis(rad_src[c], on_);
@@ -3270,7 +3270,7 @@ static void radio_refresh(void)
     snprintf(b, sizeof b, "%s", trc(nl, "%d titre", "%d titres"));
     set_txt(rad_nliked, b);
 }
-/* titres en cours des favoris : seulement quand cet onglet est a l'ecran (radio.c espace les demandes) */
+/* current titles of the favourites: only when this tab is on the screen (radio.c spaces out the requests) */
 static void radio_poll(void)
 {
     static double last;
@@ -3287,13 +3287,13 @@ static void favs_changed(void)
     if (cur.radio) q_refresh(0);
 }
 
-/* ---- liste */
+/* ---- list */
 static void when_text(char *b, size_t n, long at, int day)
 {
     time_t t = (time_t)at;
     struct tm tm;
     localtime_r(&t, &tm);
-    if (tm.tm_year < 120) { b[0] = 0; return; }      /* horloge pas encore reglee */
+    if (tm.tm_year < 120) { b[0] = 0; return; }      /* clock not set yet */
     if (day) snprintf(b, n, "%d/%02d", tm.tm_mday, tm.tm_mon + 1);
     else snprintf(b, n, "%02d:%02d", tm.tm_hour, tm.tm_min);
 }
@@ -3359,7 +3359,7 @@ static int rl_thumb(vlist_t *v, int i, const char **p, const char **al, const ch
 {
     (void)v;
     static char tp[24];
-    if (rl_mode == RL_EXPLORE) {                          /* plus ecoutees : etoile ; genres et pays : icones de la bibliotheque */
+    if (rl_mode == RL_EXPLORE) {                          /* most listened: star; genres and countries: icons of the library */
         static const char *const ic[3] = {"icon:12", "icon:5", "icon:0"};
         _Static_assert(ICON_N > 12, "icons.h a regenerer");
         if (i < 0 || i >= 3) return 0;
@@ -3399,7 +3399,7 @@ static void chips_refresh(void)
     theme_fill(rl_kbps, rb.kbps && !rb.flac ? F_ACC : F_SFHI, 0);
     theme_text(rl_kbps_t, rb.flac ? T_TX2 : rb.kbps ? T_ON : T_TX);
 }
-/* ce que contient chaque source, affiche sous le titre de sa liste (pour qui decouvre l'appareil) */
+/* what each source contains, shown under the title of its list (for those discovering the device) */
 static const char *rl_describe(int mode, int group)
 {
     if (mode == RL_EXPLORE)
@@ -3421,7 +3421,7 @@ static const char *rl_describe(int mode, int group)
     }
     return "";
 }
-/* (re)construit la liste du mode courant */
+/* (re)builds the list of the current mode */
 static void rl_show(int mode, int scroll)
 {
     rl_mode = mode;
@@ -3454,7 +3454,7 @@ static void rl_show(int mode, int scroll)
     }
     }
     int top = mode == RL_RESULTS ? 134 : 92;
-    if (mode == RL_GROUP || mode == RL_EXPLORE) {         /* pas de petit « Radio » en haut : le titre, une description, puis la liste */
+    if (mode == RL_GROUP || mode == RL_EXPLORE) {         /* no small "Radio" at the top: the title, a description, then the list */
         crumb[0] = 0;
         lv_obj_set_y(rl_title, 38);
         set_txt(rl_desc, rl_describe(mode, rl_group));
@@ -3502,7 +3502,7 @@ static void rl_back(void)
     default: go(scr_radio); break;
     }
 }
-/* resultat de l'annuaire -> station de l'application */
+/* directory result -> station of the application */
 static int rb_station(int i)
 {
     rbst_t s;
@@ -3558,10 +3558,10 @@ static void rl_msg_cb(lv_event_t *e)
     (void)e;
     if (rl_mode == RL_RESULTS && (rb_state() == RB_ERR || rb_state() == RB_OFFLINE)) rb_run();
 }
-/* reponse de l'annuaire, ou nouveau titre pendant qu'on regarde la liste */
+/* answer of the directory, or new title while the list is being looked at */
 static void rl_tick(void)
 {
-    if (rl_mode == RL_RESULTS) loader_show(rl_load, rb_state() == RB_BUSY);   /* au retour sur l'ecran */
+    if (rl_mode == RL_RESULTS) loader_show(rl_load, rb_state() == RB_BUSY);   /* when coming back to the screen */
     if (rl_mode == RL_RESULTS && rb_rev() != rb_seen) {
         rb_seen = rb_rev();
         vl_reset(&vr, rb_count(), 0);
@@ -3593,7 +3593,7 @@ static void build_radio(void)
     lv_obj_set_scrollbar_mode(rad_sc, LV_SCROLLBAR_MODE_OFF);
     lv_obj_clear_flag(rad_sc, LV_OBJ_FLAG_SCROLL_ELASTIC);
     lv_obj_set_style_pad_bottom(rad_sc, 12, 0);
-    rad_fhead = obj(rad_sc, 0, 64, SW, SEC_H);                                  /* plus de titre « Radio » : l'onglet le dit deja */
+    rad_fhead = obj(rad_sc, 0, 64, SW, SEC_H);                                  /* no "Radio" title any more: the tab already says it */
     set_section(rad_fhead, -6, SI_HEAD, tr("Favoris"));
     rad_none = lbt(rad_sc, f13, T_TX2, 14, RAD_TOP + RT_Y0 + 20, SW - 28, CENTER, tr("Appui long sur une station pour l'épingler"));
     for (int k = 0; k < RADIO_FAV_MAX; k++) {
@@ -3620,7 +3620,7 @@ static void build_radio(void)
         lv_obj_t *r = tap(rad_sc, 12 + (k < 4 ? (k & 1) * 174 : 0), 0, wide ? 336 : 162, k == 4 ? 52 : 60, F_SF, k == 4 ? 26 : 14, ids[k]);
         lv_obj_add_flag(r, LV_OBJ_FLAG_SCROLL_CHAIN_VER | LV_OBJ_FLAG_EVENT_BUBBLE);
         rad_src[k] = r;
-        if (k < 4) {                                 /* un groupe : logo, nom, nombre de stations */
+        if (k < 4) {                                 /* a group: logo, name, number of stations */
             fbox(r, 8, 12, RAD_LG, RAD_LG, F_SFHI, 8);
             rlg[k].img = lv_image_create(r);
             lv_obj_set_pos(rlg[k].img, 8, 12);
@@ -3632,7 +3632,7 @@ static void build_radio(void)
             snprintf(b, sizeof b, "%s", trc(c, "%d station", "%d stations"));
             lbt(r, f16, T_TX, 52, 9, 108, LEFT, src[k]);
             lbt(r, f13, T_TX2, 52, 34, 108, LEFT, b);
-        } else if (k == 4) {                         /* barre « Explorer » */
+        } else if (k == 4) {                         /* "Explore" bar */
             static lv_image_dsc_t d;
             d.header.magic = LV_IMAGE_HEADER_MAGIC; d.header.cf = LV_COLOR_FORMAT_A8;
             d.header.w = SICON_PX; d.header.h = SICON_PX; d.header.stride = SICON_PX;
@@ -3646,7 +3646,7 @@ static void build_radio(void)
             lv_obj_set_style_image_recolor_opa(rad_globe, LV_OPA_COVER, 0);
             lbt(r, f16, T_TX, 50, 14, 250, LEFT, tr("Explorer les radios du monde"));
             ico(r, LV_SYMBOL_RIGHT, S14, T_ACC, 304, 0, 22, 48);
-        } else {                                     /* « Reperes » */
+        } else {                                     /* "Marked" */
             lv_obj_t *h;
             heart(r, 14, 18, T_ACC, &h);
             lbt(r, f16, T_TX, 52, 9, 240, LEFT, tr("Repérés"));
@@ -3678,14 +3678,14 @@ static void build_radio(void)
     rl_load = loader_build(scr_rlist, 226);
     rl_msg = lbt(scr_rlist, f16, T_TX2, 20, 220, SW - 40, CENTER, "");
     lv_label_set_long_mode(rl_msg, LV_LABEL_LONG_WRAP);
-    lv_obj_set_height(rl_msg, LV_SIZE_CONTENT);          /* messages sur deux lignes */
+    lv_obj_set_height(rl_msg, LV_SIZE_CONTENT);          /* messages on two lines */
     lv_obj_add_flag(rl_msg, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_HIDDEN);
     lv_obj_set_ext_click_area(rl_msg, 30);
     lv_obj_add_event_cb(rl_msg, rl_msg_cb, LV_EVENT_CLICKED, NULL);
     build_nav(scr_rlist, 2);
 }
 
-/* ---- ecran de lecture : coeur, derniers titres, minuterie de sommeil */
+/* ---- player screen: heart, last titles, sleep timer */
 static lv_obj_t *n_like_b, *n_like_bg, *n_like_ic, *n_like_on, *n_tim;
 
 static const char *like_artist(void) { return cur.rsong == 1 ? cur.artist : ""; }
@@ -3711,7 +3711,7 @@ static int timer_left_s(void)
 }
 static void timer_refresh(void)
 {
-    static int shown = -1;                          /* appelee a chaque tic : ne redessiner que si la valeur change */
+    static int shown = -1;                          /* called at each tick: redraw only if the value changes */
     char b[16] = "Zz";
     int s = timer_left_s();
     if ((s + 59) / 60 == shown) return;
@@ -3738,13 +3738,13 @@ static void timer_act(int id)
     if (min) snprintf(b, sizeof b, tr("Arrêt dans %d min"), min); else snprintf(b, sizeof b, tr("Minuterie désactivée"));
     ui_toast(b);
 }
-static void np_list(void)                           /* radio : derniers titres de la station ; sinon la file */
+static void np_list(void)                           /* radio: last titles of the station; otherwise the queue */
 {
     if (!cur.radio) { go(scr_home); return; }
     rl_hist_st = cur.radio - 1;
     rl_show(RL_HIST, 0);
 }
-/* pochette en radio : celle du titre (Radio Paradise), sinon l'image de la station, sinon son nom sur fond colore */
+/* cover on radio: the one of the title (Radio Paradise), otherwise the picture of the station, otherwise its name on a coloured background */
 static void radio_cover_show(void)
 {
     int st = cur.radio - 1;
@@ -3771,7 +3771,7 @@ static void radio_cover_show(void)
     lv_color_t c = station_color(st);
     lv_obj_set_style_bg_color(n_ph, c, 0); lv_obj_set_style_bg_color(h_ph, c, 0); lv_obj_set_style_bg_color(l_mini_ph, c, 0);
 }
-/* un direct n'a ni barre de progression, ni aleatoire, ni repetition : l'etat prend la place */
+/* a live stream has no progress bar, no shuffle and no repeat: the state takes their place */
 static void radio_mode_ui(void)
 {
     static int was = -1;
@@ -3794,7 +3794,7 @@ static void radio_mode_ui(void)
     lv_obj_clear_flag(n_fmt, LV_OBJ_FLAG_HIDDEN);
 }
 
-/* ====================================================================== etat / minuteries */
+/* ====================================================================== state / timers */
 static void times_set(lv_obj_t *t0, lv_obj_t *t1, uint32_t pos, uint32_t dur)
 {
     char a[16], b[24] = "-";
@@ -3814,7 +3814,7 @@ static void sb_refresh(void)
 static void refresh_state(int full)
 {
     char b[96];
-    static int mg_radio = -2; static char mg_path[400];          /* egaliseur magique : piste ou station differente de la derniere vue */
+    static int mg_radio = -2; static char mg_path[400];          /* magic equalizer: track or station different from the last one seen */
     if (cur.radio != mg_radio || strcmp(mg_path, cur.path)) {
         mg_radio = cur.radio;
         snprintf(mg_path, sizeof mg_path, "%s", cur.path);
@@ -3835,8 +3835,8 @@ static void refresh_state(int full)
         lyr_track();
     }
     queue_sync(0);
-    cover_prefetch();                                     /* aussi quand la file change (aleatoire, ajout) */
-    if (!cur.radio && lib_is_online(cur.path)) {          /* etat du reseau : ligne de format */
+    cover_prefetch();                                     /* also when the queue changes (shuffle, addition) */
+    if (!cur.radio && lib_is_online(cur.path)) {          /* network state: format line */
         fmt_line(b, sizeof b, 0); set_txt(h_fmt, b);
         fmt_line(b, sizeof b, 1); set_txt(n_fmt, b);
         lv_obj_clear_flag(n_fmt, LV_OBJ_FLAG_HIDDEN);
@@ -3879,7 +3879,7 @@ static void tick_cb(lv_timer_t *t)
     }
     if (audio_bt_codec_fell()) { ui_toast(tr("Codec refusé par le casque : automatique")); if (lv_screen_active() == scr_bt) bt_status_refresh(); }
     if (s.rev != prev) { seen_rev = s.rev; refresh_state(0); }
-    if (radio_logo_rev() != logo_seen) {             /* une image de station vient d'arriver */
+    if (radio_logo_rev() != logo_seen) {             /* a station picture has just arrived */
         logo_seen = radio_logo_rev();
         if (cur.radio) cover_show();
         lv_obj_t *a = lv_screen_active();
@@ -3893,7 +3893,7 @@ static void tick_cb(lv_timer_t *t)
     if (lv_screen_active() == scr_radio) radio_poll();
     else if (lv_screen_active() == scr_rlist) rl_tick();
     else if (lv_screen_active() == scr_np) timer_refresh();
-    {   /* gain ReplayGain change en cours de piste (reglage) : met a jour la ligne de format */
+    {   /* ReplayGain gain changed during the track (setting): updates the format line */
         static float last_rg;
         if (s.rg_db - last_rg > 0.05f || last_rg - s.rg_db > 0.05f) {
             char b[96];
@@ -3923,12 +3923,12 @@ static void slider_cb(lv_event_t *e)
     else if (c == LV_EVENT_RELEASED || c == LV_EVENT_PRESS_LOST) {
         if (seeking && cur.dur_ms) audio_seek_ms((uint32_t)((uint64_t)lv_slider_get_value(sl) * cur.dur_ms / 1000));
         seeking = 0;
-    } else if (c == LV_EVENT_INDEV_RESET) seeking = 0;               /* curseur masque pendant qu'on le tient : la barre repart */
+    } else if (c == LV_EVENT_INDEV_RESET) seeking = 0;               /* slider hidden while it is held: the bar starts again */
 }
 
 /* ====================================================================== actions */
 static void sr_leave(void);
-static lv_obj_t *np_ret;                           /* ecran d'ou l'on est venu vers la lecture : la fleche y revient (sinon la file) */
+static lv_obj_t *np_ret;                           /* screen from which playback was opened: the arrow goes back to it (otherwise the queue) */
 static void np_back(void) { go(np_ret == scr_lib ? scr_lib : scr_home); }
 static void screen_shown(lv_obj_t *scr);
 static void go(lv_obj_t *scr)
@@ -3940,7 +3940,7 @@ static void go(lv_obj_t *scr)
     screen_shown(scr);
     m5_enter(scr);
 }
-static void screen_shown(lv_obj_t *scr)             /* l'ecran vient d'etre affiche : remettre a jour ce qui ne suit qu'a l'ecran */
+static void screen_shown(lv_obj_t *scr)             /* the screen has just been shown: update what only follows on the screen */
 {
     if (scr == scr_np || scr == scr_home) { seeking = 0; tick_cb(NULL); }
     if (scr == scr_set) { cache_measure(); settings_refresh(); }
@@ -3958,7 +3958,7 @@ static void act_cb(lv_event_t *e)
 {
     int id = (int)(intptr_t)lv_event_get_user_data(e);
     if (id >= A_KEY0) { kb_press(id - A_KEY0); return; }
-    if (sw_moved) return;                                         /* glissement parti d'un bouton */
+    if (sw_moved) return;                                         /* swipe started from a button */
     if (id >= A_AZ0) { az_jump(id - A_AZ0); return; }
     if (id >= A_SRC0 && id < A_SRC0 + SA_N) {
         if (id == A_SRC0 + SA_OPEN) { src_refresh(); go(scr_src); }
@@ -3979,14 +3979,14 @@ static void act_cb(lv_event_t *e)
     case A_TO_HOME: go(scr_home); break;
     case A_NP_BACK: np_back(); break;
     case A_TO_NP: go(scr_np); break;
-    case A_NAV_LIB:                                 /* deja dans la bibliotheque : l'onglet fait retour arriere */
+    case A_NAV_LIB:                                 /* already in the library: the tab goes back */
         if (lv_screen_active() != scr_lib) go(scr_lib);
         else if (az_open) az_close();
         else if (depth) pop();
         else lv_obj_scroll_to_y(vl.obj, 0, LV_ANIM_ON);
         break;
     case A_NAV_SEARCH: search_open(); break;
-    case A_NAV_RADIO:                               /* idem dans les radios */
+    case A_NAV_RADIO:                               /* same in the radios */
         if (lv_screen_active() == scr_rlist && rl_mode != RL_HIST) rl_back();
         else if (lv_screen_active() == scr_radio) lv_obj_scroll_to_y(rad_sc, 0, LV_ANIM_ON);
         else go(scr_radio);
@@ -4074,8 +4074,8 @@ static void act_cb(lv_event_t *e)
     }
     if (lv_screen_active() == scr_set) settings_refresh();
 }
-/* glisser vers le bas depuis la barre du haut ou le lecteur : vue de lecture. Detection maison (distance seule, pas de vitesse minimale
- * comme le geste de LVGL) : 36 px vers le bas, plus vertical qu'horizontal, des que le doigt les a parcourus */
+/* swipe down from the top bar or the player: player view. Own detection (distance only, no minimum speed
+ * like the LVGL gesture): 36 px down, more vertical than horizontal, as soon as the finger has covered them */
 static void topdrag_cb(lv_event_t *e)
 {
     static lv_point_t p0; static int armed;
@@ -4127,7 +4127,7 @@ static lv_obj_t *magnifier(lv_obj_t *p, int cx, int cy, int role)
     lv_obj_set_style_transform_rotation(h, -450, 0);
     return h;
 }
-/* antenne : un point et deux paires d'ondes, en traits (meme gabarit que les glyphes voisins) */
+/* antenna: a dot and two pairs of waves, as strokes (same size as the neighbouring glyphs) */
 static void antenna(lv_obj_t *p, int cx, int cy, int on)
 {
     static const pt_t r1[] = {{16, 8}, {17, 10}, {18, 12}, {17, 14}, {16, 16}};
@@ -4139,7 +4139,7 @@ static void antenna(lv_obj_t *p, int cx, int cy, int on)
     poly(b, r1, 5, 2, role); poly(b, r2, 5, 2, role); poly(b, l1, 5, 2, role); poly(b, l2, 5, 2, role);
     fbox(b, 9, 9, 6, 6, on ? F_ACC : F_TX2, LV_RADIUS_CIRCLE);
 }
-/* barre du bas : icones seules (20 px), 4 colonnes egales ; l'onglet actif porte la couleur d'accent et un trait */
+/* bottom bar: icons only (20 px), 4 equal columns; the active tab has the accent colour and a line */
 static void build_nav(lv_obj_t *s, int act)
 {
     fbox(s, 0, NAV_Y, SW, SH - NAV_Y, F_SF, 0);
@@ -4147,11 +4147,11 @@ static void build_nav(lv_obj_t *s, int act)
     static const char *ic[4] = {LV_SYMBOL_AUDIO, "", "", LV_SYMBOL_SETTINGS};
     static const int ids[4] = {A_NAV_LIB, A_NAV_SEARCH, A_NAV_RADIO, A_NAV_SET};
     int h = SH - NAV_Y, w = SW / 4;
-    static const int POS[4] = {0, 2, 1, 3};           /* place de chaque onglet : bibliotheque, radio, recherche, reglages */
+    static const int POS[4] = {0, 2, 1, 3};           /* place of each tab: library, radio, search, settings */
     for (int i = 0; i < 4; i++) {
         int on = i == act, fill = on ? F_ACC : F_TX2;
         lv_obj_t *t = tap(s, POS[i] * w, NAV_Y, w, h, -1, 0, ids[i]);
-        if (i == 1) {                                  /* loupe */
+        if (i == 1) {                                  /* magnifier */
             int cx = w / 2, cy = h / 2;
             fbox(t, cx - 11, cy - 11, 18, 18, fill, LV_RADIUS_CIRCLE);
             fbox(t, cx - 8, cy - 8, 12, 12, F_SF, LV_RADIUS_CIRCLE);
@@ -4170,13 +4170,13 @@ static void build_sbar(void)
     lv_obj_t *top = lv_layer_top();
     lv_obj_t *bg = sb_bg = fbox(top, 0, 0, SW, SB_H, F_BG, 0);
     lv_obj_add_flag(bg, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_event_cb(bg, topdrag_cb, LV_EVENT_ALL, NULL);                 /* glisser vers le bas depuis la barre du haut : vue de lecture */
+    lv_obj_add_event_cb(bg, topdrag_cb, LV_EVENT_ALL, NULL);                 /* swipe down from the top bar: player view */
     sb_clk = lbl(bg, f13, T_TX2, 10, 5, 70, LEFT);
     sb_wf = ico(bg, LV_SYMBOL_WIFI, S14, T_TX2, SW - 90, 4, 20, 20);
     lv_obj_add_flag(sb_wf, LV_OBJ_FLAG_HIDDEN);
     sb_bt = ico(bg, LV_SYMBOL_BLUETOOTH, S14, T_ACC, SW - 112, 4, 20, 20);
     lv_obj_add_flag(sb_bt, LV_OBJ_FLAG_HIDDEN);
-    sb_mid = lbl(bg, f13, T_ACC, 92, 5, SW - 184, CENTER);        /* centre, couleur d'accent (design) */
+    sb_mid = lbl(bg, f13, T_ACC, 92, 5, SW - 184, CENTER);        /* centred, accent colour (design) */
     sb_pct = lbl(bg, f13, T_TX2, SW - 92, 5, 66, RIGHT);
     sb_ico = ico(bg, LV_SYMBOL_BATTERY_FULL, S14, T_TX2, SW - 26, 4, 22, 20);
 }
@@ -4208,7 +4208,7 @@ static void build_home(void)
     h_hdr = lbl(scr_home, f13, T_TX2, 12, 203, 236, LEFT);
     h_shuf_b = tap(scr_home, 252, 188, 48, 48, -1, 24, A_SHUF); h_shuf = ico(h_shuf_b, LV_SYMBOL_SHUFFLE, S14, T_TX2, 0, 0, 48, 48);
     h_rep_b = tap(scr_home, 300, 188, 48, 48, -1, 24, A_REP); h_rep = ico(h_rep_b, LV_SYMBOL_LOOP, S14, T_TX2, 0, 0, 48, 48);
-    h_local = tap(scr_home, SW - 12 - 120, 193, 120, 38, F_SF, 19, A_RAD_LEAVE);     /* pendant une radio */
+    h_local = tap(scr_home, SW - 12 - 120, 193, 120, 38, F_SF, 19, A_RAD_LEAVE);     /* during a radio */
     ico(h_local, tr("Ma musique"), f13, T_TX, 0, 0, 120, 38);
     lv_obj_add_flag(h_local, LV_OBJ_FLAG_HIDDEN);
     vq.thumb = q_thumb;
@@ -4223,7 +4223,7 @@ static void build_lib(void)
     scr_lib = new_screen();
     lv_obj_add_event_cb(scr_lib, gesture_cb, LV_EVENT_GESTURE, NULL);
     lv_obj_t *mini = tap(scr_lib, 0, SB_H, SW, 52, F_SF, 0, A_TO_NP);
-    lv_obj_add_event_cb(mini, topdrag_cb, LV_EVENT_ALL, NULL);              /* glisser vers le bas : vue de lecture */
+    lv_obj_add_event_cb(mini, topdrag_cb, LV_EVENT_ALL, NULL);              /* swipe down: player view */
     l_mini_bar = lv_bar_create(mini);
     lv_obj_remove_style_all(l_mini_bar);
     lv_obj_set_pos(l_mini_bar, 0, 0);
@@ -4242,16 +4242,16 @@ static void build_lib(void)
     lv_obj_t *b = tap(mini, 296, 2, 52, 48, F_SFHI, 24, A_PLAY);
     l_mini_play = b;
     ico(b, LV_SYMBOL_PLAY, S20, T_TX, 0, 0, 52, 48);
-    /* en-tete des pages (design B2) : fil d'Ariane (touche = remonter d'un niveau), grand titre, sous-titre */
+    /* header of the pages (design B2): breadcrumb (touch = go up one level), large title, subtitle */
     l_back = tap(scr_lib, 0, 84, 56, 48, -1, 24, A_BACK);
-    lv_obj_add_flag(l_back, LV_OBJ_FLAG_HIDDEN);                 /* plus de fleche : le fil d'Ariane et le geste droite remontent */
+    lv_obj_add_flag(l_back, LV_OBJ_FLAG_HIDDEN);                 /* no arrow any more: the breadcrumb and the right swipe go up */
     l_crumb_t = tap(scr_lib, 0, 84, SW, 30, -1, 0, A_BACK);
     l_crumb = lbl(l_crumb_t, f13, T_TX2, 12, 6, SW - 24, LEFT);
     l_title = lbl(scr_lib, f24, T_TX, 12, 108, SW - 24, LEFT);
     l_sub = lbl(scr_lib, f13, T_TX2, 12, 140, SW - 24, LEFT);
     l_az_btn = tap(scr_lib, SW - 76, 84, 64, 48, F_SF, 24, A_AZ);
     ico(l_az_btn, "A–Z", f16, T_TX, 0, 0, 64, 48);
-    /* design B2 : « Tout lire » (pilule accent) ; playlists : anneau « + » ; playlist ouverte : « Tout lire » + anneau « ··· » */
+    /* design B2: "Play all" (accent pill); playlists: "+" ring; open playlist: "Play all" + "···" ring */
     l_all_btn = tap(scr_lib, SW - 12 - 104, 88, 104, 40, F_ACC, 20, A_PLAYALL);
     ico(l_all_btn, tr("Tout lire"), f16, T_ON, 0, 0, 104, 40);
     lv_obj_t *pb = ring_btn(scr_lib, SW - 12 - 48, 84, IC_ADD, f24, act_cb, (void *)(intptr_t)A_PL_NEW);
@@ -4270,7 +4270,7 @@ static void build_lib(void)
     lv_obj_set_height(l_empty, 50);
     jm_build();
     str_build();
-    /* grille A–Z : 6 colonnes, touches 52x54 */
+    /* A–Z grid: 6 columns, keys 52x54 */
     static char lt[27][2];
     l_az = fbox(scr_lib, 0, LIB_TOP0, SW, NAV_Y - LIB_TOP0, F_BG, 0);
     lv_obj_add_flag(l_az, LV_OBJ_FLAG_CLICKABLE);
@@ -4287,14 +4287,14 @@ static void build_np(void)
 {
     scr_np = new_screen();
     lv_obj_add_event_cb(scr_np, gesture_cb, LV_EVENT_GESTURE, NULL);
-    /* fleche et menu sur la ligne de la pochette (plus de titre d'ecran) */
+    /* arrow and menu on the line of the cover (no screen title any more) */
     lv_obj_t *b = tap(scr_np, 0, SB_H, 52, 48, -1, 24, A_NP_BACK);
     ico(b, LV_SYMBOL_DOWN, S20, T_TX, 0, 0, 52, 48);
     b = tap(scr_np, SW - 52, SB_H, 52, 48, -1, 24, A_NP_LIST);
     ico(b, LV_SYMBOL_LIST, S20, T_TX, 0, 0, 52, 48);
     b = tap(scr_np, SW - 52, SB_H + 52, 52, 48, -1, 24, A_TIMER);
     n_tim = lbt(b, f16, T_TX2, 0, 15, 52, CENTER, "Zz");
-    /* egaliseur magique : active ou coupe l'egaliseur tout seul selon le genre de la piste (etoile pleine sur disque d'accent = actif) */
+    /* magic equalizer: turns the equalizer on or off by itself from the genre of the track (solid star on an accent disc = active) */
     n_mg = tap(scr_np, SW - 52, SB_H + 104, 52, 48, -1, 24, A_EQ_MAGIC);
     n_mg_bg = fbox(n_mg, 6, 4, 40, 40, F_ACC, LV_RADIUS_CIRCLE);
     {
@@ -4312,8 +4312,8 @@ static void build_np(void)
             if (k) n_mg_on = o; else n_mg_off = o;
         }
     }
-    /* paroles : affiche les paroles de l'etiquette sur la pochette (disque d'accent = affichees ; icone estompee = la piste n'en a pas).
-     * Icone : trois lignes de texte et une croche ; couleurs posees par lyr_btn_refresh */
+    /* lyrics: shows the lyrics of the tag over the cover (accent disc = shown; faded icon = the track has none).
+     * Icon: three lines of text and a quaver; colours set by lyr_btn_refresh */
     n_ly = tap(scr_np, SW - 52, SB_H + 156, 52, 48, -1, 24, A_LYRICS);
     n_ly_bg = fbox(n_ly, 6, 4, 40, 40, F_ACC, LV_RADIUS_CIRCLE);
     lv_obj_add_flag(n_ly_bg, LV_OBJ_FLAG_HIDDEN);
@@ -4324,16 +4324,16 @@ static void build_np(void)
         poly(n_ly_ic, lb1, 2, 2, T_TX); poly(n_ly_ic, lb2, 2, 2, T_TX); poly(n_ly_ic, lb3, 2, 2, T_TX);
         poly(n_ly_ic, lst, 3, 2, T_TX); poly(n_ly_ic, lhd, 2, 5, T_TX);
     }
-    lv_obj_add_flag(n_ly, LV_OBJ_FLAG_HIDDEN);                       /* montre par lyr_track (pistes locales seulement) */
-    n_dl = tap(scr_np, 0, SB_H + 104, 52, 48, -1, 24, A_NP_DL);        /* sous le coeur ; remonte a sa place s'il n'y en a pas */
+    lv_obj_add_flag(n_ly, LV_OBJ_FLAG_HIDDEN);                       /* shown by lyr_track (local tracks only) */
+    n_dl = tap(scr_np, 0, SB_H + 104, 52, 48, -1, 24, A_NP_DL);        /* below the heart; moves up to its place if there is none */
     n_dl_t = ico(n_dl, LV_SYMBOL_DOWNLOAD, S20, T_TX2, 0, 0, 52, 48);
     lv_obj_add_flag(n_dl, LV_OBJ_FLAG_HIDDEN);
-    n_fav = tap(scr_np, 0, SB_H + 52, 52, 48, -1, 24, A_SRC0 + SA_NPFAV);         /* ranger le titre dans une playlist (ui_fav.inc) */
+    n_fav = tap(scr_np, 0, SB_H + 52, 52, 48, -1, 24, A_SRC0 + SA_NPFAV);         /* put the track into a playlist (ui_fav.inc) */
     n_fav_bg = fbox(n_fav, 6, 4, 40, 40, F_ACC, LV_RADIUS_CIRCLE);
     heart(n_fav, 14, 12, T_TX2, &n_fav_ic);
     heart(n_fav, 14, 12, T_ON, &n_fav_on);
     lv_obj_add_flag(n_fav, LV_OBJ_FLAG_HIDDEN);
-    const int cy = SB_H + 4;                                    /* haut de la pochette */
+    const int cy = SB_H + 4;                                    /* top of the cover */
     n_ph = fbox(scr_np, 56, cy, COVER_PX, COVER_PX, F_SFHI, 14);
     n_phic = ico(scr_np, LV_SYMBOL_AUDIO, S28, T_TX2, 56, cy, COVER_PX, COVER_PX);
     n_phname = station_name_on(n_ph, f24, COVER_PX - 24);
@@ -4366,13 +4366,13 @@ static void build_np(void)
     b = tap(scr_np, cx[2] - 28, by, 56, 56, F_ACC, 28, A_PLAY); n_play = ico(b, LV_SYMBOL_PLAY, S28, T_ON, 0, 0, 56, 56);
     b = tap(scr_np, cx[3] - 24, by, 48, 56, -1, 16, A_NEXT); ico(b, LV_SYMBOL_NEXT, S28, T_TX, 0, 0, 48, 56);
     n_rep_b = tap(scr_np, cx[4] - 24, by, 48, 56, -1, 16, A_REP); n_rep = ico(n_rep_b, LV_SYMBOL_LOOP, S20, T_TX2, 0, 0, 48, 56);
-    /* coeur d'un titre entendu a la radio, a la place de « aleatoire » : disque plein une fois repere */
+    /* heart of a title heard on the radio, in place of "shuffle": solid disc once marked */
     n_like_b = tap(scr_np, cx[0] - 24, by, 48, 56, -1, 16, A_LIKE);
     n_like_bg = fbox(n_like_b, 4, 8, 40, 40, F_ACC, LV_RADIUS_CIRCLE);
     heart(n_like_b, 12, 16, T_TX, &n_like_ic);
     heart(n_like_b, 12, 16, T_ON, &n_like_on);
     lv_obj_add_flag(n_like_b, LV_OBJ_FLAG_HIDDEN);
-    lyr_ov_build();                                             /* en dernier : au-dessus de la pochette et de ses coins */
+    lyr_ov_build();                                             /* last: above the cover and its corners */
 }
 
 static lv_obj_t *card(lv_obj_t *p, int y, int h) { return fbox(p, 12, y, 336, h, F_SF, 14); }
@@ -4384,33 +4384,33 @@ static void stepper(lv_obj_t *c, int y, int idm, int idp)
     b = tap(c, 280, y, 48, 48, F_SFHI, 12, idp);
     ico(b, LV_SYMBOL_PLUS, S14, T_TX, 0, 0, 48, 48);
 }
-/* ====================================================================== ReplayGain / egaliseur (jalon 4) */
+/* ====================================================================== ReplayGain / equalizer (milestone 4) */
 static lv_obj_t *rg_row[3], *rg_chk[3], *set_rg_val, *set_eq_val;
 static lv_obj_t *eq_pre_b[EQ_NPRESETS], *eq_pre_l[EQ_NPRESETS], *eq_tog_trk, *eq_tog_knob, *eq_val[EQ_N], *eq_knob[EQ_N], *eq_track[EQ_N], *eq_zero[EQ_N], *eq_title;
 static const char *const RG_NAME[3] = {N_("Désactivé"), N_("Piste"), N_("Album")};
-#define EQ_Y0 240                      /* haut des pistes de curseurs */
-#define EQ_H 144                       /* hauteur utile d'une piste : +-12 dB, 6 px par dB */
+#define EQ_Y0 240                      /* top of the slider tracks */
+#define EQ_H 144                       /* useful height of a track: +-12 dB, 6 px per dB */
 #define EQ_PXDB 6
 static void eq_read(int *on, int *pre, int g[EQ_N]) { int c[EQ_N]; dsp_get_eq(on, pre, c); dsp_eq_preset_gains(*pre, g); }
 static void eq_apply(int on, int pre, const int *custom)
 {
     int c[EQ_N];
     if (custom) memcpy(c, custom, sizeof c); else dsp_get_eq(NULL, NULL, c);
-    dsp_magic_drop();                                      /* reglage manuel : l'egaliseur magique s'arrete */
+    dsp_magic_drop();                                      /* manual setting: the magic equalizer stops */
     dsp_set_eq(on, pre, c);
     app_save_req();
     eq_magic_refresh();
 }
-/* Jamendo : genre de la page d'ou la file a ete lancee (« classement » par genre) ; les titres Jamendo n'ont pas d'etiquette de genre */
+/* Jamendo: genre of the page the queue was started from ("charts" by genre); Jamendo tracks have no genre tag */
 static struct { const lib_t *lib; char key[40]; } jm_genre_hint;
 static void jm_hint_set(const lib_t *l, const char *key, const char *name)
 {
     jm_genre_hint.lib = l;
     snprintf(jm_genre_hint.key, sizeof jm_genre_hint.key, "%s", name && *name ? name : key ? key : "");
 }
-/* texte dont on deduit la presentation : genre du fichier, nom de la station de radio, ou genre de la page Jamendo.
- * Renvoie 0 si la piste est un fichier local absent de la bibliotheque (on ne touche a rien) */
-static const char *mg_src = N_("Genre");                   /* d'ou vient le texte (pour la fenetre d'information) */
+/* text the preset is deduced from: genre of the file, name of the radio station, or genre of the Jamendo page.
+ * Returns 0 if the track is a local file missing from the library (nothing is touched) */
+static const char *mg_src = N_("Genre");                   /* where the text comes from (for the information window) */
 static int magic_text(char *o, size_t n)
 {
     o[0] = 0;
@@ -4422,7 +4422,7 @@ static int magic_text(char *o, size_t n)
     } else if (!strncmp(cur.path, "jm:", 3)) {
         mg_src = tr("Genre Jamendo");
         if (jm_genre_hint.lib && jm_genre_hint.lib == q_lib) snprintf(o, n, "%s", jm_genre_hint.key);
-    } else if (!strncmp(cur.path, "au:", 3)) {            /* Audius : le genre est dans le champ « album » du titre */
+    } else if (!strncmp(cur.path, "au:", 3)) {            /* Audius: the genre is in the "album" field of the track */
         const track_t *t = np_online();
         mg_src = tr("Genre Audius");
         if (t) snprintf(o, n, "%s", LS(q_lib, t->album));
@@ -4439,7 +4439,7 @@ static void eq_magic_refresh(void)
     if (on) { lv_obj_clear_flag(n_mg_bg, LV_OBJ_FLAG_HIDDEN); lv_obj_clear_flag(n_mg_on, LV_OBJ_FLAG_HIDDEN); lv_obj_add_flag(n_mg_off, LV_OBJ_FLAG_HIDDEN); }
     else { lv_obj_add_flag(n_mg_bg, LV_OBJ_FLAG_HIDDEN); lv_obj_add_flag(n_mg_on, LV_OBJ_FLAG_HIDDEN); lv_obj_clear_flag(n_mg_off, LV_OBJ_FLAG_HIDDEN); }
 }
-/* nouvelle piste : l'egaliseur magique choisit la presentation d'apres le genre (piste locale hors bibliotheque : on ne touche a rien) */
+/* new track: the magic equalizer chooses the preset from the genre (local track outside the library: nothing is touched) */
 static void eq_magic_track(void)
 {
     if (!dsp_magic_get() || (!cur.path[0] && cur.radio <= 0)) return;
@@ -4471,21 +4471,21 @@ static void eq_magic_act(void)
     eq_magic_refresh();
     if (lv_screen_active() == scr_eq) eq_refresh();
 }
-/* ====================================================================== paroles (ecran de lecture)
- * Lues a chaque changement de piste locale (le bouton dit s'il y en a). Le mode n'est pas memorise : coupe a chaque demarrage.
- * Les etiquettes pointent dans lyr.buf (texte statique) : on les detruit toujours avant lyr_free (lyr_drop). */
-#define LYR_HOLD_MS 3000                                   /* apres un toucher de la liste : pas de defilement automatique */
+/* ====================================================================== lyrics (player screen)
+ * Read at each local track change (the button tells whether there are any). The mode is not remembered: off at each startup.
+ * The labels point into lyr.buf (static text): they are always destroyed before lyr_free (lyr_drop). */
+#define LYR_HOLD_MS 3000                                   /* after a touch on the list: no automatic scrolling */
 static lyr_t lyr;
-static char lyr_path[400];                                 /* piste dont viennent les paroles chargees ("" : aucune) */
-static int lyr_on;                                         /* mode paroles (bouton) ; reste actif sur une piste sans paroles */
-static int lyr_cur = -2;                                   /* ligne en surbrillance ; -1 avant la premiere ; -2 : a recaler sans animation */
-static int lyr_pend;                                       /* recentrage differe par un toucher */
-static int lyr_hold;                                       /* toucher recent : lyr_hold_t = son instant (lv_tick) */
+static char lyr_path[400];                                 /* track the loaded lyrics come from ("": none) */
+static int lyr_on;                                         /* lyrics mode (button); stays active on a track without lyrics */
+static int lyr_cur = -2;                                   /* highlighted line; -1 before the first one; -2: to be placed again without animation */
+static int lyr_pend;                                       /* recentring delayed by a touch */
+static int lyr_hold;                                       /* recent touch: lyr_hold_t = its time (lv_tick) */
 static uint32_t lyr_hold_t;
-static lv_style_t ly_st;                                   /* style commun des lignes */
+static lv_style_t ly_st;                                   /* shared style of the lines */
 static int lyr_held(void)
 {
-    if (lyr_hold && lv_tick_elaps(lyr_hold_t) >= LYR_HOLD_MS) lyr_hold = 0;      /* difference de tics : sans souci de debordement */
+    if (lyr_hold && lv_tick_elaps(lyr_hold_t) >= LYR_HOLD_MS) lyr_hold = 0;      /* difference of ticks: no worry about overflow */
     return lyr_hold;
 }
 static void lyr_touch_cb(lv_event_t *e)
@@ -4495,7 +4495,7 @@ static void lyr_touch_cb(lv_event_t *e)
     lyr_hold_t = lv_tick_get();
     lyr_pend = 1;
 }
-/* oublie les paroles : etiquettes d'abord (elles pointent dans lyr.buf), puis le texte */
+/* forgets the lyrics: labels first (they point into lyr.buf), then the text */
 static void lyr_drop(void)
 {
     if (ly_list) lv_obj_clean(ly_list);
@@ -4508,7 +4508,7 @@ static void lyr_line_opa(int i, lv_opa_t o)
     lv_obj_t *l = i >= 0 ? lv_obj_get_child(ly_list, i) : NULL;
     if (l) lv_obj_set_style_text_opa(l, o, 0);
 }
-/* place le centre de la ligne i (0 avant la premiere) au centre de la liste */
+/* puts the centre of line i (0 before the first one) at the centre of the list */
 static void lyr_scroll(int i, lv_anim_enable_t anim)
 {
     lv_obj_t *l = lv_obj_get_child(ly_list, i < 0 ? 0 : i);
@@ -4528,7 +4528,7 @@ static void lyr_btn_refresh(void)
     for (int k = 0; k < n; k++) theme_text(lv_obj_get_child(n_ly_ic, k), act ? T_ON : has ? T_TX : T_TX2);
     lv_obj_set_style_opa(n_ly_ic, has ? LV_OPA_COVER : LV_OPA_40, 0);
 }
-/* une etiquette par ligne ; synchronisees : marges verticales d'une demi-liste pour pouvoir centrer la premiere et la derniere ligne */
+/* one label per line; synchronized: vertical margins of half a list so that the first and last lines can be centred */
 static void lyr_render(void)
 {
     double t0 = mono();
@@ -4549,16 +4549,16 @@ static void lyr_render(void)
     else lv_obj_scroll_to_y(ly_list, 0, LV_ANIM_OFF);
     L("paroles : %d lignes affichees en %d ms", lyr.n, (int)((mono() - t0) * 1000 + 0.5));
 }
-/* voile visible si le mode est actif et la piste a des paroles ; sinon cache (le mode reste actif) */
+/* veil visible if the mode is active and the track has lyrics; otherwise hidden (the mode stays active) */
 static void lyr_show(void)
 {
     int on = lyr_on && lyr.n > 0;
     vis(ly_ov, on);
     if (!on) { lyr_pend = 0; lyr_hold = 0; return; }
     if (!lv_obj_get_child_count(ly_list)) lyr_render();
-    else if (lyr.synced) { lyr_line_opa(lyr_cur, LV_OPA_50); lyr_cur = -2; lyr_tick(cur.pos_ms); }    /* reouverture : recaler sans animation */
+    else if (lyr.synced) { lyr_line_opa(lyr_cur, LV_OPA_50); lyr_cur = -2; lyr_tick(cur.pos_ms); }    /* opened again: place it without animation */
 }
-/* nouvelle piste (refresh_state) : jamais les paroles de la precedente. Radio, en ligne, rien : bouton et voile caches */
+/* new track (refresh_state): never the lyrics of the previous one. Radio, online, nothing: button and veil hidden */
 static void lyr_track(void)
 {
     int local = !cur.radio && cur.path[0] && !lib_is_online(cur.path);
@@ -4580,11 +4580,11 @@ static void lyr_toggle(void)
     lyr_show();
     lyr_btn_refresh();
 }
-/* tic de l'ecran de lecture : ligne en cours ; defilement anime vers la ligne suivante seulement, saut sinon (avance, retour, nouvelle piste) */
+/* tick of the player screen: current line; animated scroll to the next line only, jump otherwise (forward, back, new track) */
 static void lyr_tick(uint32_t pos_ms)
 {
     if (!ly_ov || lv_obj_has_flag(ly_ov, LV_OBJ_FLAG_HIDDEN) || !lyr.synced) return;
-    if (strcmp(lyr_path, cur.path)) { lyr_track(); return; }                 /* piste changee sans passer par refresh_state */
+    if (strcmp(lyr_path, cur.path)) { lyr_track(); return; }                 /* track changed without going through refresh_state */
     int i = lyr_line_at(&lyr, pos_ms), prev = lyr_cur;
     if (i != prev) {
         lyr_line_opa(prev, LV_OPA_50);
@@ -4592,12 +4592,12 @@ static void lyr_tick(uint32_t pos_ms)
         lyr_cur = i;
         if (lyr_held()) lyr_pend = 1;
         else { lyr_scroll(i, prev != -2 && i == prev + 1 ? LV_ANIM_ON : LV_ANIM_OFF); lyr_pend = 0; }
-    } else if (lyr_pend && !lyr_held()) {                                    /* fin de la pause apres un toucher : retour a la ligne en cours */
+    } else if (lyr_pend && !lyr_held()) {                                    /* end of the pause after a touch: back to the current line */
         lyr_scroll(i, LV_ANIM_ON);
         lyr_pend = 0;
     }
 }
-/* voile noir sur la pochette (memes position, taille et coins), liste deroulante des lignes ; un geste n'y quitte pas l'ecran */
+/* black veil over the cover (same position, size and corners), scrolling list of the lines; a gesture there does not leave the screen */
 static void lyr_ov_build(void)
 {
     lv_style_init(&ly_st);
@@ -4623,7 +4623,7 @@ static void lyr_ov_build(void)
     lv_obj_set_flex_align(ly_list, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_add_event_cb(ly_list, lyr_touch_cb, LV_EVENT_PRESSED, NULL);
     lv_obj_add_event_cb(ly_list, lyr_touch_cb, LV_EVENT_PRESSING, NULL);
-    lv_obj_add_event_cb(ly_list, lyr_touch_cb, LV_EVENT_RELEASED, NULL);        /* long glisser : la pause compte depuis le lacher */
+    lv_obj_add_event_cb(ly_list, lyr_touch_cb, LV_EVENT_RELEASED, NULL);        /* long drag: the pause counts from the release */
     lv_obj_add_flag(ly_ov, LV_OBJ_FLAG_HIDDEN);
 }
 static void rg_refresh(void)
@@ -4668,7 +4668,7 @@ static void eq_slider_cb(lv_event_t *e)
     int on, pre, cur_g[EQ_N];
     eq_read(&on, &pre, cur_g);
     if (cur_g[i] == g && pre == EQ_CUSTOM) return;
-    cur_g[i] = g;                                   /* un curseur touche : on passe en « Perso » avec les valeurs affichees */
+    cur_g[i] = g;                                   /* a slider touched: switch to "Custom" with the displayed values */
     eq_apply(on, EQ_CUSTOM, cur_g);
     eq_refresh();
 }
@@ -4699,7 +4699,7 @@ static void build_rg(void)
     lv_label_set_long_mode(t, LV_LABEL_LONG_WRAP);
     lv_obj_set_height(t, 130);
 }
-/* ====================================================================== filtre du DAC et sortie filaire */
+/* ====================================================================== DAC filter and wired output */
 static lv_obj_t *flt_chk[3], *out_chk[3];
 static void choice_screen(lv_obj_t **scr, const char *title, const char *const name[3], const int icon[3], const char *const help[3], const char *foot, int act0, lv_obj_t *chk[3])
 {
@@ -4721,7 +4721,7 @@ static void choice_screen(lv_obj_t **scr, const char *title, const char *const n
     lv_label_set_long_mode(t, LV_LABEL_LONG_WRAP);
     lv_obj_set_height(t, NAV_Y - 358);
 }
-/* ====================================================================== radios affichees (affichage seul) */
+/* ====================================================================== radios shown (display only) */
 static lv_obj_t *rsh_trk[5], *rsh_kn[5], *rsh_img[4];
 static int rsh_bit(int k) { return k < 4 ? RAD_GROUPS[k] : RGRP_OTHER; }
 static void rshow_refresh(void)
@@ -4740,7 +4740,7 @@ static void rshow_toggle(int k)
     favs_changed();
     rshow_refresh();
 }
-/* langue : chaque nom dans sa langue ; le choix relance l'interface */
+/* language: each name in its own language; the choice relaunches the interface */
 static void build_lang(void)
 {
     scr_lang = new_screen();
@@ -4853,7 +4853,7 @@ static void build_eq(void)
         eq_track[i] = fbox(scr_eq, cx - 3, EQ_Y0, 6, EQ_H, F_SFHI, 3);
         eq_zero[i] = fbox(scr_eq, cx - 12, EQ_Y0 + EQ_H / 2, 24, 2, F_TX2, 0);
         eq_knob[i] = fbox(scr_eq, cx - 15, EQ_Y0 + EQ_H / 2 - 15, 30, 30, F_TX, LV_RADIUS_CIRCLE);
-        lv_obj_t *z = obj(scr_eq, cx - 28, EQ_Y0 - 20, 56, EQ_H + 40);        /* zone tactile : toucher ou glisser */
+        lv_obj_t *z = obj(scr_eq, cx - 28, EQ_Y0 - 20, 56, EQ_H + 40);        /* touch area: touch or slide */
         lv_obj_add_flag(z, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(z, eq_slider_cb, LV_EVENT_PRESSING, (void *)(intptr_t)i);
         lv_obj_add_event_cb(z, eq_slider_cb, LV_EVENT_PRESSED, (void *)(intptr_t)i);
@@ -4864,7 +4864,7 @@ static void build_eq(void)
     ico(r, tr("Réinitialiser"), f16, T_TX2, 0, 0, SW, 42);
 }
 
-/* ====================================================================== jalon 5 : Wi-Fi, date et heure, luminosite */
+/* ====================================================================== milestone 5: Wi-Fi, date and time, brightness */
 #define WF_MAX 14
 static wnet_t wf_net[WF_MAX];
 static int wf_n;
@@ -4891,8 +4891,8 @@ static char wpw_ssid[40], wpw_buf[68];
 static lv_obj_t *wpw_title, *wpw_field, *wpw_err;
 static lv_obj_t *clk_time, *clk_date, *clk_tzv, *clk_atrk, *clk_aknob, *clk_nows, *tz_chk[24], *tz_row[24];
 static lv_obj_t *man_val[5];
-static int man_v[5];                                   /* jour, mois, annee, heure, minute */
-static int ntp_user;                                   /* synchro demandee a la main : toast du resultat */
+static int man_v[5];                                   /* day, month, year, hour, minute */
+static int ntp_user;                                   /* sync requested by hand: toast with the result */
 static const char *const JOUR[7] = {N_("dimanche"), N_("lundi"), N_("mardi"), N_("mercredi"), N_("jeudi"), N_("vendredi"), N_("samedi")};
 static const char *const MOIS[12] = {N_("janvier"), N_("février"), N_("mars"), N_("avril"), N_("mai"), N_("juin"), N_("juillet"), N_("août"), N_("septembre"), N_("octobre"), N_("novembre"), N_("décembre")};
 
@@ -4902,7 +4902,7 @@ static void tg_set(lv_obj_t *trk, lv_obj_t *kn, int on)
     theme_fill(kn, on ? F_BG : F_TX2, 0);
     lv_obj_set_x(kn, lv_obj_get_style_x(trk, 0) + (on ? lv_obj_get_style_width(trk, 0) - 24 : 2));
 }
-/* indicateur de puissance : 0 (tres faible) a 4 barres ; seuils usuels pour un lien 2,4 GHz */
+/* signal strength indicator: 0 (very weak) to 4 bars; usual thresholds for a 2.4 GHz link */
 static int sig_bars(int rssi) { return rssi >= -55 ? 4 : rssi >= -67 ? 3 : rssi >= -77 ? 2 : rssi >= -87 ? 1 : 0; }
 static const char *sig_word(int rssi) { return rssi >= -55 ? tr("Signal excellent") : rssi >= -67 ? tr("Signal bon") : rssi >= -77 ? tr("Signal moyen") : rssi >= -87 ? tr("Signal faible") : tr("Signal très faible"); }
 static void bars_set(lv_obj_t *const *bar, int n, int on_role)
@@ -4938,7 +4938,7 @@ static void sb_clock_refresh(void)
     if (w->state == WF_ON || w->state == WF_CONN) lv_obj_clear_flag(sb_wf, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(sb_wf, LV_OBJ_FLAG_HIDDEN);
     theme_text(sb_wf, w->state == WF_ON ? T_TX2 : T_ACC);
 }
-/* ---- Wi-Fi : liste */
+/* ---- Wi-Fi: list */
 static void wf_rows(void)
 {
     wf_n = wifi_list(wf_net, WF_MAX);
@@ -5057,7 +5057,7 @@ static void wf_sheet_act(int id)
         wf_rows();
     }
 }
-/* ---- date et heure */
+/* ---- date and time */
 static void clk_screen_refresh(void)
 {
     char b[96];
@@ -5079,7 +5079,7 @@ static void clk_screen_refresh(void)
     else snprintf(b, sizeof b, w->state == WF_ON ? tr("Pas encore synchronisée") : tr("Nécessite le Wi-Fi"));
     set_txt(clk_nows, b);
 }
-/* place a l'ecran : +7 (ajoute en dernier dans TZ_LIST) va entre l'Inde et la Chine */
+/* place on the screen: +7 (added last in TZ_LIST) goes between India and China */
 #define TZ_LAST_POS 7
 static int tz_pos(int i) { return i == TZ_N - 1 ? TZ_LAST_POS : i >= TZ_LAST_POS ? i + 1 : i; }
 static void tz_refresh(void)
@@ -5122,7 +5122,7 @@ static void man_step(int col, int dir)
 }
 static void man_cb(lv_event_t *e) { int id = (int)(intptr_t)lv_event_get_user_data(e); man_step(id % 10 % 5, id % 10 < 5 ? 1 : -1); }
 
-/* ====================================================================== jalon 6 : Bluetooth (sortie audio A2DP) */
+/* ====================================================================== milestone 6: Bluetooth (A2DP audio output) */
 #define BT_MAX 10
 static bdev_t bt_dv[BT_MAX];
 static int bt_n, bt_sel;
@@ -5159,7 +5159,7 @@ static void bt_rows(void)
     else lv_obj_add_flag(bt_msg, LV_OBJ_FLAG_HIDDEN);
 }
 static const char *const BTC_LABEL[BTC_N] = {N_("Automatique"), "SBC", "AAC", "aptX", "LDAC", "LDAC Max"};
-static void bt_layout(int conn)                        /* la ligne « Codec » s'intercale sous l'etat quand un casque est connecte */
+static void bt_layout(int conn)                        /* the "Codec" line is inserted below the state when headphones are connected */
 {
     int dy = conn ? 56 : 0;
     lv_obj_set_y(bt_hdr, 158 + dy);
@@ -5169,7 +5169,7 @@ static void bt_layout(int conn)                        /* la ligne « Codec » s
     lv_obj_set_height(bt_list_sc, SH - 182 - dy);
     if (conn) lv_obj_clear_flag(bt_codrow, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(bt_codrow, LV_OBJ_FLAG_HIDDEN);
 }
-static int btc_base(int c) { return c == BTC_LDACHQ ? BTC_LDAC : c; }     /* le codec de la liaison, quel que soit le debit */
+static int btc_base(int c) { return c == BTC_LDACHQ ? BTC_LDAC : c; }     /* the codec of the link, whatever the bitrate */
 static void bt_status_refresh(void)
 {
     const bstat_t *s = bt_status();
@@ -5193,7 +5193,7 @@ static void bt_status_refresh(void)
     unsigned cmask = 0;
     if (!s->cur_mac[0] || !btcaps_get(s->cur_mac, &cmask, &act) || act >= BTC_N) act = 0;
     char cv[64], ca[32];
-    if (act && !cod) snprintf(cv, sizeof cv, "%s · %s", tr(BTC_LABEL[cod]), BTC_LABEL[act]);     /* « Automatique · AAC » */
+    if (act && !cod) snprintf(cv, sizeof cv, "%s · %s", tr(BTC_LABEL[cod]), BTC_LABEL[act]);     /* "Automatic · AAC" */
     else if (act && act != btc_base(cod)) { snprintf(ca, sizeof ca, tr("actif : %s"), BTC_LABEL[act]); snprintf(cv, sizeof cv, "%s · %s", tr(BTC_LABEL[cod]), ca); }
     else snprintf(cv, sizeof cv, "%s", tr(BTC_LABEL[cod]));
     set_txt(bt_codval, cv);
@@ -5218,15 +5218,15 @@ static void codec_sheet(void)
     gc_t it[BTC_N];
     char sub[120];
     static char ic[BTC_N][4];
-    for (int i = 0; i < BTC_N; i++) {                                   /* ordre de BTC_x : du moins au plus qualitatif */
+    for (int i = 0; i < BTC_N; i++) {                                   /* order of BTC_x: from the lowest to the highest quality */
         ic[i][0] = 2; ic[i][1] = 'A' + i; ic[i][2] = i == cur_c ? '*' : ' ';
         it[i].icon = ic[i];
         it[i].label = tr(BTC_LABEL[i]);
         it[i].id = S_BC_0 + i;
         it[i].danger = 0;
-        it[i].off = known && i > 0 && i != cur_c && !(mask >> btc_base(i) & 1) && !(mask & BTCAPS_OTHER && i >= BTC_APTX);   /* le casque ne l'annonce pas */
+        it[i].off = known && i > 0 && i != cur_c && !(mask >> btc_base(i) & 1) && !(mask & BTCAPS_OTHER && i >= BTC_APTX);   /* the headphones do not announce it */
     }
-    /* une ligne sur le codec en service (a defaut, celui choisi) ; debits mesures a l'emission (RAPPORT §89, §90) */
+    /* one line about the codec in use (otherwise the chosen one); bitrates measured when sending (RAPPORT §89, §90) */
     static const char *const INFO[BTC_N] = {NULL,
         N_("SBC : universel, basique · ~330 kbit/s"), N_("AAC : bon à petit débit · ~310 kbit/s"),
         N_("aptX : débit constant · ~350 kbit/s"), N_("LDAC : débit adaptatif · ~310 kbit/s"),
@@ -5310,16 +5310,16 @@ static void bt_sheet_act(int id)
 void ui_bt_event(void)
 {
     const bstat_t *s = bt_status();
-    /* sortie audio : suit l'appareil connecte */
+    /* audio output: follows the connected device */
     if (strcmp(s->cur_mac, bt_routed)) {
         int had = bt_routed[0];
         snprintf(bt_routed, sizeof bt_routed, "%s", s->cur_mac);
         int paused = 0;
-        if (had && !s->cur_mac[0]) {                    /* casque parti : pause, pour ne pas continuer sur la prise */
+        if (had && !s->cur_mac[0]) {                    /* headphones gone: pause, so as not to go on through the jack */
             astatus_t as;
             audio_get_status(&as);
             if (as.state == AS_PLAYING) audio_pause();
-            paused = as.state != AS_IDLE;               /* le moteur a pu s'en apercevoir avant nous */
+            paused = as.state != AS_IDLE;               /* the engine may have noticed before us */
         }
         audio_set_bt(bt_routed);
         char t[96];
@@ -5329,10 +5329,10 @@ void ui_bt_event(void)
     if (s->seq != bt_seen_seq) {
         bt_seen_seq = s->seq;
         if (s->last_job == BTJ_CONNECT && !s->last_ok) ui_toast(tr("Connexion impossible"));
-        if (s->last_job == BTJ_POWER && !s->last_ok && s->state != BTS_ON) { /* extinction normale ou allumage rate */ }
+        if (s->last_job == BTJ_POWER && !s->last_ok && s->state != BTS_ON) { /* normal turning off, or failed turning on */ }
     }
     if (s->cur_mac[0]) lv_obj_clear_flag(sb_bt, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(sb_bt, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_set_width(sb_mid, s->cur_mac[0] ? SW - 208 : SW - 184);     /* le titre s'arrete avant l'icone Bluetooth */
+    lv_obj_set_width(sb_mid, s->cur_mac[0] ? SW - 208 : SW - 184);     /* the title stops before the Bluetooth icon */
     lv_obj_t *a = lv_screen_active();
     if (a == scr_bt) { bt_status_refresh(); bt_rows(); }
     if (a == scr_set) settings_refresh();
@@ -5383,7 +5383,7 @@ static void build_bt(void)
     }
     lv_obj_set_style_pad_bottom(sc, 8, 0);
 }
-/* ---- actions du jalon 5 : renvoie 1 si l'identifiant est traite */
+/* ---- actions of milestone 5: returns 1 if the identifier is handled */
 static void bl_slider_cb(lv_event_t *e)
 {
     lv_obj_t *s = lv_event_get_target(e);
@@ -5403,7 +5403,7 @@ static int m5_act(int id)
         const wstat_t *w = net_wifi();
         if (w->state == WF_BUSY) return 1;
         int on = w->state == WF_OFF;
-        if (on) unlink(DATA_DIR "/nowifi");                     /* lu au demarrage : Wi-Fi laisse coupe si coupe ici */
+        if (on) unlink(DATA_DIR "/nowifi");                     /* read at startup: Wi-Fi left off if turned off here */
         else { FILE *f = fopen(DATA_DIR "/nowifi", "w"); if (f) fclose(f); }
         wifi_set(on);
         net_refresh();
@@ -5462,7 +5462,7 @@ void ui_net_event(void)
         if (ns == NTP_OK || ns == NTP_FAIL) ntp_user = 0;
     }
 }
-static void m5_tick(void)                 /* toutes les 250 ms */
+static void m5_tick(void)                 /* every 250 ms */
 {
     static int last_min = -1;
     time_t t = time(NULL);
@@ -5633,7 +5633,7 @@ static void build_settings(void)
     lv_obj_set_scrollbar_mode(sc, LV_SCROLLBAR_MODE_OFF);
     lv_obj_clear_flag(sc, LV_OBJ_FLAG_SCROLL_ELASTIC);
     lv_obj_set_style_pad_bottom(sc, 16, 0);
-    int y = 0;                                              /* pas de titre de page : l'onglet du bas le dit */
+    int y = 0;                                              /* no page title: the bottom tab tells it */
     set_section(sc, y, SI_WIFI, tr("RÉSEAU"));
     lv_obj_t *c = card(sc, y + SEC_H, 120);
     lv_obj_t *r = tap(c, 0, 0, 276, 60, -1, 14, A_WF_OPEN);
@@ -5688,7 +5688,7 @@ static void build_settings(void)
         lbt(r, f16, T_TX, 46, 15, 150, LEFT, tr(snd[i].name));
         lv_obj_t *v = lbl(r, f13, T_TX2, 192, 18, 108, RIGHT);
         if (i == 0) set_out_val = v; else if (i == 1) set_flt_val = v; else if (i == 2) set_rg_val = v; else if (i == 3) set_eq_val = v; else set_gain_val = v;
-        if (i < 4) ico(r, LV_SYMBOL_RIGHT, S14, T_TX2, 306, 0, 22, 55);         /* gain : chaque toucher passe au suivant */
+        if (i < 4) ico(r, LV_SYMBOL_RIGHT, S14, T_TX2, 306, 0, 22, 55);         /* gain: each touch goes to the next one */
         if (i) fbox(c, 12, i * 56 - 1, 312, 1, F_SEP, 0);
     }
     y += 280 + 10;
@@ -5788,7 +5788,7 @@ static void build_settings(void)
     set_info = lbl(c, f13, T_TX2, 46, 376, 280, LEFT);
     fbox(c, 12, 402, 312, 1, F_SEP, 0);
     acc_icon(c, 8, 419, SI_INFO);
-    lbt(c, f16, T_TX, 46, 412, 140, LEFT, HIBYUI_NAME);               /* numero de version + identifiant de construction */
+    lbt(c, f16, T_TX, 46, 412, 140, LEFT, HIBYUI_NAME);               /* version number + build identifier */
     lbt(c, f16, T_ACC, 150, 412, 174, RIGHT, HIBYUI_VERSION);
     set_ver = lbl(c, f13, T_TX2, 46, 436, 280, LEFT);
     { char u[96]; snprintf(u, sizeof u, tr("D'après %s"), HIBYUI_UPSTREAM); lbt(c, f13, T_TX2, 46, 456, 280, LEFT, u); }
@@ -5832,11 +5832,11 @@ static void build_settings(void)
     build_nav(scr_set, 3);
 }
 
-/* ------------------------------------------------------------- fiche technique
- * Que des valeurs relevees sur l'appareil ou dans son firmware (RAPPORT §34). Pastille pleine : essaye ;
- * pastille vide : la prise en charge est la, mais pas essayee avec cette interface. */
+/* ------------------------------------------------------------- technical sheet
+ * Only values read on the device or in its firmware (RAPPORT §34). Solid pill: tested;
+ * empty pill: the support is there, but not tested with this interface. */
 typedef struct { const char *t; int on; } chip_t;
-/* pastilles rangees en lignes dans la carte c, a partir de y ; renvoie le bas de la derniere ligne */
+/* pills laid out in lines in card c, from y on; returns the bottom of the last line */
 static int chips(lv_obj_t *c, int y, const chip_t *v, int n)
 {
     int x = 12;
@@ -5852,7 +5852,7 @@ static int chips(lv_obj_t *c, int y, const chip_t *v, int n)
     }
     return y + 28;
 }
-/* lignes « nom ... valeur » d'une carte ; renvoie sa hauteur */
+/* "name ... value" lines of a card; returns its height */
 static int spec_rows(lv_obj_t *p, int y, const char *const v[][2], int n)
 {
     lv_obj_t *c = card(p, y, n * 40);
@@ -5977,7 +5977,7 @@ static void build_usb(void)
     lv_label_set_text(m, tr("La carte SD est à l'ordinateur.\nLa lecture est désactivée.\n\nÉjectez le volume sur l'ordinateur,\npuis débranchez le câble."));
 
     usb_prompt = obj(lv_layer_top(), 0, 0, SW, SH);
-    lv_obj_set_style_bg_color(usb_prompt, lv_color_black(), 0);          /* voile : noir translucide dans tous les themes */
+    lv_obj_set_style_bg_color(usb_prompt, lv_color_black(), 0);          /* veil: translucent black in every theme */
     lv_obj_set_style_bg_opa(usb_prompt, LV_OPA_70, 0);
     lv_obj_add_flag(usb_prompt, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_t *cd = fbox(usb_prompt, 22, 100, 316, 282, F_SFHI, 16);
@@ -6006,7 +6006,7 @@ static void build_usb(void)
     lv_obj_add_flag(toast_lbl, LV_OBJ_FLAG_HIDDEN);
 }
 
-/* ====================================================================== reglages : rafraichissement */
+/* ====================================================================== settings: refresh */
 static const char *bat_sym(const bat_t *b)
 {
     if (b->usb_online || b->ac_online) return LV_SYMBOL_CHARGE;
@@ -6015,7 +6015,7 @@ static const char *bat_sym(const bat_t *b)
 }
 static const char *const RQ_NAME[3] = {"Max", N_("Haute"), N_("Économie")};
 static const int NBUF_STEPS[6] = {2, 4, 6, 8, 12, 15}, CCMAX_STEPS[5] = {2, 3, 4, 5, 6};
-static int step_of(const int *v, int n, int cur, int d)           /* valeur voisine de cur dans la liste, dans le sens d */
+static int step_of(const int *v, int n, int cur, int d)           /* value next to cur in the list, in direction d */
 {
     int k = 0;
     for (int i = 0; i < n; i++) if (v[i] <= cur) k = i;
@@ -6033,7 +6033,7 @@ static void quality_sheet(void)
 static void quality_set(int q)
 {
     app_set_rq(q);
-    if (cur.radio && cur.state == AS_PLAYING) audio_play_station(cur.radio - 1);      /* la station reprend avec la nouvelle qualité */
+    if (cur.radio && cur.state == AS_PLAYING) audio_play_station(cur.radio - 1);      /* the station starts again with the new quality */
     settings_refresh();
 }
 static void cache_clear_act(void)
@@ -6074,8 +6074,8 @@ static void settings_refresh(void)
     set_txt(set_theme_val, thm_label(theme_index()));
     set_txt(set_sv_val, sv_mode_label());
     wf_summary(b, sizeof b);
-    { lv_point_t sz; lv_text_get_size(&sz, b, f13, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);     /* nom + adresse trop longs : le nom seul, */
-      if (sz.x > 230 && net_wifi()->ssid[0] && strstr(b, net_wifi()->ssid) == b)   /* l'adresse reste dans l'ecran Wi-Fi */
+    { lv_point_t sz; lv_text_get_size(&sz, b, f13, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);     /* name + address too long: the name alone, */
+      if (sz.x > 230 && net_wifi()->ssid[0] && strstr(b, net_wifi()->ssid) == b)   /* the address stays in the Wi-Fi screen */
           snprintf(b, sizeof b, "%s", net_wifi()->ssid); }
     set_txt(set_wf_sub, b);
     tg_set(set_wf_trk, set_wf_knob, net_wifi()->state != WF_OFF);
@@ -6121,7 +6121,7 @@ static void settings_refresh(void)
     snprintf(b, sizeof b, tr("Construction %s · %s"), HIBYUI_BUILD_NO " · " HIBYUI_BUILD, HIBYUI_DATE);
     set_txt(set_ver, b);
 }
-/* ====================================================================== API publique */
+/* ====================================================================== public API */
 void ui_battery(const bat_t *b)
 {
     g_bat = *b;
@@ -6166,9 +6166,9 @@ void ui_dac_mode(int on)
     sb_refresh();
 }
 int ui_get_tab(void) { return tab; }
-void ui_set_tab(int t) { if (t >= 0 && t < R_N) tab = t; }      /* derniere categorie ouverte (memorisee ; la bibliotheque s'ouvre toujours sur le menu) */
+void ui_set_tab(int t) { if (t >= 0 && t < R_N) tab = t; }      /* last open category (remembered; the library always opens on the menu) */
 void ui_settings_open(void) { go(scr_set); }
-int ui_get_theme(void) { return theme_persist_id(); }              /* ce que main.c enregistre */
+int ui_get_theme(void) { return theme_persist_id(); }              /* what main.c saves */
 static void theme_applied(void);
 void ui_set_theme(int idx)
 {
@@ -6176,11 +6176,11 @@ void ui_set_theme(int idx)
     theme_set(idx);
     theme_applied();
 }
-/* apres tout changement du theme actif */
+/* after any change of the active theme */
 static void theme_applied(void)
 {
     corners_recolor();
-    if (vl.obj) vl_update(&vl, 1);                  /* icones du menu : couleur d'accent du nouveau theme */
+    if (vl.obj) vl_update(&vl, 1);                  /* icons of the menu: accent colour of the new theme */
     thm_refresh();
     set_txt(set_theme_val, thm_label(theme_index()));
     app_save_req();
@@ -6217,7 +6217,7 @@ void ui_show_page(const char *n)
     else if (!strcmp(n, "liked")) rl_show(RL_LIKED, 0);
     else if (!strcmp(n, "hist")) np_list();
 }
-void ui_search_set(const char *q)                 /* test : saisie directe dans la recherche */
+void ui_search_set(const char *q)                 /* test: direct input into the search */
 {
     search_open();
     snprintf(sq, sizeof sq, "%s", q);
@@ -6234,23 +6234,23 @@ void ui_close_np(void) { if (lv_screen_active() == scr_np) go(scr_home); }
 lib_t *ui_lib(void) { return lib; }
 void ui_wake(void) { if (cur.radio) cover_show(); lv_obj_invalidate(lv_screen_active()); lv_obj_invalidate(lv_layer_top()); }
 
-/* ====================================================================== barre de volume en surimpression
- * Touches physiques ou doigt : un appui sur Vol+/Vol- affiche un panneau avec une barre verticale ; tout l'ecran sert de
- * surface tactile : le pouce glisse vers le haut / le bas, n'importe ou, **en relatif** (la valeur de depart est celle du
- * moment de la pose, rien a viser). Le panneau se ferme 1,5 s apres la derniere action ; un simple toucher le ferme. */
-#define VOL_DRAG_PX  320            /* glissement qui parcourt 0 -> 100 % */
-#define VOL_UP_P10_S 400            /* montee maximale : 40 % par seconde (un geste brusque ne monte pas d'un coup) */
+/* ====================================================================== volume bar overlay
+ * Physical keys or finger: a press on Vol+/Vol- shows a panel with a vertical bar; the whole screen serves as
+ * touch surface: the thumb slides up / down, anywhere, **relatively** (the starting value is the one at the
+ * moment of the touch, nothing to aim at). The panel closes 1.5 s after the last action; a simple touch closes it. */
+#define VOL_DRAG_PX  320            /* slide that covers 0 -> 100 % */
+#define VOL_UP_P10_S 400            /* fastest rise: 40 % per second (a sudden gesture does not go up at once) */
 #define VOL_CARD_W   148
 #define VOL_CARD_H   400
 #define VOL_BAR_W    96
 #define VOL_BAR_Y    58
 #define VOL_BAR_H    286
 static lv_obj_t *vol_fill, *vol_num, *vol_ico;
-static int vol_touch, vol_moved, vol_y0, vol_p0, vol_out;   /* doigt pose, a bouge, y de depart, % x10 de depart, % x10 applique */
+static int vol_touch, vol_moved, vol_y0, vol_p0, vol_out;   /* finger down, has moved, starting y, starting % x10, applied % x10 */
 static uint32_t vol_t_last;
 
 static void vol_hide_cb(lv_timer_t *t) { (void)t; if (vol_touch) return; lv_obj_add_flag(vol_ov, LV_OBJ_FLAG_HIDDEN); lv_timer_pause(vol_tmr); }
-static int vol_bt;                                           /* Bluetooth : pas de DAC, echelle lineaire sous le plafond */
+static int vol_bt;                                           /* Bluetooth: no DAC, linear scale below the cap */
 static int vol_top(void) { return vol_bt ? 1000 : vs_max(audio_get_gain(), cur.att_cap) * 10; }
 static int vol_pct10(void)
 {
@@ -6294,13 +6294,13 @@ static void vol_cb(lv_event_t *e)
         if (tgt < 0) tgt = 0;
         if (tgt > vol_top()) tgt = vol_top();
         int out = vol_out;
-        if (tgt <= out) out = tgt;                                   /* baisse : tout de suite */
+        if (tgt <= out) out = tgt;                                   /* lowering: at once */
         else { int up = (int)(dt * VOL_UP_P10_S / 1000); if (up < 1) up = 1; out = tgt - out > up ? out + up : tgt; }
         if (out != vol_out) {
             int a = vol_att_of(out);
             vol_out = out;
             audio_vol_set(a);
-            cur.att = a;                                             /* le moteur confirmera par son etat */
+            cur.att = a;                                             /* the engine will confirm through its state */
             vol_draw(out);
         }
     } else if (c == LV_EVENT_RELEASED || c == LV_EVENT_PRESS_LOST) {
@@ -6308,7 +6308,7 @@ static void vol_cb(lv_event_t *e)
         lv_timer_reset(vol_tmr);
         lv_timer_resume(vol_tmr);
     } else if (c == LV_EVENT_CLICKED && !vol_moved) {
-        lv_obj_add_flag(vol_ov, LV_OBJ_FLAG_HIDDEN);                 /* simple toucher : fermer */
+        lv_obj_add_flag(vol_ov, LV_OBJ_FLAG_HIDDEN);                 /* simple touch: close */
         lv_timer_pause(vol_tmr);
     }
 }
@@ -6330,7 +6330,7 @@ void ui_vol_flash(void)
 static void build_vol(void)
 {
     vol_ov = obj(lv_layer_top(), 0, 0, SW, SH);
-    lv_obj_set_style_bg_color(vol_ov, lv_color_black(), 0);            /* voile : noir translucide dans tous les themes */
+    lv_obj_set_style_bg_color(vol_ov, lv_color_black(), 0);            /* veil: translucent black in every theme */
     lv_obj_set_style_bg_opa(vol_ov, LV_OPA_50, 0);
     lv_obj_add_flag(vol_ov, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(vol_ov, vol_cb, LV_EVENT_ALL, NULL);
@@ -6345,7 +6345,7 @@ static void build_vol(void)
     vol_tmr = lv_timer_create(vol_hide_cb, 1500, NULL);
     lv_timer_pause(vol_tmr);
 }
-/* ---- fenetre d'information de l'egaliseur magique : disque d'accent + etoile, etat en grand, presentation retenue */
+/* ---- information window of the magic equalizer: accent disc + star, state in large, chosen preset */
 static lv_obj_t *mg_ov, *mg_card, *mg_disc, *mg_spk_on, *mg_spk_off, *mg_state, *mg_l1, *mg_l2;
 static lv_timer_t *mg_tmr;
 #define MG_W 280
@@ -6364,7 +6364,7 @@ static void mg_modal(int on, const char *state_extra, const char *l1, const char
     set_txt(mg_l1, l1);
     set_txt(mg_l2, l2);
     lv_obj_clear_flag(mg_ov, LV_OBJ_FLAG_HIDDEN);
-    lv_anim_t a;                                                  /* la carte monte de 18 px en 200 ms */
+    lv_anim_t a;                                                  /* the card rises by 18 px in 200 ms */
     lv_anim_init(&a);
     lv_anim_set_var(&a, mg_card);
     lv_anim_set_exec_cb(&a, mg_anim_y);
@@ -6421,7 +6421,7 @@ void ui_cover_event(void)
     int fl = cover_drain_events();
     if (fl & 1) { cover_ev = 1; cover_show(); cover_ev = 0; cover_prefetch(); if (sv_is_on()) sv_tick(); }
     if (fl & 4) sv_tick();
-    if (fl & 2) {                                   /* miniature prete : redessine les lignes de la liste visible */
+    if (fl & 2) {                                   /* thumbnail ready: redraws the lines of the visible list */
         lv_obj_t *act = lv_screen_active();
         vlist_t *ls[] = {&vl, &vq, &vs, &ve};
         for (int k = 0; k < 4; k++) if (ls[k]->obj && lv_obj_get_screen(ls[k]->obj) == act && ls[k]->thumb) vl_update(ls[k], 1);
@@ -6448,20 +6448,20 @@ void ui_set_lib(lib_t *l)
     lib = l;
     if (sq[0]) sr_run(); else vl_reset(&vs, 0, 0);
     int t = tab;
-    if (stk[depth].kind == M_PLAYLISTS || stk[depth].kind == M_PLAYLIST) {       /* une playlist ouverte reste ouverte (telechargement) */
+    if (stk[depth].kind == M_PLAYLISTS || stk[depth].kind == M_PLAYLIST) {       /* an open playlist stays open (download) */
         stk[depth].scroll = lv_obj_get_scroll_y(vl.obj);
         data_free();
         if (stk[depth].kind == M_PLAYLIST && stk[depth].arg < npl) pl_open(pls[stk[depth].arg].path);
         model_show();
-    } else if (jm_view(stk[depth].kind)) {            /* les pages Jamendo ne dependent pas de l'index */
-        stk[depth].scroll = lv_obj_get_scroll_y(vl.obj);      /* la liste ne bouge pas (reanalyse apres un telechargement) */
+    } else if (jm_view(stk[depth].kind)) {            /* the Jamendo pages do not depend on the index */
+        stk[depth].scroll = lv_obj_get_scroll_y(vl.obj);      /* the list does not move (new scan after a download) */
         data_free();
         model_show();
     } else {
         memset(tab_scroll, 0, sizeof tab_scroll);
         set_root(t);
     }
-    if (lv_screen_active() == scr_edit && ed_src == 1) { pl_open(ed_pl); ed_refresh(1); }     /* « Modifier » ouvert : relu */
+    if (lv_screen_active() == scr_edit && ed_src == 1) { pl_open(ed_pl); ed_refresh(1); }     /* "Edit" open: read again */
     if (old) lib_unref(old);
 }
 

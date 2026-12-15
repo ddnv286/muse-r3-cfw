@@ -1,9 +1,9 @@
-/* radio.c : voir radio.h.
- * Favoris (DATA_DIR/radio_fav) : une station par ligne ; son identifiant seul pour une station integree, et
- * « id TAB nom TAB adresse TAB codec TAB debit » pour une station de l'annuaire.
- * Logos : une image posee sur la carte (radio_logos/<id>.jpg ou .png, ou le dossier cache .radio_logos) passe avant tout
- * et sa version reduite reste sur la carte ; sinon, pour Radio Paradise, l'image de la chaine est telechargee une fois dans
- * DATA_DIR. Le dossier cache n'est vu d'aucune version de la bibliotheque : y deposer des images ne change pas l'index. */
+/* radio.c: see radio.h.
+ * Favourites (DATA_DIR/radio_fav): one station per line; its identifier alone for a built-in station, and
+ * "id TAB name TAB address TAB codec TAB bitrate" for a station of the directory.
+ * Logos: a picture put on the card (radio_logos/<id>.jpg or .png, or the hidden folder .radio_logos) goes before everything
+ * and its reduced version stays on the card; otherwise, for Radio Paradise, the picture of the channel is downloaded once into
+ * DATA_DIR. The hidden folder is not seen by any version of the library: putting pictures there does not change the index. */
 #define _GNU_SOURCE
 #include "app.h"
 #include "radio.h"
@@ -20,13 +20,13 @@
 #include <sys/stat.h>
 
 #define LOGO_DIR DATA_DIR "/radio"
-#define SD_LOGOS "/mnt/sd_0/radio_logos"          /* depose par l'utilisateur : prioritaire */
+#define SD_LOGOS "/mnt/sd_0/radio_logos"          /* put there by the user: has priority */
 #define SD_HIDDEN "/mnt/sd_0/.radio_logos"
 #define SD_CACHE SD_HIDDEN "/.cache"
 #define FAV_FILE DATA_DIR "/radio_fav"
 #define LAST_FILE DATA_DIR "/radio_last"
 #define LIKED_FILE DATA_DIR "/radio_liked"
-#define ART_FILE "/tmp/hibyui_art.rgb"           /* en memoire vive : une pochette par titre n'use pas la flash */
+#define ART_FILE "/tmp/hibyui_art.rgb"           /* in RAM: one cover per track does not wear the flash */
 #define LIKED_MAX 200
 #define HIST_MAX 24
 #define LOGO_BYTES (RADIO_LOGO_PX * RADIO_LOGO_PX * 2)
@@ -72,7 +72,7 @@ static const station_t ST[] = {
     RF("franceculture", "France Culture"),
     RF("franceinfo", "franceinfo"),
     RF("mouv", "Mouv'"),
-    /* le flux AAC de KEXP commence par une courte annonce publicitaire inseree par leur service ; NTS : MP3 256 sans autre debit */
+    /* the AAC stream of KEXP starts with a short advert inserted by their service; NTS: MP3 256 with no other bitrate */
     {"kexp", "KEXP", RGRP_KEXP, -1, {"https://kexp.streamguys1.com/kexp160.aac", "https://kexp-mp3-128.streamguys1.com/kexp128.mp3", "https://kexp.streamguys1.com/kexp64.aac"},
      {"AAC 160", "MP3 128", "AAC 64"}},
     {"nts1", "NTS 1", RGRP_NTS, -1, {"https://stream-relay-geo.ntslive.net/stream", NULL, NULL}, {"MP3 256", NULL, NULL}},
@@ -86,7 +86,7 @@ static int fav[RADIO_FAV_MAX], nfav;
 /* ------------------------------------------------------------------ stations */
 typedef struct { char id[44], name[80], url[300], codec[8], qual[16]; int bitrate, used; station_t st; } ext_t;
 static ext_t X[RADIO_EXT_MAX];
-static int xnext;                                 /* prochaine place a essayer */
+static int xnext;                                 /* next place to try */
 
 static ext_t *ext_of(int i) { return i >= NST && i < NST + RADIO_EXT_MAX && X[i - NST].used ? &X[i - NST] : NULL; }
 int radio_n(void) { return NST; }
@@ -111,7 +111,7 @@ static int fav_pos(int i)
     for (int k = 0; k < nfav; k++) if (fav[k] == i) return k;
     return -1;
 }
-/* copie bornee sans couper un caractere UTF-8 ; tabulations et retours a la ligne separent les champs des fichiers */
+/* bounded copy without cutting a UTF-8 character; tabs and line ends separate the fields of the files */
 static void field(char *d, size_t n, const char *s)
 {
     snprintf(d, n, "%s", s);
@@ -135,7 +135,7 @@ static int split_tabs(char *l, char **f, int max)
     }
     return n;
 }
-static int ext_add(const char *id, const char *name, const char *url, const char *codec, int bitrate, int playing)   /* verrou tenu */
+static int ext_add(const char *id, const char *name, const char *url, const char *codec, int bitrate, int playing)   /* lock held */
 {
     int at = -1;
     for (int k = 0; k < RADIO_EXT_MAX; k++) if (X[k].used && !strcmp(X[k].id, id)) at = k;
@@ -154,7 +154,7 @@ static int ext_add(const char *id, const char *name, const char *url, const char
     field(e->url, sizeof e->url, url);
     field(e->codec, sizeof e->codec, codec);
     e->bitrate = bitrate;
-    memcpy(e->qual, e->codec, sizeof e->codec);             /* « MP3 128 », « FLAC » */
+    memcpy(e->qual, e->codec, sizeof e->codec);             /* "MP3 128", "FLAC" */
     size_t ql = strlen(e->qual);
     if (strcasecmp(e->codec, "FLAC") && bitrate > 0) snprintf(e->qual + ql, sizeof e->qual - ql, " %d", bitrate);
     e->st = (station_t){e->id, e->name, RGRP_OTHER, -1, {e->url, NULL, NULL}, {e->qual, NULL, NULL}};
@@ -171,8 +171,8 @@ int radio_add_external(const char *uuid, const char *name, const char *url, cons
     pthread_mutex_unlock(&mx);
     return r;
 }
-/* une ligne d'un fichier (favoris, derniere station) : le numero de la station, -1 si illisible */
-static int station_line(char *l)                   /* verrou tenu */
+/* one line of a file (favourites, last station): the number of the station, -1 if unreadable */
+static int station_line(char *l)                   /* lock held */
 {
     char *f[5];
     int n = split_tabs(l, f, 5);
@@ -211,8 +211,8 @@ int radio_last_get(void)
     return r;
 }
 
-/* ------------------------------------------------------------------ favoris */
-static void fav_save(void)                       /* verrou tenu */
+/* ------------------------------------------------------------------ favourites */
+static void fav_save(void)                       /* lock held */
 {
     FILE *f = fopen(FAV_FILE ".tmp", "w");
     if (!f) return;
@@ -231,21 +231,21 @@ void radio_init(void)
             if (i >= 0 && nfav < RADIO_FAV_MAX && fav_pos(i) < 0) fav[nfav++] = i;
         }
         fclose(f);
-    } else {                                      /* premier lancement */
+    } else {                                      /* first launch */
         fav[nfav++] = radio_find("rp-main");
         fav[nfav++] = radio_find("fip");
     }
     pthread_mutex_unlock(&mx);
 }
-static unsigned hide;                             /* sources masquees (radio.h) */
+static unsigned hide;                             /* hidden sources (radio.h) */
 void radio_hidden_set(unsigned mask) { pthread_mutex_lock(&mx); hide = mask; pthread_mutex_unlock(&mx); }
 unsigned radio_hidden(void) { return hide; }
-static int shown(int i)                           /* favori a montrer : une station de l'annuaire l'est toujours */
+static int shown(int i)                           /* favourite to show: a station of the directory always is */
 {
     const station_t *x = radio_station(i);
     return x && (x->group == RGRP_OTHER || !(hide >> x->group & 1));
 }
-static int favs_shown(int *out, int max)          /* mx deja pris */
+static int favs_shown(int *out, int max)          /* mx already held */
 {
     int n = 0;
     for (int k = 0; k < nfav && n < max; k++) if (shown(fav[k])) out[n++] = fav[k];
@@ -287,7 +287,7 @@ void radio_fav_move(int i, int delta)
 {
     pthread_mutex_lock(&mx);
     int k = fav_pos(i), to = k + delta;
-    while (to >= 0 && to < nfav && !shown(fav[to])) to += delta;      /* par-dessus les favoris masques */
+    while (to >= 0 && to < nfav && !shown(fav[to])) to += delta;      /* on top of the hidden favourites */
     if (k >= 0 && to >= 0 && to < nfav) { int t = fav[k]; fav[k] = fav[to]; fav[to] = t; fav_save(); }
     pthread_mutex_unlock(&mx);
 }
@@ -301,17 +301,17 @@ int radio_step(int cur, int delta)
     return r;
 }
 
-/* ------------------------------------------------------------------ logos, pochettes, titres en cours : un fil */
-#define NP_MAX 12                                 /* les chaines Radio Paradise sont en tete de ST */
+/* ------------------------------------------------------------------ logos, covers, current titles: one thread */
+#define NP_MAX 12                                 /* the Radio Paradise channels are at the head of ST */
 static pthread_cond_t lcv = PTHREAD_COND_INITIALIZER;
 static int lq[64], lqn, lstarted;
-static double lfail[NST];                         /* dernier echec : pas de nouvel essai avant une minute */
+static double lfail[NST];                         /* last failure: no new try for a minute */
 static volatile unsigned lrev;
 static char art_want[200], art_done[200];
 static struct { double until; int want; char text[200]; } np[NP_MAX];
 
 unsigned radio_logo_rev(void) { return lrev; }
-void radio_logo_clear(void)                       /* logos telecharges (Radio Paradise) : ils reviennent a la demande */
+void radio_logo_clear(void)                       /* downloaded logos (Radio Paradise): they come back on demand */
 {
     DIR *d = opendir(LOGO_DIR);
     struct dirent *e;
@@ -406,7 +406,7 @@ static void make_art(const char *url)
     free(img);
     if (!px) return;
     pthread_mutex_lock(&mx);
-    art_done[0] = 0;                              /* le fichier change : plus valable jusqu'a la fin de l'ecriture */
+    art_done[0] = 0;                              /* the file changes: not valid until the write is finished */
     pthread_mutex_unlock(&mx);
     if (!save_rgb(ART_FILE, px)) {
         pthread_mutex_lock(&mx);
@@ -425,7 +425,7 @@ static void make_np(int i)
     if (b) {
         js_str((const char *)b, "artist", artist, sizeof artist);
         js_str((const char *)b, "title", title, sizeof title);
-        left = js_int((const char *)b, "time", 0);        /* secondes avant le titre suivant */
+        left = js_int((const char *)b, "time", 0);        /* seconds before the next track */
         free(b);
     }
     pthread_mutex_lock(&mx);
@@ -461,7 +461,7 @@ static void *worker(void *a)
     }
     return NULL;
 }
-static void wake(void)                            /* verrou tenu */
+static void wake(void)                            /* lock held */
 {
     if (!lstarted) {
         pthread_t t;
@@ -485,7 +485,7 @@ void radio_logo_request(int i)
     pthread_mutex_unlock(&mx);
 }
 const char *radio_art_file(void) { return ART_FILE; }
-static int host_is(const char *h, size_t hl, const char *dom)      /* h (longueur hl) est dom ou un sous-domaine */
+static int host_is(const char *h, size_t hl, const char *dom)      /* h (length hl) is dom or a subdomain */
 {
     size_t dl = strlen(dom);
     return hl == dl ? !strncmp(h, dom, dl) : hl > dl && h[hl - dl - 1] == '.' && !strncmp(h + hl - dl, dom, dl);
@@ -500,7 +500,7 @@ static int art_host_ok(const char *url)
 }
 void radio_art_request(const char *url)
 {
-    /* l'adresse vient du flux ou d'une API : on ne suit que les serveurs d'images connus (Radio Paradise, pochettes de KEXP, emissions de NTS) */
+    /* the address comes from the stream or from an API: only the known picture servers are followed (Radio Paradise, covers of KEXP, NTS shows) */
     if (!art_host_ok(url)) return;
     pthread_mutex_lock(&mx);
     if (strcmp(art_done, url)) { snprintf(art_want, sizeof art_want, "%s", url); wake(); }
@@ -518,7 +518,7 @@ void radio_np_refresh(int i)
     if (i < 0 || i >= NP_MAX || i >= NST || ST[i].rpchan < 0) return;
     pthread_mutex_lock(&mx);
     if (!np[i].want && mono() >= np[i].until) {
-        np[i].until = mono() + 20;                /* pas de seconde demande pendant la premiere */
+        np[i].until = mono() + 20;                /* no second request during the first one */
         np[i].want = 1;
         wake();
     }
@@ -533,10 +533,10 @@ int radio_np_text(int i, char *out, size_t n)
     return r;
 }
 
-/* ------------------------------------------------------------------ titre en cours de KEXP et NTS (API, sans metadonnees dans le flux) */
+/* ------------------------------------------------------------------ current title of KEXP and NTS (API, no metadata in the stream) */
 static pthread_cond_t mcv = PTHREAD_COND_INITIALIZER;
 static struct { int st, started; double next; char text[200], art[160]; unsigned rev; } mt = {.st = -1};
-static void meta_fetch(int st, char *text, char *art)         /* text : « Artiste - Titre » (KEXP) ou nom de l'emission (NTS) */
+static void meta_fetch(int st, char *text, char *art)         /* text: "Artist - Title" (KEXP) or name of the show (NTS) */
 {
     const char *id = ST[st].id;
     if (!strcmp(id, "kexp")) {
@@ -546,7 +546,7 @@ static void meta_fetch(int st, char *text, char *art)         /* text : « Artis
             char artist[100] = "", song[100] = "";
             js_str(p, "artist", artist, sizeof artist);
             js_str(p, "song", song, sizeof song);
-            if (song[0]) {                                    /* entre deux morceaux (« airbreak ») : rien */
+            if (song[0]) {                                    /* between two songs ("airbreak"): nothing */
                 snprintf(text, 200, "%s%s%s", artist, artist[0] ? " - " : "", song);
                 js_str(p, "thumbnail_uri", art, 160);
             }
@@ -558,7 +558,7 @@ static void meta_fetch(int st, char *text, char *art)         /* text : « Artis
         for (const char *p = r ? js_first(r) : NULL; p; p = js_next(p)) {
             char ch[8] = "";
             js_str(p, "channel_name", ch, sizeof ch);
-            if (strcmp(ch, id + 3)) continue;                  /* « nts1 » -> chaine « 1 » */
+            if (strcmp(ch, id + 3)) continue;                  /* "nts1" -> channel "1" */
             const char *now = js_find(p, "now"), *e = now ? js_find(now, "embeds") : NULL, *d = e ? js_find(e, "details") : NULL;
             const char *m = d ? js_find(d, "media") : NULL;
             if (now) js_str(now, "broadcast_title", text, 200);
@@ -629,10 +629,10 @@ int radio_meta_get(int i, char *title, size_t n, char *art, size_t an, unsigned 
     return r;
 }
 
-/* ------------------------------------------------------------------ titres entendus et « Reperes » (fil interface) */
+/* ------------------------------------------------------------------ heard titles and "Marked" ones (interface thread) */
 static rtitle_t hist[HIST_MAX];
-static int hist_n, hist_head;                     /* hist_head : prochaine case */
-static rtitle_t *liked;                           /* dans l'ordre du fichier : le plus ancien d'abord */
+static int hist_n, hist_head;                     /* hist_head: next slot */
+static rtitle_t *liked;                           /* in the order of the file: the oldest first */
 static int liked_n;
 
 static void title_fill(rtitle_t *t, int station, const char *artist, const char *title)
@@ -656,7 +656,7 @@ void radio_hist_add(int station, const char *artist, const char *title)
 {
     const station_t *x = radio_station(station);
     if (!x || !title[0]) return;
-    if (hist_n) {                                 /* reconnexion : le meme titre revient, on ne le note qu'une fois */
+    if (hist_n) {                                 /* reconnection: the same title comes back, it is only noted once */
         const rtitle_t *p = &hist[(hist_head + HIST_MAX - 1) % HIST_MAX];
         if (!strcmp(p->sid, x->id) && same_song(p, artist, title)) return;
     }

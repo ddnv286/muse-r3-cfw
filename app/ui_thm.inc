@@ -1,6 +1,6 @@
-/* ui_thm.inc : choix du theme, themes personnels (creation de zero ou par copie) et selecteur de couleur au doigt.
- * Inclus par ui.c. Les apercus et pastilles portent des couleurs litterales : ce sont celles d'un autre theme que
- * l'actif. Le reste de ces ecrans garde le theme actif : un brouillon illisible ne bloque donc jamais l'editeur. */
+/* ui_thm.inc: theme choice, personal themes (created from scratch or by copy) and finger colour picker.
+ * Included by ui.c. The previews and swatches carry literal colours: they are those of a theme other than
+ * the active one. The rest of these screens keeps the active theme: so an unreadable draft never blocks the editor. */
 
 #define TH_SLOTS (HB_NTHEMES + TH_USER_MAX)
 #define CP_W 336
@@ -11,7 +11,7 @@
 #define CP_HH 36
 
 static lv_obj_t *thm_box, *thm_head, *thm_new, *thm_row[TH_SLOTS], *thm_chk[TH_SLOTS];
-static int thm_pick;                                    /* la liste sert a choisir le theme a copier */
+static int thm_pick;                                    /* the list is used to choose the theme to copy */
 
 static void lit_bg(lv_obj_t *o, uint32_t c) { lv_obj_set_style_bg_color(o, lv_color_hex(c), 0); lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0); }
 static void lit_tx(lv_obj_t *o, uint32_t c) { lv_obj_set_style_text_color(o, lv_color_hex(c), 0); }
@@ -21,7 +21,7 @@ static lv_obj_t *lit_box(lv_obj_t *p, int x, int y, int w, int h, int r)
     lv_obj_set_style_radius(o, r, 0);
     return o;
 }
-/* zone tactile avec sa propre fonction (tap() passe par act_cb) */
+/* touch area with its own function (tap() goes through act_cb) */
 static lv_obj_t *tapf(lv_obj_t *p, int x, int y, int w, int h, int fill, int r, lv_event_cb_t cb, int data)
 {
     lv_obj_t *o = tap(p, x, y, w, h, fill, r, 0);
@@ -31,16 +31,16 @@ static lv_obj_t *tapf(lv_obj_t *p, int x, int y, int w, int h, int fill, int r, 
 }
 #define EV_DATA(e) ((int)(intptr_t)lv_event_get_user_data(e))
 
-/* ---------------------------------------------------------------- liste des themes */
+/* ---------------------------------------------------------------- list of the themes */
 static void ted_open(int k, const thuser_t *start);
 
-/* nom libre : « Perso 1 », ou « Cerise 2 » pour une copie */
+/* free name: "Perso 1", or "Cerise 2" for a copy */
 static const char *thm_label(int i) { return i < HB_NTHEMES ? tr(theme_get(i)->name) : theme_get(i)->name; }
 static void thm_free_name(const char *base, int first, char *out, size_t n)
 {
     char b[TH_NAME];
     snprintf(b, sizeof b, "%s", base);
-    size_t l = strlen(b);                               /* « Cerise 2 » copie : on repart de « Cerise » */
+    size_t l = strlen(b);                               /* "Cerise 2" copied: start again from "Cerise" */
     while (l && b[l - 1] >= '0' && b[l - 1] <= '9') l--;
     if (l && l < strlen(b) && b[l - 1] == ' ') b[l - 1] = 0;
     for (int num = first; num < 100; num++) {
@@ -75,7 +75,7 @@ static void thm_add_row(int i, int y)
     thm_row[i] = r;
     lbt(r, f16, T_TX, 12, 16, 124, LEFT, thm_label(i));
     const uint32_t dots[5] = {h->bg, h->surface_hi, h->text, h->fill, h->error};
-    for (int k = 0; k < (mine ? 3 : 5); k++) {          /* un theme personnel : trois pastilles et le crayon */
+    for (int k = 0; k < (mine ? 3 : 5); k++) {          /* a personal theme: three swatches and the pencil */
         fbox(r, 140 + k * 34, 9, 30, 34, F_SEP, 8);
         lit_bg(lit_box(r, 141 + k * 34, 10, 28, 32, 7), dots[mine ? (k == 0 ? 0 : k + 1) : k]);
     }
@@ -94,7 +94,7 @@ static void thm_refresh(void)
         vis(thm_chk[i], on);
     }
 }
-/* reconstruit la liste (ne pas appeler depuis le clic d'une de ses lignes) */
+/* rebuilds the list (do not call from the click of one of its lines) */
 static void thm_fill(void)
 {
     int32_t sy = lv_obj_get_scroll_y(thm_box);
@@ -108,7 +108,7 @@ static void thm_fill(void)
         lbt(thm_box, f13, T_TX2, 20, y + 4, 300, LEFT, tr("THÈMES"));
         y += 26;
     }
-    for (int i = 0; i < HB_NTHEMES; i++, y += 56)                      /* les derniers de la table en tete, M.U.S.E. d'abord */
+    for (int i = 0; i < HB_NTHEMES; i++, y += 56)                      /* the last ones of the table first, M.U.S.E. at the top */
         thm_add_row(i < HB_NFEATURED ? HB_NTHEMES - 1 - i : i - HB_NFEATURED, y);
     set_txt(thm_head, thm_pick ? tr("Copier quel thème ?") : tr("Thème"));
     vis(thm_new, !thm_pick);
@@ -144,11 +144,11 @@ static void build_themes(void)
     thm_fill();
 }
 
-/* ---------------------------------------------------------------- apercu d'un brouillon */
+/* ---------------------------------------------------------------- preview of a draft */
 typedef struct { lv_obj_t *root, *bar, *b1, *b2, *play, *pico, *t1, *t2, *chip, *chipt, *line, *trk, *fill, *knob, *err; } prev_t;
 static void prev_build(prev_t *v, lv_obj_t *p, int y)
 {
-    fbox(p, 11, y - 1, 338, 124, F_SEP, 15);            /* liseré : l'apercu reste visible si son fond est celui de l'ecran */
+    fbox(p, 11, y - 1, 338, 124, F_SEP, 15);            /* border: the preview stays visible if its background is the one of the screen */
     v->root = lit_box(p, 12, y, 336, 122, 14);
     v->bar = lit_box(v->root, 8, 8, 320, 42, 10);
     v->b1 = lbt(v->bar, f13, T_TX, 12, 3, 220, LEFT, tr("Titre en cours"));
@@ -182,13 +182,13 @@ static void warn_show(lv_obj_t *l, const thuser_t *u)
     theme_text(l, w ? T_ERR : T_TX2);
 }
 
-/* ---------------------------------------------------------------- editeur d'un theme personnel */
+/* ---------------------------------------------------------------- editor of a personal theme */
 static const char *const TK_LABEL[TK_N] = {N_("Fond"), N_("Surface"), N_("Surface élevée"), N_("Texte"), N_("Texte secondaire"), N_("Accent"), N_("Accent appuyé"), N_("Séparateur"), N_("Erreur")};
-static const int TK_ORDER[TK_N] = {TK_BG, TK_TX, TK_ACC, TK_SF, TK_SFHI, TK_TX2, TK_SEP, TK_ACCPR, TK_ERR};   /* les trois principales d'abord */
+static const int TK_ORDER[TK_N] = {TK_BG, TK_TX, TK_ACC, TK_SF, TK_SFHI, TK_TX2, TK_SEP, TK_ACCPR, TK_ERR};   /* the three main ones first */
 static lv_obj_t *ted_box, *ted_name, *ted_warn, *ted_del, *ted_sw[TK_N], *ted_hex[TK_N];
 static prev_t ted_pv, cp_pv;
 static thuser_t ted, ted_orig;
-static int ted_k;                                       /* theme personnel modifie, -1 : nouveau */
+static int ted_k;                                       /* personal theme being changed, -1: new */
 
 static void cp_open(int token);
 static int ted_changed(void) { return ted_k < 0 || memcmp(&ted, &ted_orig, sizeof ted); }
@@ -208,7 +208,7 @@ static void ted_refresh(void)
 static void ted_open(int k, const thuser_t *start)
 {
     ted_k = k;
-    memset(&ted, 0, sizeof ted);                        /* ted_changed compare octet par octet */
+    memset(&ted, 0, sizeof ted);                        /* ted_changed compares byte by byte */
     memcpy(ted.c, start->c, sizeof ted.c);
     snprintf(ted.name, sizeof ted.name, "%s", start->name);
     ted_orig = ted;
@@ -281,13 +281,13 @@ static void build_ted(void)
     ico(ted_del, tr("Supprimer ce thème"), f16, T_ERR, 0, 0, 344, 48);
 }
 
-/* ---------------------------------------------------------------- selecteur de couleur : carre saturation / luminosite et barre de teinte */
+/* ---------------------------------------------------------------- colour picker: saturation / brightness square and hue bar */
 static lv_obj_t *cp_title, *cp_warn, *cp_sv, *cp_hue, *cp_mk, *cp_hm, *cp_new, *cp_old, *cp_hexl;
 static uint16_t *cp_svbuf, *cp_huebuf;
 static lv_image_dsc_t cp_svdsc, cp_huedsc;
 static int cp_token, cp_touched, cp_drawn_h = -1;
 static float cp_h, cp_s, cp_v;
-static thuser_t cp_tmp;                                 /* le brouillon avec la couleur en cours */
+static thuser_t cp_tmp;                                 /* the draft with the current colour */
 
 static uint16_t rgb565(uint32_t c) { return (uint16_t)((c >> 8 & 0xF800) | (c >> 5 & 0x07E0) | (c >> 3 & 0x001F)); }
 static void cp_dsc(lv_image_dsc_t *d, uint16_t *buf, int w, int h)
@@ -374,7 +374,7 @@ static void cp_ok_cb(lv_event_t *e)
 }
 static void cp_open(int token)
 {
-    if (!cp_svbuf) {                                    /* 115 Ko, pris au premier usage seulement */
+    if (!cp_svbuf) {                                    /* 115 KB, taken at the first use only */
         cp_svbuf = malloc((size_t)CP_W * CP_H * 2);
         if (!cp_svbuf) { ui_toast(tr("Mémoire insuffisante")); return; }
         cp_dsc(&cp_svdsc, cp_svbuf, CP_W, CP_H);
@@ -401,7 +401,7 @@ static lv_obj_t *cp_marker(lv_obj_t *p, int w, int h, int r)
 }
 static void build_cp(void)
 {
-    scr_cp = new_screen();                              /* pas de geste « retour » : le doigt glisse dans tous les sens */
+    scr_cp = new_screen();                              /* no "back" gesture: the finger slides in every direction */
     lv_obj_t *b = tapf(scr_cp, 4, 32, 84, 42, -1, 21, cp_cancel_cb, 0);
     ico(b, tr("Annuler"), f16, T_TX2, 0, 0, 84, 42);
     cp_title = lbl(scr_cp, f16, T_TX, 92, 43, 176, CENTER);
@@ -443,7 +443,7 @@ static void build_cp(void)
     cp_old = lit_box(b, 76, 5, 48, 24, 7);
 }
 
-/* ---------------------------------------------------------------- actions des feuilles */
+/* ---------------------------------------------------------------- actions of the sheets */
 static void thm_sheet_act(int id)
 {
     if (id == S_TH_BLANK) {

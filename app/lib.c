@@ -1,4 +1,4 @@
-/* lib.c : bibliotheque musicale : tags (Vorbis/ID3v2/RIFF INFO), index sur /data, scan incremental, vues. */
+/* lib.c: music library: tags (Vorbis/ID3v2/RIFF INFO), index on /data, incremental scan, views. */
 #define _GNU_SOURCE
 #include "app.h"
 #include "jmdl.h"
@@ -18,8 +18,8 @@
 #include <sys/resource.h>
 #include <sys/syscall.h>
 
-/* ------------------------------------------------------------------ chaines */
-static int fold_l1(unsigned c)           /* casse et accents du Latin-1 */
+/* ------------------------------------------------------------------ strings */
+static int fold_l1(unsigned c)           /* case and accents of Latin-1 */
 {
     static const char t1[] = "aaaaaaaceeeeiiiidnooooo*ouuuuyts"; /* U+00C0..U+00DF */
     static const char t2[] = "aaaaaaaceeeeiiiidnooooo/ouuuuyty"; /* U+00E0..U+00FF */
@@ -29,7 +29,7 @@ static int fold_l1(unsigned c)           /* casse et accents du Latin-1 */
     if (c == 0x152 || c == 0x153) return 'o';
     return (int)c;
 }
-/* + lettres vietnamiennes (sans elles, « Đường » est range apres Z) */
+/* + Vietnamese letters (without them, "Đường" is sorted after Z) */
 static int fold_cp(unsigned c)
 {
     switch (c) {
@@ -61,7 +61,7 @@ static int fold_pass(const char *a, const char *b, int (*f)(unsigned))
         if (fx != fy) return fx - fy;
     }
 }
-/* ordre sans les accents vietnamiens ; a egalite, la comparaison d'origine decide : « Mưa » et « Mua » restent deux noms (regroupement des albums) */
+/* order without the Vietnamese accents; when equal, the original comparison decides: "Mưa" and "Mua" stay two names (grouping of the albums) */
 int fold_cmp(const char *a, const char *b)
 {
     int c = fold_pass(a, b, fold_cp);
@@ -100,12 +100,12 @@ static void setf(char *dst, size_t n, const char *s, size_t len)
     while (len && ((unsigned char)s[len - 1] <= ' ')) len--;
     size_t orig = len;
     if (len >= n) len = n - 1;
-    /* ne pas couper au milieu d'un caractere UTF-8 */
+    /* do not cut in the middle of a UTF-8 character */
     while (len && len < orig && ((unsigned char)s[len] & 0xC0) == 0x80) len--;
     memcpy(dst, s, len);
     dst[len] = 0;
 }
-static int year_of(const char *s)      /* 4 chiffres en tete (« 1998 », « 1998-05-01 ») */
+static int year_of(const char *s)      /* 4 leading digits ("1998", "1998-05-01") */
 {
     while (*s == ' ') s++;
     if (s[0] >= '0' && s[0] <= '9' && s[1] >= '0' && s[1] <= '9' && s[2] >= '0' && s[2] <= '9' && s[3] >= '0' && s[3] <= '9')
@@ -120,7 +120,7 @@ static const char *const ID3G[80] = {"Blues", "Classic Rock", "Country", "Dance"
   "Dream", "Southern Rock", "Comedy", "Cult", "Gangsta", "Top 40", "Christian Rap", "Pop/Funk", "Jungle", "Native American", "Cabaret",
   "New Wave", "Psychedelic", "Rave", "Showtunes", "Trailer", "Lo-Fi", "Tribal", "Acid Punk", "Acid Jazz", "Polka", "Retro", "Musical",
   "Rock & Roll", "Hard Rock"};
-/* genre ID3 : « Rock », « (17) », « (17)Rock », « 17 » */
+/* ID3 genre: "Rock", "(17)", "(17)Rock", "17" */
 static void genre_norm(char *g, size_t n)
 {
     const char *p = g;
@@ -237,7 +237,7 @@ static void mp3_duration(int fd, off_t start, off_t fsize, tags_t *t)
             t->dur_ms = (uint32_t)(frames * spf * 1000 / rate);
             return;
         }
-        if (br) t->dur_ms = (uint32_t)((uint64_t)(fsize - start - i) * 8 / br);   /* CBR : octets*8 / (kbit/s) = ms */
+        if (br) t->dur_ms = (uint32_t)((uint64_t)(fsize - start - i) * 8 / br);   /* CBR: bytes*8 / (kbit/s) = ms */
         return;
     }
 }
@@ -359,17 +359,17 @@ static int fmt_of(const char *name)
     if (!strcasecmp(e, ".mp3")) return FMT_MP3;
     if (!strcasecmp(e, ".wav")) return FMT_WAV;
     static const char *const ff[] = {".m4a", ".mp4", ".aac", ".ogg", ".oga", ".opus", ".wma", ".ape", ".aif", ".aiff", ".aifc", ".dsf", ".dff", NULL};
-    for (int i = 0; ff[i]; i++) if (!strcasecmp(e, ff[i])) return FMT_AAC;                 /* codec reel : sonde FFmpeg */
+    for (int i = 0; ff[i]; i++) if (!strcasecmp(e, ff[i])) return FMT_AAC;                 /* real codec: FFmpeg probe */
     return 0;
 }
 int fmt_by_ext(const char *name) { return fmt_of(name); }
 int fmt_is_ff(int fmt) { return fmt >= FMT_ALAC; }
 
-/* ------------------------------------------------------------ vues derivees */
+/* ------------------------------------------------------------ derived views */
 static volatile int g_skip_the;
 void lib_set_skip_the(int on) { g_skip_the = on ? 1 : 0; }
 int lib_get_skip_the(void) { return g_skip_the; }
-/* cle de tri : saute « The » en tete si l'option est active (le tri ne fusionne jamais « The X » et « X » : departage par le nom complet) */
+/* sort key: skips a leading "The" if the option is on (sorting never merges "The X" and "X": the full name decides) */
 static const char *sort_key(const char *s)
 {
     if (g_skip_the && (s[0] | 32) == 't' && (s[1] | 32) == 'h' && (s[2] | 32) == 'e' && s[3] == ' ') {
@@ -390,8 +390,8 @@ char lib_initial(const char *name)
     int c = fold_cp(next_cp(&p));
     return (c >= 'a' && c <= 'z') ? (char)(c - 32) : '#';
 }
-/* rang dans l'index alphabetique, croissant dans l'ordre du tri : 0 = chiffres et signes, 1..26 = A..Z, 27 = apres Z
- * (coreen, chinois, japonais, cyrillique...) */
+/* rank in the alphabetical index, increasing in sort order: 0 = digits and signs, 1..26 = A..Z, 27 = after Z
+ * (Korean, Chinese, Japanese, Cyrillic...) */
 int lib_az_rank(const char *name)
 {
     const unsigned char *p = (const unsigned char *)sort_key(name);
@@ -490,7 +490,7 @@ static void lib_build_views(lib_t *l)
     l->alb_sorted = malloc(sizeof(int) * (l->nalbs + 1));
     for (int i = 0; i < l->nalbs; i++) l->alb_sorted[i] = i;
     qsort(l->alb_sorted, l->nalbs, sizeof(int), cmp_albsorted);
-    /* genres puis albums de chaque genre */
+    /* genres then albums of each genre */
     l->gen_tracks = malloc(sizeof(int) * (n + 1));
     for (int i = 0; i < n; i++) l->gen_tracks[i] = i;
     qsort(l->gen_tracks, n, sizeof(int), cmp_genre);
@@ -515,7 +515,7 @@ static void lib_build_views(lib_t *l)
         if (t->disc > 1) l->galbs[l->ngalbs - 1].multi = 1;
         l->gens[l->ngens - 1].ntr++;
     }
-    /* derniers ajouts, recherche par chemin */
+    /* recently added, lookup by path */
     int *tmp = malloc(sizeof(int) * (n + 1));
     for (int i = 0; i < n; i++) tmp[i] = i;
     qsort(tmp, n, sizeof(int), cmp_recent);
@@ -526,7 +526,7 @@ static void lib_build_views(lib_t *l)
     l->by_path = malloc(sizeof(int) * (n + 1));
     for (int i = 0; i < n; i++) l->by_path[i] = i;
     qsort(l->by_path, n, sizeof(int), cmp_path);
-    /* dossiers */
+    /* folders */
     int nd = l->ndirs;
     l->dv = calloc(nd + 1, sizeof(dv_t));
     l->dv_trks = malloc(sizeof(int) * (n + 1));
@@ -539,7 +539,7 @@ static void lib_build_views(lib_t *l)
         d->nt++;
         d->ntotal++;
     }
-    for (int d = nd - 1; d > 0; d--)               /* parents crees avant leurs enfants */
+    for (int d = nd - 1; d > 0; d--)               /* parents created before their children */
         if (l->dirs[d].parent >= 0) l->dv[l->dirs[d].parent].ntotal += l->dv[d].ntotal;
     int *ord = malloc(sizeof(int) * (nd + 1)), k = 0;
     for (int d = 1; d < nd; d++) if (l->dv[d].ntotal > 0) ord[k++] = d;
@@ -565,7 +565,7 @@ void lib_rebuild_views(lib_t *l) { free_views(l); lib_build_views(l); }
 
 int lib_find_path(const lib_t *l, const char *path)
 {
-    if (!l->by_path) {                               /* bibliotheque partielle : quelques centaines de pistes au plus */
+    if (!l->by_path) {                               /* partial library: a few hundred tracks at most */
         for (int i = 0; i < l->ntr; i++) if (!strcmp(path, LS(l, l->tr[i].path))) return i;
         return -1;
     }
@@ -588,11 +588,11 @@ void lib_unref(lib_t *l)
     free(l);
 }
 
-/* --------------------------------------------------------- bibliotheques partielles (pistes en ligne, file melangee) */
+/* --------------------------------------------------------- partial libraries (online tracks, mixed queue) */
 typedef struct { char *p; size_t n, cap; int fail; } sbuf_t;
 static uint32_t sb_add(sbuf_t *b, const char *s)
 {
-    if (!s || !*s) return 0;                         /* l'indice 0 est la chaine vide */
+    if (!s || !*s) return 0;                         /* index 0 is the empty string */
     size_t len = strlen(s) + 1;
     if (b->n + len > b->cap) {
         size_t cap = (b->cap + len) * 2;
@@ -704,10 +704,10 @@ lib_t *qtext_load(const char *file, lib_t *main, const char *cur, int *qpos, int
     *idx = *rank = NULL;
     *n = 0;
     if (!f) return NULL;
-    char *line = NULL, **keep = NULL;                  /* lignes des titres en ligne : leurs champs y pointent */
+    char *line = NULL, **keep = NULL;                  /* lines of the online tracks: their fields point into it */
     size_t cap = 0;
     int cnt = 0, max = 0, nline = 0, at = -1, non = 0, onmax = 0;
-    int *rk = NULL, *loc = NULL;                       /* loc[i] >= 0 : piste locale ; sinon -1 - titre en ligne */
+    int *rk = NULL, *loc = NULL;                       /* loc[i] >= 0: local track; otherwise -1 - online track */
     otrack_t *on = NULL;
     while (nline < QTEXT_MAX && getline(&line, &cap, f) > 0) {
         char *fld[12], *p = line;
@@ -740,7 +740,7 @@ lib_t *qtext_load(const char *file, lib_t *main, const char *cur, int *qpos, int
             fld[1] = (char *)o->path;
         } else {
             where = main ? lib_find_path(main, fld[1]) : -1;
-            if (where < 0) continue;                   /* fichier disparu de la carte */
+            if (where < 0) continue;                   /* file gone from the card */
         }
         if (cnt == max) {
             max = max * 2 + 64;
@@ -757,7 +757,7 @@ lib_t *qtext_load(const char *file, lib_t *main, const char *cur, int *qpos, int
     if (!non) {
         use = main;
         lib_ref(use);
-    } else {                                           /* melange : une bibliotheque partielle dans l'ordre de la file */
+    } else {                                           /* mixed: a partial library in the order of the queue */
         lib_t *web = lib_online(on, non);
         sbuf_t b;
         use = web ? partial_new(cnt, &b) : NULL;
@@ -819,7 +819,7 @@ lib_t *lib_load_index(const char *file)
         fread(l->pool, 1, h.pool_n, f) != h.pool_n)
         goto bad;
     l->pool[h.pool_n] = 0;
-    for (uint32_t i = 0; i < h.ntr; i++) {           /* validation minimale des offsets */
+    for (uint32_t i = 0; i < h.ntr; i++) {           /* minimal validation of the offsets */
         const track_t *t = &l->tr[i];
         if (t->path >= h.pool_n || t->title >= h.pool_n || t->artist >= h.pool_n || t->album >= h.pool_n || t->aartist >= h.pool_n || t->genre >= h.pool_n || t->dir >= h.ndirs) goto bad;
     }
@@ -891,8 +891,8 @@ static int cmp_oldpath(const void *a, const void *b)
     return strcmp(LS(g_old, x->path), LS(g_old, y->path));
 }
 
-/* fichier telecharge d'un serveur (Réseau/Artiste/Album/NN - Titre.ext) sans etiquettes, WAV le plus souvent : le chemin
- * garde ce que le serveur annoncait */
+/* file downloaded from a server (Réseau/Artist/Album/NN - Title.ext) without tags, most often WAV: the path
+ * keeps what the server announced */
 static void net_tags(const char *full, tags_t *tg)
 {
     static const char root[] = NET_ROOT "/";
@@ -917,7 +917,7 @@ static void add_file(scan_t *s, const char *full, const char *name, int dir, con
     if (s->ntr == s->captr) { s->captr = s->captr ? s->captr * 2 : 256; s->tr = realloc(s->tr, sizeof(track_t) * s->captr); }
     track_t *t = &s->tr[s->ntr];
     __atomic_add_fetch(&g_examined, 1, __ATOMIC_SEQ_CST);
-    /* deja connu et inchange ? */
+    /* already known and unchanged? */
     if (s->nold) {
         int lo = 0, hi = s->nold - 1;
         while (lo <= hi) {
@@ -951,7 +951,7 @@ static void add_file(scan_t *s, const char *full, const char *name, int dir, con
         else if (fmt == FMT_WAV) parse_wav(fd, st->st_size, &tg);
         close(fd);
     }
-    if (fmt_is_ff(fmt)) {                                            /* FFmpeg : etiquettes, duree, codec reel */
+    if (fmt_is_ff(fmt)) {                                            /* FFmpeg: tags, duration, real codec */
         ffinfo_t fi;
         if (ffd_probe(full, &fi) == 0 && fi.fmt) {
             fmt = fi.fmt;
@@ -966,7 +966,7 @@ static void add_file(scan_t *s, const char *full, const char *name, int dir, con
             if (!fi.bits && fi.kbps > 0) tg.bits = 0;
         } else {
             L("illisible (FFmpeg) : %s", full);
-            return;                                                  /* fichier ignore */
+            return;                                                  /* file ignored */
         }
     }
     net_tags(full, &tg);
@@ -1013,7 +1013,7 @@ static void walk(scan_t *s, const char *path, int parent, int depth)
         } else if (isreg && fmt_of(n)) {
             if (stat(full, &st)) continue;
         }
-        if (isdir && depth == 0 && !strcmp(n, "radio_logos")) continue;      /* images des stations (radio.c), pas de la musique */
+        if (isdir && depth == 0 && !strcmp(n, "radio_logos")) continue;      /* pictures of the stations (radio.c), not music */
         if (isdir) { if (depth < 12) walk(s, full, di, depth + 1); }
         else if (isreg && fmt_of(n)) add_file(s, full, n, di, &st);
     }
@@ -1035,10 +1035,10 @@ static void *scan_thread(void *arg)
         s.nold = g_old->ntr;
         qsort(s.osort, s.nold, sizeof(track_t *), cmp_oldpath);
     }
-    add_dir(&s, NULL, -1);                      /* racine virtuelle */
+    add_dir(&s, NULL, -1);                      /* virtual root */
     for (int r = 0; r < g_nroots; r++) walk(&s, g_roots[r], 0, 0);
     free(s.osort);
-    if (g_abort || g_rootfail) {                /* racine illisible (carte retiree / USB) ou arret demande : ne rien publier */
+    if (g_abort || g_rootfail) {                /* unreadable root (card removed / USB) or stop requested: publish nothing */
         L("scan : %s, resultat ignore", g_abort ? "interrompu" : "racine illisible");
         free(s.pb.p); free(s.tr); free(s.dirs);
         if (g_old) lib_unref(g_old);
@@ -1091,7 +1091,7 @@ void scan_start(const char **roots, int nroots, lib_t *old)
     pthread_detach(th);
 }
 
-/* ================================================================== playlists M3U/M3U8 (lecture) */
+/* ================================================================== M3U/M3U8 playlists (reading) */
 static void norm_path(char *out, size_t n, const char *in)
 {
     char tmp[640], *seg[96], *sv;
@@ -1107,7 +1107,7 @@ static void norm_path(char *out, size_t n, const char *in)
     for (int i = 0; i < ns && o + 1 < n; i++) o += snprintf(out + o, n - o, "/%s", seg[i]);
     if (!o) snprintf(out, n, "/");
 }
-/* la carte (vfat/exfat) ignore la casse, comme l'interface HiBy d'origine : dernier recours, seulement en cas d'echec exact */
+/* the card (vfat/exfat) ignores case, like the original HiBy interface: last resort, only when the exact match fails */
 static int find_path_nocase(const lib_t *l, const char *path)
 {
     for (int i = 0; i < l->ntr; i++) if (!strcasecmp(path, LS(l, l->tr[i].path))) return i;
@@ -1120,12 +1120,12 @@ static int resolve_line(const lib_t *l, const char *dir, const char *line)
     for (char *p = b; *p; p++) if (*p == '\\') *p = '/';
     const char *s = b;
     if (!strncmp(s, "file://", 7)) s += 7;
-    /* playlists de l'interface HiBy d'origine : « a:\Music\x.flac » = depuis la racine de la carte */
+    /* playlists of the original HiBy interface: "a:\Music\x.flac" = from the root of the card */
     if (((s[0] | 0x20) >= 'a' && (s[0] | 0x20) <= 'z') && s[1] == ':') { s += 2; while (*s == '/') s++; }
     if (s[0] == '/') norm_path(c, sizeof c, s);
     else { snprintf(d, sizeof d, "%s/%s", dir, s); norm_path(c, sizeof c, d); }
     int i = lib_find_path(l, c);
-    if (i < 0 && s[0] != '/') {                       /* chemin relatif a la racine de la carte */
+    if (i < 0 && s[0] != '/') {                       /* path relative to the root of the card */
         snprintf(d, sizeof d, "/mnt/sd_0/%s", s);
         norm_path(c, sizeof c, d);
         i = lib_find_path(l, c);
@@ -1158,7 +1158,7 @@ int pl_list(const lib_t *l, const char *dir, pl_info_t **out)
     return n;
 }
 
-/* ============================================================== historique des titres joues */
+/* ============================================================== history of the played tracks */
 #define HIST_MAX 50
 #define HIST_FILE DATA_DIR "/history"
 static char hist_p[HIST_MAX][400];
@@ -1204,11 +1204,11 @@ int rec_resolve(const lib_t *l, int **idx)
     return n;
 }
 
-/* ============================================================== edition des playlists M3U/M3U8 */
-/* Modele : en-tete, puis entrees {lignes « # » precedentes (EXTINF, commentaires), ligne de chemin}. Les entrees dont le chemin
-   n'est pas resolu dans la bibliotheque sont conservees telles quelles (rien n'est perdu a l'edition) ; les positions passees aux
-   fonctions sont celles de la liste affichee (entrees resolues seulement). Reecriture atomique (fichier .tmp puis rename). */
-typedef struct { char *pre, *path; int idx; } ple_t;      /* idx : piste de la carte ; -1 introuvable ; -2 titre d'un serveur */
+/* ============================================================== editing of the M3U/M3U8 playlists */
+/* Model: header, then entries {preceding "#" lines (EXTINF, comments), path line}. The entries whose path is
+   not found in the library are kept as they are (nothing is lost when editing); the positions given to the
+   functions are those of the displayed list (resolved entries only). Atomic rewrite (.tmp file then rename). */
+typedef struct { char *pre, *path; int idx; } ple_t;      /* idx: track of the card; -1 not found; -2 track of a server */
 typedef struct { ple_t *e; int n, cap; } plf_t;
 
 static void plf_free(plf_t *p)
@@ -1237,7 +1237,7 @@ static void plf_dir(const char *plpath, char *dir, size_t n)
 #define PL_TAG "#TIERCE:\t"
 #define PL_LINE 1600
 static int pl_net_path(const char *p) { return (!strncmp(p, "nv:", 3) || !strncmp(p, "dl:", 3)) && p[3]; }
-/* ligne « #TIERCE: » de l'entree -> titre en ligne ; les champs pointent dans buf */
+/* "#TIERCE:" line of the entry -> online track; the fields point into buf */
 static int pl_net_parse(const char *pre, const char *path, char *buf, size_t n, otrack_t *o)
 {
     const char *s = pre ? strstr(pre, PL_TAG) : NULL;
@@ -1288,7 +1288,7 @@ static int plf_read(const lib_t *l, const char *plpath, plf_t *p)
     fclose(f);
     return 0;
 }
-/* chemin de `abs` relatif a `dir` si les deux partagent au moins 2 segments (ex. /mnt/sd_0), sinon absolu */
+/* path of `abs` relative to `dir` if both share at least 2 segments (e.g. /mnt/sd_0), otherwise absolute */
 static void rel_path(const char *dir, const char *abs, char *out, size_t n)
 {
     char d[340], a[700], *ds[48], *as[48], *sv;
@@ -1332,7 +1332,7 @@ static int mkdir_p(const char *d)
     if (mkdir(t, 0777) && errno != EEXIST) return -1;
     return 0;
 }
-/* nom de fichier sain a partir d'un nom saisi */
+/* clean file name from a typed name */
 static void pl_clean_name(char *out, size_t n, const char *in)
 {
     size_t o = 0;
@@ -1373,7 +1373,7 @@ int pl_append(const lib_t *l, const char *plpath, const int *idx, int n)
         const track_t *t = &l->tr[idx[i]];
         const char *path = LS(l, t->path);
         int net = lib_is_online(path);
-        if (net && !pl_net_path(path)) continue;       /* Jamendo, Audius : pas dans les playlists */
+        if (net && !pl_net_path(path)) continue;       /* Jamendo, Audius: not in playlists */
         char rp[700], pre[PL_LINE];
         if (net) snprintf(rp, sizeof rp, "%s", path); else rel_path(dir, path, rp, sizeof rp);
         const char *ar = LS(l, t->artist), *ti = LS(l, t->title);
@@ -1415,7 +1415,7 @@ static int pl_count(const lib_t *l, const char *plpath)
     plf_free(&p);
     return c;
 }
-/* piste de la carte qui est la copie telechargee d'une entree reseau, ou -1 */
+/* track of the card that is the downloaded copy of a network entry, or -1 */
 static int pl_card_idx(const lib_t *l, const ple_t *e, pl_card_t card)
 {
     char buf[PL_LINE], file[800];
@@ -1428,7 +1428,7 @@ lib_t *pl_load_lib(lib_t *main, const char *plpath, pl_card_t card, int **idx, i
     *idx = NULL; *n = 0;
     plf_t p;
     if (!main || plf_read(main, plpath, &p) < 0) return NULL;
-    int *loc = malloc(sizeof(int) * (size_t)(p.n + 1)), cnt = 0, non = 0;     /* >= 0 : carte ; sinon -1 - titre en ligne */
+    int *loc = malloc(sizeof(int) * (size_t)(p.n + 1)), cnt = 0, non = 0;     /* >= 0: card; otherwise -1 - online track */
     otrack_t *on = malloc(sizeof *on * (size_t)(p.n + 1));
     char **keep = calloc((size_t)p.n + 1, sizeof *keep);
     lib_t *use = NULL;
@@ -1438,7 +1438,7 @@ lib_t *pl_load_lib(lib_t *main, const char *plpath, pl_card_t card, int **idx, i
         if (e->idx >= 0) { loc[cnt++] = e->idx; continue; }
         if (e->idx != -2) continue;
         int have = pl_card_idx(main, e, card);
-        if (have >= 0) { loc[cnt++] = have; continue; }        /* deja telecharge : lu sur la carte */
+        if (have >= 0) { loc[cnt++] = have; continue; }        /* already downloaded: read from the card */
         keep[non] = malloc(PL_LINE);
         if (!keep[non] || pl_net_parse(e->pre, e->path, keep[non], PL_LINE, &on[non])) continue;
         loc[cnt++] = -1 - non++;
@@ -1466,7 +1466,7 @@ out:
     plf_free(&p);
     return use;
 }
-/* titres de idx que la playlist n'a pas encore (une copie telechargee vaut le titre du serveur) ; -1 si elle est illisible */
+/* tracks of idx the playlist does not have yet (a downloaded copy counts as the server track); -1 if it is unreadable */
 int pl_missing(const lib_t *main, const char *plpath, const lib_t *l, const int *idx, int n, pl_card_t card, int *out)
 {
     plf_t p;
@@ -1559,12 +1559,12 @@ int pl_rename(const char *plpath, const char *newname, char *outpath, size_t n)
     pl_clean_name(c, sizeof c, newname);
     snprintf(outpath, n, "%s/%s%s", dir, c, ext ? ext : ".m3u8");
     if (!strcmp(outpath, plpath)) return 0;
-    if (!access(outpath, F_OK)) return -2;                  /* existe deja */
+    if (!access(outpath, F_OK)) return -2;                  /* already exists */
     return rename(plpath, outpath) ? -1 : 0;
 }
 int pl_delete(const char *plpath) { return unlink(plpath) ? -1 : 0; }
 
-/* ======================================================================== recherche */
+/* ======================================================================== search */
 typedef struct { int n; int w[4][48]; int len[4]; } qry_t;
 static int fold_str(const char *s, int *out, int max)
 {
@@ -1584,7 +1584,7 @@ static void qry_parse(qry_t *q, const char *s)
         if (q->len[q->n]) q->n++;
     }
 }
-/* 0 : pas de correspondance ; 1 : tous les mots trouves ; 2 : ... et le premier mot au debut du texte */
+/* 0: no match; 1: all the words found; 2: ... and the first word at the start of the text */
 static int qry_match(const qry_t *q, const char *a, const char *b)
 {
     int h[300], hn = fold_str(a, h, 200);
@@ -1617,7 +1617,7 @@ void lib_search(const lib_t *l, const char *query, search_t *r)
     r->art = malloc(sizeof(int) * SEARCH_MAX_ART);
     r->alb = malloc(sizeof(int) * SEARCH_MAX_ALB);
     r->trk = malloc(sizeof(int) * SEARCH_MAX_TRK);
-    for (int pass = 2; pass >= 1; pass--) {                    /* d'abord les debuts de mot, puis le reste */
+    for (int pass = 2; pass >= 1; pass--) {                    /* word starts first, then the rest */
         for (int i = 0; i < l->narts; i++)
             if (r->nart < SEARCH_MAX_ART && qry_match(&q, LS(l, l->arts[i].name), NULL) == pass) r->art[r->nart++] = i;
         for (int k = 0; k < l->nalbs; k++) {

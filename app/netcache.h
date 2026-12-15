@@ -1,19 +1,19 @@
-/* netcache.h : un fichier distant (HTTP) lu en acces aleatoire par un decodeur (FFmpeg) pendant qu'il arrive.
- * Les octets recus vont dans un fichier temporaire (carte SD, ou /data, ou /tmp si petit), efface des l'ouverture :
- * rien ne reste apres l'arret. Un fil telecharge a partir de la position demandee (« Range ») puis comble les trous.
- * nc_read et nc_seek bloquent jusqu'a ce que les octets soient la (ou echec) : a n'appeler que d'un fil de decodage. */
+/* netcache.h: a remote file (HTTP) read in random access by a decoder (FFmpeg) while it arrives.
+ * The received bytes go into a temporary file (SD card, or /data, or /tmp if small), deleted as soon as it is opened:
+ * nothing is left after the stop. A thread downloads from the requested position ("Range") then fills the gaps.
+ * nc_read and nc_seek block until the bytes are there (or failure): to be called only from a decoding thread. */
 #ifndef NETCACHE_H
 #define NETCACHE_H
 #include <stdint.h>
 #include "web.h"
 
 typedef struct nc nc_t;
-nc_t   *nc_open(const char *url, webcancel_t *c);        /* NULL : pas de reponse, taille inconnue, ou pas de place */
-int     nc_read(void *nc, uint8_t *buf, int n);          /* octets lus, 0 en fin de fichier, <0 si echec */
-int64_t nc_seek(void *nc, int64_t off, int whence);      /* whence : 0 SET, 1 CUR, 2 END, 0x10000 : renvoie la taille */
-void    nc_playing(nc_t *c);                             /* ouverture finie : une panne seche en lecture attend un peu d'avance */
-int     nc_failed(nc_t *c);                              /* le reseau a lache : plus rien ne viendra */
-int     nc_done(nc_t *c);                                /* tout est recu */
+nc_t   *nc_open(const char *url, webcancel_t *c);        /* NULL: no answer, unknown size, or no room */
+int     nc_read(void *nc, uint8_t *buf, int n);          /* bytes read, 0 at the end of the file, <0 on failure */
+int64_t nc_seek(void *nc, int64_t off, int whence);      /* whence: 0 SET, 1 CUR, 2 END, 0x10000: returns the size */
+void    nc_playing(nc_t *c);                             /* opening finished: running dry while reading waits for a little lead */
+int     nc_failed(nc_t *c);                              /* the network let go: nothing more will come */
+int     nc_done(nc_t *c);                                /* everything is received */
 long long nc_size(nc_t *c);
 void    nc_close(nc_t *c);
 #endif

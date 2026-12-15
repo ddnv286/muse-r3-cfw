@@ -1,4 +1,4 @@
-/* btlow.h : copie du module Bluetooth d'origine avec un debit AAC reduit (option experimentale). */
+/* btlow.h: copy of the original Bluetooth module with a lower AAC bitrate (experimental option). */
 #ifndef BTLOW_H
 #define BTLOW_H
 #include <stddef.h>
@@ -7,8 +7,8 @@
 #define BTMOD_CONF_ORIG "/etc/bluetooth/audio.conf"
 #define BTMOD_CONF "/tmp/hibyui_home/bt.conf"
 
-int btlow_available(const char *src);              /* 1 : le module est celui qu'on sait modifier */
-void btmod_path(int low, int conf, char *out, size_t n);   /* chemin de la copie pour low (debit reduit) et conf (fichier de configuration a nous) */
-int btmod_make(const char *src, const char *dst, int low, int conf);   /* 0 : copie modifiee prete */
+int btlow_available(const char *src);              /* 1: the module is the one we know how to modify */
+void btmod_path(int low, int conf, char *out, size_t n);   /* path of the copy for low (lower bitrate) and conf (our own configuration file) */
+int btmod_make(const char *src, const char *dst, int low, int conf);   /* 0: modified copy ready */
 
 #endif

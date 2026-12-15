@@ -1,7 +1,7 @@
-/* jamendo.c : voir jamendo.h. Parametres verifies dans la documentation v3.0 et contre le service le 2026-12-08.
- * Le service repond parfois « Internal Error » a une demande juste : chaque demande est retentee. Certaines
- * combinaisons echouent durablement (albums tries par popularity_month, nouveautes sans bornes de dates) : les
- * requetes ci-dessous sont celles qui ont repondu. Le champ « waveform » grossit les reponses (4 Ko par titre). */
+/* jamendo.c: see jamendo.h. Parameters checked in the v3.0 documentation and against the service on 2026-12-08.
+ * The service sometimes answers "Internal Error" to a correct request: each request is retried. Some
+ * combinations fail durably (albums sorted by popularity_month, new releases without date bounds): the
+ * requests below are the ones that answered. The "waveform" field makes the answers bigger (4 KB per track). */
 #define _GNU_SOURCE
 #include "jamendo.h"
 #include "web.h"
@@ -19,19 +19,19 @@
 
 #define API "https://api.jamendo.com/v3.0/"
 #define AU_API "https://api.audius.co/v1/"
-#define AU_APP "portable-player"        /* nom d'application demande par Audius : generique */
-#define AU_BATCH 30                      /* titres demandes d'un coup (une reponse pese environ 7 Ko par titre) */
+#define AU_APP "portable-player"        /* application name requested by Audius: generic */
+#define AU_BATCH 30                      /* tracks requested at once (an answer weighs about 7 KB per track) */
 #define IMG_DIR "/tmp/hibyui_jm"
 #define ART_FILE IMG_DIR "/art.rgb"
 #define NPAGES 6
 #define TRIES 4
 #define DOC_MAX (1200 * 1024)
-#define NV_DOC_MAX (3 * 1024 * 1024)      /* tous les artistes, une longue playlist : serveur personnel */
+#define NV_DOC_MAX (3 * 1024 * 1024)      /* all the artists, a long playlist: personal server */
 
 static pthread_mutex_t mx = PTHREAD_MUTEX_INITIALIZER;
 static char client_id[40];
 
-/* ------------------------------------------------------------------ identifiant */
+/* ------------------------------------------------------------------ identifier */
 int jm_has_key(void)
 {
     pthread_mutex_lock(&mx);
@@ -71,7 +71,7 @@ int au_stream_url(const char *track_id, char *out, size_t n)
     return snprintf(out, n, AU_API "tracks/%s/stream?app_name=" AU_APP, track_id) < (int)n ? 0 : -1;
 }
 
-static void spawn(void *(*fn)(void *), int *started)          /* mx tenu */
+static void spawn(void *(*fn)(void *), int *started)          /* mx held */
 {
     if (*started) return;
     pthread_t t;
@@ -92,8 +92,8 @@ static int wifi_down(void)
     return !strncmp(b, "down", 4);
 }
 
-/* ------------------------------------------------------------------ lecture des reponses */
-static void unentity(char *s)                        /* certains noms arrivent avec des entites HTML */
+/* ------------------------------------------------------------------ reading the answers */
+static void unentity(char *s)                        /* some names arrive with HTML entities */
 {
     static const struct { const char *e; char c; } T[] = {{"&amp;", '&'}, {"&quot;", '"'}, {"&#039;", '\''}, {"&#39;", '\''}, {"&lt;", '<'}, {"&gt;", '>'}};
     char *w = s;
@@ -148,10 +148,10 @@ static void add_track(tlist_t *l, const char *o, const char *artist, const char 
     t->path = s->path; t->title = s->title; t->artist = s->artist; t->album = s->album; t->cover = s->cover; t->page = s->page;
     l->n++;
 }
-/* Audius : « id » est un court identifiant en texte ; le genre tient lieu d'album (affiche, et lu par l'egaliseur magique) ;
- * la pochette (150 px) sert aux vignettes, la version 480 px a l'ecran de lecture ; pas de telechargement. */
-/* les artistes d'Audius mettent des emojis et des symboles dans leurs noms : la police n'a pas ces signes (carre vide).
- * On les retire ; si rien ne reste (nom entierement en symboles), le texte d'origine est conserve. */
+/* Audius: "id" is a short text identifier; the genre stands for the album (shown, and read by the magic equalizer);
+ * the cover (150 px) is used for the thumbnails, the 480 px version for the player screen; no download. */
+/* Audius artists put emojis and symbols in their names: the font does not have these signs (empty square).
+ * They are removed; if nothing is left (name made only of symbols), the original text is kept. */
 static void drop_symbols(char *s)
 {
     char out[160];
@@ -198,8 +198,8 @@ static void add_track_au(tlist_t *l, const char *o)
     t->path = s->path; t->title = s->title; t->artist = s->artist; t->album = s->album; t->cover = s->cover; t->page = s->page;
     l->n++;
 }
-/* Les titres rendus avec une playlist n'ont ni nom d'album ni annee, et leur « position » est celle de la liste : on
- * redemande leurs fiches par paquets, en gardant l'ordre de la playlist. Sans reponse, la version courte sert. */
+/* The tracks returned with a playlist have no album name and no year, and their "position" is the one in the list: their
+ * records are requested again in batches, keeping the order of the playlist. Without an answer, the short version is used. */
 static void playlist_tracks(tlist_t *l, const char *tr, const char *key, webcancel_t *c)
 {
     const char *o = js_first(tr);
@@ -271,8 +271,8 @@ static void add_item(jitem_t *v, int *n, int kind, const char *o)
     (*n)++;
 }
 
-/* ------------------------------------------------------------------ Navidrome (API Subsonic) */
-/* comment lire le fichier, d'apres son extension : f FLAC, m MP3, o FFmpeg, t transcodage par le serveur (DSD...) */
+/* ------------------------------------------------------------------ Navidrome (Subsonic API) */
+/* how to read the file, from its extension: f FLAC, m MP3, o FFmpeg, t transcoded by the server (DSD...) */
 static char nv_kind(const char *o)
 {
     static const char *const FF[] = {"m4a", "mp4", "aac", "alac", "ogg", "oga", "opus", "wav", "wma", "aif", "aiff", "ape"};
@@ -303,7 +303,7 @@ static void add_track_nv(tlist_t *l, const char *o)
     t->path = s->path; t->title = s->title; t->artist = s->artist; t->album = s->album; t->cover = s->cover; t->page = s->page;
     l->n++;
 }
-/* fiche d'un artiste, d'un album ou d'une playlist ; what : 'r' artiste, 'a' album, 'p' playlist */
+/* record of an artist, an album or a playlist; what: 'r' artist, 'a' album, 'p' playlist */
 static int add_item_nv(jitem_t *it, const char *o, char what)
 {
     char id[44], cov[72];
@@ -336,7 +336,7 @@ static int add_items_nv(jitem_t *v, int n, int max, const char *arr, char what, 
     return n;
 }
 static int cmp_item_name(const void *a, const void *b) { return strcasecmp(((const jitem_t *)a)->name, ((const jitem_t *)b)->name); }
-static int add_genres_nv(jitem_t *v, int max, const char *arr)        /* « value » : le nom ; rendus par ordre alphabetique */
+static int add_genres_nv(jitem_t *v, int max, const char *arr)        /* "value": the name; returned in alphabetical order */
 {
     int n = 0;
     for (const char *o = arr ? js_first(arr) : NULL; o && n < max; o = js_next(o)) {
@@ -356,7 +356,7 @@ static const char *nv_arr(const char *resp, const char *key, const char *list)
     const char *b = js_find(resp, key);
     return b ? js_find(b, list) : NULL;
 }
-/* 0 : reponse exploitee (n elements, remplis dans it ou lib) ; -1 : a retenter ; -2 : compte refuse */
+/* 0: answer used (n items, filled into it or lib); -1: to retry; -2: account refused */
 static int parse_nv(int kind, int offset, const char *doc, jitem_t **items, int *n, int *nart, int *nit, int *raw, int *more, lib_t **lib)
 {
     const char *resp = js_find(doc, "subsonic-response");
@@ -392,7 +392,7 @@ static int parse_nv(int kind, int offset, const char *doc, jitem_t **items, int 
     jitem_t *v = malloc(sizeof *v * NV_ITEMS_MAX);
     if (!v) return -1;
     int m = 0;
-    if (kind == JQ_NV_ARTISTS) {                     /* rangés par initiale */
+    if (kind == JQ_NV_ARTISTS) {                     /* sorted by initial */
         const char *idx = nv_arr(resp, "artists", "index");
         for (const char *i = idx ? js_first(idx) : NULL; i; i = js_next(i)) m = add_items_nv(v, m, NV_ITEMS_MAX, js_find(i, "artist"), 'r', &got);
     } else if (kind == JQ_NV_GENRES) got = m = add_genres_nv(v, NV_ITEMS_MAX, nv_arr(resp, "genres", "genre"));
@@ -440,7 +440,7 @@ static void make_url_nv(int kind, const char *tag, int offset, char *u, size_t n
     if (nv_url(u, n, method, p)) u[0] = 0;
 }
 
-/* ------------------------------------------------------------------ listes : fil de travail */
+/* ------------------------------------------------------------------ lists: worker thread */
 typedef struct { int kind; uint32_t id; char tag[JM_SEARCH_MAX + 1]; int offset; } job_t;
 typedef struct { job_t j; int state, n, more, nart, nit, raw; lib_t *lib; jitem_t *it; } result_t;
 
@@ -452,7 +452,7 @@ static result_t done;
 static int done_ready;
 static webcancel_t cancel = {0, -1};
 
-/* artistes et albums d'une recherche : ceux des titres recus dont le nom contient les mots demandes */
+/* artists and albums of a search: those of the received tracks whose name contains the requested words */
 static void derive(result_t *r, const char *res, const char *query)
 {
     jitem_t *v = calloc(JM_SEARCH_ART + JM_SEARCH_ALB, sizeof *v);
@@ -488,13 +488,13 @@ static void derive(result_t *r, const char *res, const char *query)
             }
         }
     }
-    memmove(v + na, v + JM_SEARCH_ART, sizeof *v * (size_t)nb);          /* artistes puis albums, sans trou */
+    memmove(v + na, v + JM_SEARCH_ART, sizeof *v * (size_t)nb);          /* artists then albums, without a gap */
     r->it = v; r->nart = na; r->nit = na + nb;
 }
 
-/* ------------------------------------------------------------------ tri (choix gardes, un par genre de page) */
+/* ------------------------------------------------------------------ sorting (choices kept, one per kind of page) */
 #define SORT_FILE DATA_DIR "/online_sort"
-static int sortv[JQ_AU_SEARCH + 1] = {[JQ_POPULAR] = 0, [JQ_GENRE] = 1, [JQ_TOP] = 2};      /* valeurs d'origine : l'ordre d'avant les choix */
+static int sortv[JQ_AU_SEARCH + 1] = {[JQ_POPULAR] = 0, [JQ_GENRE] = 1, [JQ_TOP] = 2};      /* original values: the order before the choices */
 static int sort_loaded;
 static const char *const SORT_JM_TRK[] = {N_("Cette semaine"), N_("Ce mois"), N_("Depuis toujours"), N_("Plus récents")};
 static const char *const SORT_SEARCH[] = {N_("Pertinence"), N_("Populaires"), N_("Plus récents")};
@@ -509,7 +509,7 @@ static int sort_tab(int kind, const char *const **t)
     *t = NULL;
     return 0;
 }
-static void sort_load(void)                           /* mx tenu */
+static void sort_load(void)                           /* mx held */
 {
     if (sort_loaded) return;
     sort_loaded = 1;
@@ -522,7 +522,7 @@ static void sort_load(void)                           /* mx tenu */
     }
     if (f) fclose(f);
 }
-static void sort_save(void)                           /* mx tenu */
+static void sort_save(void)                           /* mx held */
 {
     FILE *f = fopen(SORT_FILE ".tmp", "w");
     if (!f) return;
@@ -560,7 +560,7 @@ int jm_sort_get(int kind)
     return v;
 }
 
-static void pct_encode(char *q, size_t n, int l, const char *tag)      /* ajoute tag a q (a partir de l), encode pour une adresse */
+static void pct_encode(char *q, size_t n, int l, const char *tag)      /* appends tag to q (from l), encoded for an address */
 {
     for (const unsigned char *p = (const unsigned char *)tag; *p && l + 4 < (int)n; p++)
         if ((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') || (*p >= '0' && *p <= '9') || *p == '-' || *p == '.') q[l++] = (char)*p;
@@ -608,7 +608,7 @@ static void make_url(const job_t *j, char *u, size_t n)
     case JQ_ALBUM: snprintf(q, sizeof q, "tracks/?album_id=%u&imagesize=300", j->id); break;
     case JQ_ARTIST: snprintf(q, sizeof q, "albums/?artist_id=%u&imagesize=300", j->id); break;
     case JQ_PLAYLIST: snprintf(q, sizeof q, "playlists/tracks/?id=%u&imagesize=300", j->id); break;
-    case JQ_SEARCH: {                                  /* « boost » plutot que « order » : garde la pertinence (doc v3.0) */
+    case JQ_SEARCH: {                                  /* "boost" rather than "order": keeps the relevance (doc v3.0) */
         static const char *const BY[] = {"boost=popularity_total", "order=popularity_total", "order=releasedate_desc"};
         int l = snprintf(q, sizeof q, "tracks/?%s&imagesize=300&search=", BY[sortv[JQ_SEARCH]]);
         pct_encode(q, sizeof q, l, j->tag);
@@ -618,11 +618,11 @@ static void make_url(const job_t *j, char *u, size_t n)
     int limit = j->kind == JQ_ALBUM ? 100 : j->kind == JQ_PLAYLIST ? 1 : j->kind == JQ_SEARCH ? JM_SEARCH_BATCH : JM_BATCH;
     snprintf(u, n, API "%s&client_id=%s&format=json&limit=%d&offset=%d", q, client_id, limit, j->offset);
 }
-/* 0 : reponse exploitee ; -1 : a retenter ; -2 : identifiant refuse */
+/* 0: answer used; -1: to retry; -2: identifier refused */
 static int parse_au(const job_t *j, const char *doc, result_t *r)
 {
     const char *res = js_find(doc, "data");
-    if (!res || !js_first(res)) { if (res && *res == '[') return 0; return -1; }          /* « [] » : rien, mais une reponse valable */
+    if (!res || !js_first(res)) { if (res && *res == '[') return 0; return -1; }          /* "[]": nothing, but a valid answer */
     tlist_t l = {malloc(sizeof(tstr_t) * JM_MAX), malloc(sizeof(otrack_t) * JM_MAX), 0};
     if (!l.s || !l.v) { free(l.s); free(l.v); return -1; }
     int got = 0;
@@ -646,7 +646,7 @@ static int parse(const job_t *j, const char *doc, result_t *r)
     if (jq_is_tracks(j->kind)) {
         tlist_t l = {malloc(sizeof(tstr_t) * JM_MAX), malloc(sizeof(otrack_t) * JM_MAX), 0};
         if (!l.s || !l.v) { free(l.s); free(l.v); return -1; }
-        if (j->kind == JQ_PLAYLIST) {                /* une liste porte ses titres dans « tracks » */
+        if (j->kind == JQ_PLAYLIST) {                /* a list carries its tracks in "tracks" */
             const char *p = js_first(res), *tr = p ? js_find(p, "tracks") : NULL;
             if (tr) playlist_tracks(&l, tr, client_id, &cancel);
         } else
@@ -705,7 +705,7 @@ static void *worker(void *arg)
             if (rc == 0) { r.state = JS_OK; break; }
             if (rc == -2) { r.state = JS_NOKEY; break; }
             if (wifi_down()) { r.state = JS_OFFLINE; break; }
-            if (t + 1 < TRIES) {                      /* attente interrompue par une nouvelle demande */
+            if (t + 1 < TRIES) {                      /* wait interrupted by a new request */
                 struct timespec ts;
                 clock_gettime(CLOCK_REALTIME, &ts);
                 ts.tv_sec += t + 1;
@@ -722,7 +722,7 @@ static void *worker(void *arg)
     return NULL;
 }
 
-/* ------------------------------------------------------------------ pages (fil de l'interface) */
+/* ------------------------------------------------------------------ pages (interface thread) */
 static jpage_t pages[NPAGES];
 static unsigned clock_used;
 
@@ -778,7 +778,7 @@ jpage_t *jm_page(int kind, uint32_t id, const char *tag)
         p->kind = kind; p->id = id;
         snprintf(p->tag, sizeof p->tag, "%s", tag);
         start(p);
-    } else if (p->state == JS_LOADING && !in_progress(p)) start(p);          /* demande abandonnee en route */
+    } else if (p->state == JS_LOADING && !in_progress(p)) start(p);          /* request given up on the way */
     p->used = ++clock_used;
     return p;
 }
@@ -798,7 +798,7 @@ void jm_more(int kind, uint32_t id, const char *tag)
 {
     jpage_t *p = jm_page(kind, id, tag);
     if (p->state != JS_OK || !p->more) return;
-    p->more = 2;                                      /* demande partie */
+    p->more = 2;                                      /* request sent */
     request(p, p->raw);
 }
 void jm_cancel(void)
@@ -829,7 +829,7 @@ void jm_sort_set(int kind, int v)
     if (changed) sort_save();
     pthread_mutex_unlock(&mx);
     if (!changed) return;
-    jm_cancel();                                      /* la demande en cours (ancien tri) ne vaut plus */
+    jm_cancel();                                      /* the request in progress (old sort) is no longer valid */
     pthread_mutex_lock(&mx);
     if (done_ready && done.j.kind == kind) { result_free(&done); done_ready = 0; }
     pthread_mutex_unlock(&mx);
@@ -863,7 +863,7 @@ int jm_poll(void)
         if (p->lib) p->idx = seq(p->n);
         if (jq_is_tracks(p->kind) && !p->idx) p->n = 0;
     } else if (r.state != JS_OK || r.j.offset != p->raw) {
-        p->more = 1;                                  /* « Voir plus » reste propose */
+        p->more = 1;                                  /* "See more" stays available */
     } else if (r.n && jq_is_tracks(p->kind) && p->lib) {
         int *b = seq(r.n);
         lib_t *all = b ? lib_compose(p->lib, p->idx, p->n, r.lib, b, r.n) : NULL;
@@ -887,13 +887,13 @@ int jm_poll(void)
     return 1;
 }
 
-/* ------------------------------------------------------------------ images : vignettes des listes et pochette */
+/* ------------------------------------------------------------------ pictures: list thumbnails and cover */
 #define IQ 12
 #define TH_FILES_MAX 150
 static pthread_cond_t icv = PTHREAD_COND_INITIALIZER;
 static char iq[IQ][160], art_want[160], art_have[160], art_busy[160], art_fail[160];
 static time_t art_failed_at;
-#define IMG_RETRY_S 30                                 /* image manquee : pas de nouvel essai avant */
+#define IMG_RETRY_S 30                                 /* picture missed: no new try before */
 static time_t mono_s(void)
 {
     struct timespec t;
@@ -904,13 +904,13 @@ static int niq, img_started, nfiles;
 static unsigned irev;
 static webcancel_t icancel = {0, -1};
 
-static int lan_host(const char *u)                    /* http://<adresse privee>[:port]/... : serveur DLNA du reseau local */
+static int lan_host(const char *u)                    /* http://<private address>[:port]/...: DLNA server of the local network */
 {
     unsigned a, b, c, d;
     if (strncmp(u, "http://", 7) || sscanf(u + 7, "%u.%u.%u.%u", &a, &b, &c, &d) != 4 || a > 255 || b > 255 || c > 255 || d > 255) return 0;
     return a == 10 || (a == 192 && b == 168) || (a == 172 && b >= 16 && b <= 31);
 }
-static int allowed_image(const char *u)               /* seules les images servies par Jamendo, Audius, Navidrome ou un serveur DLNA local */
+static int allowed_image(const char *u)               /* only the pictures served by Jamendo, Audius, Navidrome or a local DLNA server */
 {
     if (!strncmp(u, "nv:", 3)) return nv_id_ok(u + 3);
     if (lan_host(u)) return 1;
@@ -918,7 +918,7 @@ static int allowed_image(const char *u)               /* seules les images servi
     const char *h = u + 8;
     size_t n = strcspn(h, "/?#:");
     if (n >= 12 && !strncmp(h + n - 12, ".jamendo.com", 12)) return 1;
-    size_t l = strlen(u);                                  /* Audius : pochettes servies par des serveurs de contenu variables */
+    size_t l = strlen(u);                                  /* Audius: covers served by varying content servers */
     return l > 12 && !strncmp(u + l - 12, "/150x150.jpg", 12) ? 1 : l > 12 && !strncmp(u + l - 12, "/480x480.jpg", 12);
 }
 static void th_name(const char *url, char *out, size_t n)
@@ -931,7 +931,7 @@ static uint16_t *fetch_image(const char *url, int px)
 {
     size_t len = 0;
     char nv[600];
-    if (!strncmp(url, "nv:", 3)) {                        /* Navidrome : l'adresse (et le jeton) se fabriquent a la demande */
+    if (!strncmp(url, "nv:", 3)) {                        /* Navidrome: the address (and the token) are made on demand */
         if (nv_cover_url(url + 3, px <= TH_PX ? 64 : 300, nv, sizeof nv)) return NULL;
         url = nv;
     }
@@ -965,7 +965,7 @@ static void prune(void)
     }
     closedir(d);
 }
-void jm_img_clear(void) { prune(); }                    /* vignettes en memoire vive : a la demande ensuite */
+void jm_img_clear(void) { prune(); }                    /* thumbnails in RAM: on demand afterwards */
 static void *img_worker(void *arg)
 {
     (void)arg;
@@ -981,10 +981,10 @@ static void *img_worker(void *arg)
             memcpy(art_busy, art_want, sizeof url);
             art_want[0] = 0;
         } else
-            memcpy(url, iq[--niq], sizeof url);          /* la derniere ligne demandee d'abord : c'est celle a l'ecran */
+            memcpy(url, iq[--niq], sizeof url);          /* the last requested line first: it is the one on the screen */
         pthread_mutex_unlock(&mx);
         if (art) {
-            char big[200];                                   /* Audius : la pochette de l'ecran de lecture est la version 480 px */
+            char big[200];                                   /* Audius: the cover of the player screen is the 480 px version */
             size_t ul = strlen(url);
             if (ul > 12 && !strcmp(url + ul - 12, "/150x150.jpg")) snprintf(big, sizeof big, "%.*s/480x480.jpg", (int)(ul - 12), url);
             else snprintf(big, sizeof big, "%s", url);
@@ -1003,7 +1003,7 @@ static void *img_worker(void *arg)
             th_name(url, name, sizeof name);
             if (nfiles >= TH_FILES_MAX) { prune(); nfiles = 0; }
             uint16_t *px = fetch_image(small, TH_PX);
-            save(name, px, px ? (size_t)TH_PX * TH_PX * 2 : 0);          /* fichier vide : image absente */
+            save(name, px, px ? (size_t)TH_PX * TH_PX * 2 : 0);          /* empty file: no picture */
             nfiles++;
             free(px);
             pthread_mutex_lock(&mx);
@@ -1025,7 +1025,7 @@ int jm_thumb(const char *url, uint16_t *dst)
         int old = !ok && !fstat(fileno(f), &st) && time(NULL) - st.st_mtime >= IMG_RETRY_S;
         fclose(f);
         if (!old) return ok ? 1 : -1;
-        unlink(name);                                  /* le reseau a pu revenir : on redemande */
+        unlink(name);                                  /* the network may be back: ask again */
     }
     pthread_mutex_lock(&mx);
     spawn(img_worker, &img_started);

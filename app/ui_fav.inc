@@ -1,7 +1,7 @@
-/* ui_fav.inc : la fenetre des playlists (inclus par ui.c), la meme partout : coeur de l'ecran de lecture, « Playlist… » des
- * feuilles et de « Modifier », « En playlist… » de la file. La derniere employee est proposee ; pour un titre seul, « Retirer »
- * si elle l'a deja. Jamais de doublon ; les titres de serveurs sont telecharges ; un titre Navidrome range seul devient
- * favori, et ne l'est plus quand aucune playlist ne le garde. La radio a son propre coeur ; Jamendo et Audius restent dehors. */
+/* ui_fav.inc: the playlist window (included by ui.c), the same everywhere: heart of the player screen, "Playlist…" of the
+ * sheets and of "Edit", "To playlist…" of the queue. The last one used is proposed; for a single track, "Remove"
+ * if it already has it. Never a duplicate; server tracks are downloaded; a Navidrome track added alone becomes a
+ * favourite, and stops being one when no playlist keeps it any more. The radio has its own heart; Jamendo and Audius stay out. */
 #define PL_LAST DATA_DIR "/pl_last"
 #define FV_W 320
 #define FV_ROWS 64
@@ -9,9 +9,9 @@ static struct {
     lv_obj_t *ov, *card, *title, *sub, *list, *msg, *neu, *cancel, *ok, *ok_l, *unstar, *mark[FV_ROWS], *scr;
     pl_info_t *pls;
     int npls, sel, has;
-    lib_t *lib;                                         /* titres vises : gardes meme si la lecture avance */
+    lib_t *lib;                                         /* target tracks: kept even if playback moves on */
     int *idx, n;
-    char path[600], name[96];                           /* path : le titre, s'il est seul */
+    char path[600], name[96];                           /* path: the track, if it is alone */
 } fv;
 
 static void pl_last_set(const char *path)
@@ -36,7 +36,7 @@ static int fav_in_any(const char *trk)
     free(p);
     return r;
 }
-/* range des titres dans plpath et le dit (created : la playlist vient d'etre creee) */
+/* puts tracks into plpath and says so (created: the playlist has just been created) */
 static void pl_add_to(const char *plpath, const char *plname, const lib_t *l, const int *idx, int n, int created)
 {
     int *a = malloc(sizeof(int) * (size_t)(n + 1));
@@ -53,21 +53,21 @@ static void pl_add_to(const char *plpath, const char *plname, const lib_t *l, co
     if (got) snprintf(b + strlen(b), sizeof b - strlen(b), tr(" · téléchargement"));
     ui_toast(b);
     const char *path = LS(l, l->tr[idx[0]].path);
-    if (n == 1 && !strncmp(path, "nv:", 3)) nv_star(path + 5, 1);       /* un titre seul : favori sur le serveur */
+    if (n == 1 && !strncmp(path, "nv:", 3)) nv_star(path + 5, 1);       /* a single track: favourite on the server */
     pl_last_set(plpath);
     pl_view_changed(plpath);
 }
-/* retire la k-ieme entree ; un titre Navidrome qui n'est plus range nulle part n'est plus favori */
+/* removes the k-th entry; a Navidrome track that is no longer in any playlist is no longer a favourite */
 static int pl_remove_from(const char *plpath, int k)
 {
-    char net[600] = "";                                 /* entree d'un serveur, meme si c'est sa copie qui joue */
+    char net[600] = "";                                 /* entry of a server, even if it is its copy that is playing */
     pl_net_of(lib, plpath, k, net, sizeof net);
     if (pl_remove(lib, plpath, k)) { ui_toast(tr("Écriture impossible (carte en lecture seule ?)")); return -1; }
     fav_stale = 1;
     if (!strncmp(net, "nv:", 3) && !fav_in_any(net)) nv_star(net + 5, 0);
     return 0;
 }
-/* titre en cours, s'il peut aller dans une playlist */
+/* current track, if it may go into a playlist */
 static const track_t *fav_current(void)
 {
     if (cur.radio || !cur.path[0] || !q_lib || cur.qpos < 0 || cur.qpos >= q_n) return NULL;
@@ -82,9 +82,9 @@ static void np_fav_refresh(void)
     static int listed;
     const track_t *t = fav_current();
     vis(n_fav, t != NULL);
-    lv_obj_set_y(n_dl, SB_H + (t ? 104 : 52));          /* colonne de gauche : le telechargement suit le coeur */
+    lv_obj_set_y(n_dl, SB_H + (t ? 104 : 52));          /* left column: the download follows the heart */
     if (!t) return;
-    if (fav_stale || strcmp(last, cur.path)) {          /* les fichiers de playlists ne sont relus qu'au besoin */
+    if (fav_stale || strcmp(last, cur.path)) {          /* the playlist files are only read again when needed */
         snprintf(last, sizeof last, "%s", cur.path);
         fav_stale = 0;
         listed = fav_in_any(cur.path);
@@ -101,14 +101,14 @@ static void fav_close(void)
     free(fv.idx); fv.idx = NULL; fv.n = 0;
     lib_unref(fv.lib); fv.lib = NULL;
 }
-/* l'ecran a change sous la fenetre (bouton, veille...) : elle se ferme */
+/* the screen changed under the window (button, sleep...): it closes */
 static void fav_leave(lv_obj_t *act) { if (fv.lib && act != fv.scr) fav_close(); }
-/* place « Nouvelle playlist » et les boutons sous le contenu, centre la carte */
+/* places "New playlist" and the buttons below the content, centres the card */
 static void fav_layout(void)
 {
     int y = 72;
     if (fv.npls) {
-        int body = fv.npls > 4 ? 216 : fv.npls * 48;    /* au-dela de 4 : la liste defile, la 5e depasse a moitie */
+        int body = fv.npls > 4 ? 216 : fv.npls * 48;    /* beyond 4: the list scrolls, the 5th is half visible */
         lv_obj_set_height(fv.list, body);
         y += body;
         lv_obj_set_y(fv.neu, y);
@@ -138,7 +138,7 @@ static void fav_row_cb(lv_event_t *e)
     fv.sel = (int)(intptr_t)lv_event_get_user_data(e);
     fav_mark();
 }
-/* la fenetre pour n titres de l (copies : l'appelant garde ses indices) */
+/* the window for n tracks of l (copies: the caller keeps its indexes) */
 static void plw_open(lib_t *l, const int *idx, int n, const char *name)
 {
     if (!lib || !l || n <= 0) return;
@@ -181,12 +181,12 @@ static void plw_open(lib_t *l, const int *idx, int n, const char *name)
     lv_obj_clear_flag(fv.ov, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(fv.ov);
 }
-static void fav_open(void)                              /* le coeur de l'ecran de lecture */
+static void fav_open(void)                              /* the heart of the player screen */
 {
     const track_t *t = fav_current();
     if (t) plw_open(q_lib, &q_idx[cur.qpos], 1, LS(q_lib, t->title));
 }
-static void fav_new(void)                               /* clavier : les titres suivent dans la nouvelle playlist */
+static void fav_new(void)                               /* keyboard: the tracks follow into the new playlist */
 {
     int *a = dup_range(fv.idx, fv.n);
     if (a) cx_set(fv.lib, a, fv.n, fv.name);

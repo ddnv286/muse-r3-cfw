@@ -1,4 +1,4 @@
-/* fwcheck <r3.upt> : sur le PC, le meme controle que fait hibyui avant de redemarrer en recovery (app/fwupd.c). */
+/* fwcheck <r3.upt>: on the PC, the same check hibyui does before restarting into recovery (app/fwupd.c). */
 #include <stdio.h>
 #include "fwupd.h"
 

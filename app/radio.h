@@ -1,65 +1,65 @@
-/* radio.h : stations (integrees et venues de l'annuaire), favoris, logos, pochettes et titres. Les adresses ont ete verifiees le 2026-12-08 (RAPPORT §36). */
+/* radio.h: stations (built in and from the directory), favourites, logos, covers and titles. The addresses were checked on 2026-12-08 (RAPPORT §36). */
 #ifndef RADIO_H
 #define RADIO_H
 #include <stddef.h>
 #include "stream.h"
 
-enum { RGRP_PARADISE, RGRP_FRANCE, RGRP_OTHER, RGRP_KEXP, RGRP_NTS, RGRP_N };      /* RGRP_OTHER : annuaire (jamais une tuile) */
-#define RADIO_EXT_MAX 24                         /* stations de l'annuaire gardees en memoire (favoris compris) */
+enum { RGRP_PARADISE, RGRP_FRANCE, RGRP_OTHER, RGRP_KEXP, RGRP_NTS, RGRP_N };      /* RGRP_OTHER: directory (never a tile) */
+#define RADIO_EXT_MAX 24                         /* stations of the directory kept in memory (favourites included) */
 #define RADIO_FAV_MAX 12
-#define RADIO_LOGO_PX 248                        /* meme taille que les pochettes */
+#define RADIO_LOGO_PX 248                        /* same size as the covers */
 
 typedef struct {
     const char *id, *name;
-    int group, rpchan;                           /* rpchan : numero de chaine Radio Paradise, -1 sinon */
-    const char *url[STREAM_QUALS];               /* de la meilleure a la plus legere ; NULL : pas d'autre */
-    const char *qual[STREAM_QUALS];              /* libelle : « FLAC », « AAC 192 » */
+    int group, rpchan;                           /* rpchan: Radio Paradise channel number, -1 otherwise */
+    const char *url[STREAM_QUALS];               /* from the best to the lightest; NULL: no other */
+    const char *qual[STREAM_QUALS];              /* label: "FLAC", "AAC 192" */
 } station_t;
 
-void radio_init(void);                           /* charge les favoris (DATA_DIR/radio_fav) */
-int  radio_n(void);                              /* nombre de stations integrees */
+void radio_init(void);                           /* loads the favourites (DATA_DIR/radio_fav) */
+int  radio_n(void);                              /* number of built-in stations */
 const station_t *radio_station(int i);
-int  radio_find(const char *id);                 /* -1 si inconnue */
-/* station de l'annuaire (identifiant « rb-<uuid> ») : son numero, -1 si impossible. playing : station a ne pas ecraser */
+int  radio_find(const char *id);                 /* -1 if unknown */
+/* station of the directory (identifier "rb-<uuid>"): its number, -1 if impossible. playing: station not to overwrite */
 int  radio_add_external(const char *uuid, const char *name, const char *url, const char *codec, int bitrate, int playing);
-void radio_last_set(int i);                      /* derniere station ecoutee (-1 : la source est la musique locale) */
-int  radio_last_get(void);                       /* -1 si aucune */
+void radio_last_set(int i);                      /* last station listened to (-1: the source is the local music) */
+int  radio_last_get(void);                       /* -1 if none */
 const char *radio_group_name(int group);
 
-/* Sources masquees (affichage seul, rien n'est supprime) : bit 1 << groupe ; le bit RGRP_OTHER ne cache que la barre « Explorer ». */
+/* Hidden sources (display only, nothing is deleted): bit 1 << group; the bit RGRP_OTHER only hides the "Explore" bar. */
 void radio_hidden_set(unsigned mask);
 unsigned radio_hidden(void);
-int  radio_favs(int *out, int max);              /* indices des favoris AFFICHES, dans l'ordre */
+int  radio_favs(int *out, int max);              /* indexes of the SHOWN favourites, in order */
 int  radio_is_fav(int i);
-int  radio_fav_add(int i);                       /* 0 ok, -1 liste pleine */
+int  radio_fav_add(int i);                       /* 0 ok, -1 list full */
 void radio_fav_remove(int i);
 void radio_fav_move(int i, int delta);
-int  radio_step(int cur, int delta);             /* favori suivant / precedent (sans danger depuis le fil audio) */
+int  radio_step(int cur, int delta);             /* next / previous favourite (safe from the audio thread) */
 
-void radio_logo_file(int i, char *out, size_t n);        /* image 248x248 RGB565 en cache (peut ne pas exister) */
-void radio_logo_request(int i);                  /* prepare l'image en tache de fond (carte SD, sinon Radio Paradise) */
-void radio_logo_clear(void);                      /* vide le cache des logos telecharges */
-unsigned radio_logo_rev(void);                   /* augmente quand une image ou un titre devient disponible */
+void radio_logo_file(int i, char *out, size_t n);        /* cached 248x248 RGB565 picture (may not exist) */
+void radio_logo_request(int i);                  /* prepares the picture in the background (SD card, otherwise Radio Paradise) */
+void radio_logo_clear(void);                      /* empties the cache of the downloaded logos */
+unsigned radio_logo_rev(void);                   /* increases when a picture or a title becomes available */
 
-void radio_art_request(const char *url);         /* pochette du titre en cours (Radio Paradise seulement), dans /tmp */
+void radio_art_request(const char *url);         /* cover of the current track (Radio Paradise only), in /tmp */
 const char *radio_art_file(void);
-int  radio_art_ready(const char *url);           /* 1 si le fichier contient l'image de cette adresse */
+int  radio_art_ready(const char *url);           /* 1 if the file contains the picture of this address */
 
-/* Titre en cours des stations qui n'envoient rien dans le flux (KEXP : le morceau ; NTS : l'emission), lu toutes les 20 s
- * tant qu'une de ces stations est en lecture. radio_meta_want(-1) : plus rien a suivre. rev augmente a chaque changement. */
+/* Current title of the stations that send nothing in the stream (KEXP: the song; NTS: the show), read every 20 s
+ * while one of these stations is playing. radio_meta_want(-1): nothing to follow any more. rev increases at each change. */
 void radio_meta_want(int i);
-int  radio_meta_get(int i, char *title, size_t n, char *art, size_t an, unsigned *rev);     /* 1 si la station est suivie */
+int  radio_meta_get(int i, char *title, size_t n, char *art, size_t an, unsigned *rev);     /* 1 if the station is followed */
 
-void radio_np_refresh(int i);                    /* titre en cours d'une chaine Radio Paradise, si le dernier est perime */
-int  radio_np_text(int i, char *out, size_t n);  /* « Artiste - Titre », 0 si inconnu */
+void radio_np_refresh(int i);                    /* current title of a Radio Paradise channel, if the last one is out of date */
+int  radio_np_text(int i, char *out, size_t n);  /* "Artist - Title", 0 if unknown */
 
 typedef struct { long at; char sid[44], station[64], artist[96], title[128]; } rtitle_t;
-void radio_hist_add(int station, const char *artist, const char *title);      /* titres entendus depuis l'allumage */
-int  radio_hist(int station, rtitle_t *out, int max);                         /* les plus recents d'abord */
-/* « Reperes » : DATA_DIR/radio_liked */
+void radio_hist_add(int station, const char *artist, const char *title);      /* titles heard since power-on */
+int  radio_hist(int station, rtitle_t *out, int max);                         /* most recent first */
+/* "Marked" titles: DATA_DIR/radio_liked */
 int  radio_is_liked(const char *artist, const char *title);
-int  radio_like_toggle(int station, const char *artist, const char *title);   /* 1 ajoute, 0 retire, -1 echec */
+int  radio_like_toggle(int station, const char *artist, const char *title);   /* 1 added, 0 removed, -1 failure */
 int  radio_liked_n(void);
-int  radio_liked_get(int k, rtitle_t *out);      /* 0 = le plus recent ; 1 si k existe */
+int  radio_liked_get(int k, rtitle_t *out);      /* 0 = the most recent; 1 if k exists */
 void radio_liked_remove(int k);
 #endif

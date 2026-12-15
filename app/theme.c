@@ -1,5 +1,5 @@
-/* theme.c : une table de jetons par theme (themes.h, genere et controle par design/tools/themes.py),
- * un lv_style_t partage par role. Bascule a chaud = reecriture des couleurs dans ces styles + report_style_change. */
+/* theme.c: one table of tokens per theme (themes.h, generated and checked by design/tools/themes.py),
+ * one shared lv_style_t per role. Live switch = rewriting the colours in these styles + report_style_change. */
 #include "theme.h"
 #include "app.h"
 #include <string.h>
@@ -8,7 +8,7 @@
 static lv_style_t sf[F_N], st[T_N];
 static int cur_idx, gray, inited;
 static thuser_t user[TH_USER_MAX];
-static hb_theme_t user_th[TH_USER_MAX];                 /* les memes sous la forme des integres */
+static hb_theme_t user_th[TH_USER_MAX];                 /* the same ones in the form of the built-in themes */
 static int nuser;
 
 static void users_refresh(void) { for (int k = 0; k < nuser; k++) tu_to_theme(&user[k], &user_th[k]); }
@@ -18,7 +18,7 @@ const hb_theme_t *theme_get(int idx)
     if (idx < 0 || idx >= theme_count()) idx = HB_DEFAULT;
     return idx < HB_NTHEMES ? &HB_THEMES[idx] : &user_th[idx - HB_NTHEMES];
 }
-static uint32_t grey_rgb(uint32_t c)                    /* mode debug : gris approche (les integres ont leur table exacte) */
+static uint32_t grey_rgb(uint32_t c)                    /* debug mode: approximate grey (the built-in themes have their exact table) */
 {
     uint32_t g = ((c >> 16 & 255) * 54 + (c >> 8 & 255) * 183 + (c & 255) * 19) >> 8;
     return g << 16 | g << 8 | g;

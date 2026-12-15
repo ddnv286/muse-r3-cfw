@@ -1,4 +1,4 @@
-/* netcache.c : voir netcache.h. */
+/* netcache.c: see netcache.h. */
 #define _GNU_SOURCE
 #include "app.h"
 #include "netcache.h"
@@ -15,28 +15,28 @@
 
 #define MAXIV 24
 #define CHUNK 16384
-#define STALL_S 40                         /* sans un octet depuis si longtemps : abandon */
-#define JUMP (1024 * 1024)                 /* lecteur plus loin que cela devant le telechargement : on saute (une nouvelle connexion coute plus que 1 Mo) */
-#define REBUF (512 * 1024)                 /* lecteur rattrape par le telechargement : on attend cette avance avant de repartir */
-#define AHEAD (6LL << 20)                  /* le telechargement n'avance pas plus loin que cela devant le lecteur (memoire cache du noyau) */
-#define MARGIN (8LL << 20)                 /* place a laisser libre sur la carte */
+#define STALL_S 40                         /* not a single byte for that long: give up */
+#define JUMP (1024 * 1024)                 /* reader further ahead of the download than this: jump (a new connection costs more than 1 MB) */
+#define REBUF (512 * 1024)                 /* reader caught up by the download: wait for this lead before going on */
+#define AHEAD (6LL << 20)                  /* the download does not go further ahead of the reader than this (cache memory of the kernel) */
+#define MARGIN (8LL << 20)                 /* room to leave free on the card */
 
-typedef struct { long long a, b; } iv_t;    /* [a, b[ recu */
+typedef struct { long long a, b; } iv_t;    /* [a, b[ received */
 struct nc {
     pthread_mutex_t m;
     pthread_cond_t cv;
     char url[512];
     int fd, stop, failed, done, norange;
-    long long size, pos;                   /* pos : position du lecteur */
+    long long size, pos;                   /* pos: position of the reader */
     iv_t iv[MAXIV];
     int niv;
     webcancel_t *cancel;
-    web_t *first;                          /* connexion deja ouverte a l'octet 0 */
+    web_t *first;                          /* connection already open at byte 0 */
     pthread_t th;
     int th_ok;
     double last_data;
-    int playing;                           /* le decodeur a fini d'ouvrir et de se positionner : lecture en cours */
-    long long dropped;                     /* octets deja rendus au noyau (posix_fadvise) */
+    int playing;                           /* the decoder has finished opening and seeking: reading in progress */
+    long long dropped;                     /* bytes already given back to the kernel (posix_fadvise) */
 };
 
 static double mono_s(void)
@@ -45,17 +45,17 @@ static double mono_s(void)
     clock_gettime(CLOCK_MONOTONIC, &t);
     return (double)t.tv_sec + (double)t.tv_nsec / 1e9;
 }
-static int cut_off(const nc_t *c) { return c->stop || (c->cancel && c->cancel->stop); }     /* arret demande, ou titre abandonne par le lecteur */
-static void wait_ms(nc_t *c, int ms)       /* verrou tenu */
+static int cut_off(const nc_t *c) { return c->stop || (c->cancel && c->cancel->stop); }     /* stop requested, or track given up by the reader */
+static void wait_ms(nc_t *c, int ms)       /* lock held */
 {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
-    t.tv_sec += ms / 1000;                              /* pas de ms * 1000000 : deborde sur 32 bits des 2,1 s */
+    t.tv_sec += ms / 1000;                              /* not ms * 1000000: it overflows 32 bits from 2.1 s */
     t.tv_nsec += (long)(ms % 1000) * 1000000L;
     while (t.tv_nsec >= 1000000000L) { t.tv_nsec -= 1000000000L; t.tv_sec++; }
     pthread_cond_timedwait(&c->cv, &c->m, &t);
 }
-/* fin de l'intervalle recu qui contient p, ou p si p n'est pas recu */
+/* end of the received range that contains p, or p if p is not received */
 static long long covered_to(const nc_t *c, long long p)
 {
     for (int i = 0; i < c->niv; i++) if (p >= c->iv[i].a && p < c->iv[i].b) return c->iv[i].b;
@@ -67,7 +67,7 @@ static int add_iv(nc_t *c, long long a, long long b)
     while (i < c->niv && c->iv[i].b < a) i++;
     int j = i;
     while (j < c->niv && c->iv[j].a <= b) { if (c->iv[j].a < a) a = c->iv[j].a; if (c->iv[j].b > b) b = c->iv[j].b; j++; }
-    if (j == i) {                                      /* nouvel intervalle */
+    if (j == i) {                                      /* new range */
         if (c->niv == MAXIV) return -1;
         memmove(&c->iv[i + 1], &c->iv[i], sizeof(iv_t) * (size_t)(c->niv - i));
         c->niv++;
@@ -79,7 +79,7 @@ static int add_iv(nc_t *c, long long a, long long b)
     c->niv -= j - i - 1;
     return 0;
 }
-/* premier octet manquant a partir de q ; -1 si plus rien ne manque jusqu'a la fin */
+/* first missing byte from q on; -1 if nothing is missing up to the end */
 static long long first_missing(const nc_t *c, long long q)
 {
     for (;;) {
@@ -89,7 +89,7 @@ static long long first_missing(const nc_t *c, long long q)
         q = e;
     }
 }
-/* prochain octet a aller chercher : a partir du lecteur, sinon depuis le debut ; -1 si tout est la */
+/* next byte to fetch: from the reader, otherwise from the start; -1 if everything is there */
 static long long next_target(const nc_t *c)
 {
     long long t = first_missing(c, c->pos);
@@ -122,7 +122,7 @@ static void *loader(void *arg)
             wait_ms(c, back * 1000);
             continue;
         }
-        if (off > 0 && r.status != 206) {                 /* serveur qui ignore « Range » : tout vient du debut */
+        if (off > 0 && r.status != 206) {                 /* server that ignores "Range": everything comes from the start */
             c->norange = 1;
             pthread_mutex_unlock(&c->m);
             web_close(w);
@@ -137,7 +137,7 @@ static void *loader(void *arg)
             if (n > 0) {
                 int wr = 0;
                 while (wr < n) { ssize_t k = pwrite(c->fd, buf + wr, (size_t)(n - wr), (off_t)(cur + wr)); if (k <= 0) break; wr += (int)k; }
-                if (wr < n) n = -2;                                /* disque plein */
+                if (wr < n) n = -2;                                /* disk full */
             }
             pthread_mutex_lock(&c->m);
             if (cut_off(c)) break;
@@ -146,18 +146,18 @@ static void *loader(void *arg)
             if (add_iv(c, cur, cur + n)) { c->failed = 1; break; }
             cur += n;
             c->last_data = mono_s();
-            if (cur - c->dropped >= (2 << 20) + (1 << 20) && c->pos > c->dropped + (2 << 20)) {      /* pages deja lues : le noyau peut les rendre */
+            if (cur - c->dropped >= (2 << 20) + (1 << 20) && c->pos > c->dropped + (2 << 20)) {      /* pages already read: the kernel may take them back */
                 long long upto = c->pos - (1 << 20);
                 posix_fadvise(c->fd, 0, (off_t)upto, POSIX_FADV_DONTNEED);
                 c->dropped = upto;
             }
             tries = 0;
             pthread_cond_broadcast(&c->cv);
-            if (covered_to(c, cur) != cur && !c->norange) break;                /* on a rejoint un morceau deja recu */
+            if (covered_to(c, cur) != cur && !c->norange) break;                /* a piece already received has been reached */
             if (cur >= c->size) break;
-            while (!cut_off(c) && !c->failed && c->pos >= off && c->pos <= cur && cur - c->pos > AHEAD) wait_ms(c, 200);       /* assez d'avance */
+            while (!cut_off(c) && !c->failed && c->pos >= off && c->pos <= cur && cur - c->pos > AHEAD) wait_ms(c, 200);       /* enough lead */
             if (cut_off(c)) break;
-            /* le lecteur a saute ailleurs : on le suit */
+            /* the reader jumped elsewhere: follow it */
             long long rp = c->pos;
             if (!c->norange && covered_to(c, rp) == rp && (rp < off || rp > cur + JUMP)) break;
         }
@@ -199,7 +199,7 @@ nc_t *nc_open(const char *url, webcancel_t *cancel)
     if (pick_dir(r.length, path, sizeof path)) { L("netcache : pas de place pour %lld octets", r.length); web_close(w); return NULL; }
     int fd = mkstemp(path);
     if (fd < 0) { web_close(w); return NULL; }
-    unlink(path);                                      /* plus aucun nom : le fichier disparait a la fermeture, meme apres un plantage */
+    unlink(path);                                      /* no name any more: the file disappears when closed, even after a crash */
     nc_t *c = calloc(1, sizeof *c);
     if (!c) { close(fd); web_close(w); return NULL; }
     snprintf(c->url, sizeof c->url, "%s", url);
@@ -229,15 +229,15 @@ int nc_read(void *p, uint8_t *buf, int n)
     int starved = 0;
     for (;;) {
         e = covered_to(c, c->pos);
-        long long need = starved && c->playing ? (c->size - c->pos < REBUF ? c->size - c->pos : REBUF) : 1;     /* panne seche en cours de lecture : un peu d'avance */
+        long long need = starved && c->playing ? (c->size - c->pos < REBUF ? c->size - c->pos : REBUF) : 1;     /* ran dry during reading: a little lead */
         if (e - c->pos >= need) break;
         if (cut_off(c) || c->failed || mono_s() - t0 > STALL_S) {
-            if (e > c->pos && !cut_off(c) && !c->failed) break;                                       /* delai : on rend ce qui est la */
+            if (e > c->pos && !cut_off(c) && !c->failed) break;                                       /* timeout: give what is there */
             pthread_mutex_unlock(&c->m);
             return -1;
         }
         starved = 1;
-        pthread_cond_broadcast(&c->cv);                 /* le chargeur regarde ou est le lecteur */
+        pthread_cond_broadcast(&c->cv);                 /* the loader looks at where the reader is */
         wait_ms(c, 500);
     }
     long long avail = e - c->pos;

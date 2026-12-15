@@ -1,24 +1,24 @@
-/* stream.h : lecture d'une radio en direct. Un fil recoit, un fil decode ; le moteur audio ne fait que prendre les trames
- * pretes et n'attend jamais le reseau. Aucune fonction d'ici ne bloque. */
+/* stream.h: playback of a live radio. One thread receives, one thread decodes; the audio engine only takes the frames
+ * that are ready and never waits for the network. No function here blocks. */
 #ifndef STREAM_H
 #define STREAM_H
 
 #define STREAM_QUALS 3
 
 typedef struct stream stream_t;
-enum { SS_CONNECT = 1, SS_BUFFER, SS_PLAY, SS_RECONNECT, SS_OFFLINE, SS_FAILED };   /* SS_FAILED : abandon apres 3 minutes */
+enum { SS_CONNECT = 1, SS_BUFFER, SS_PLAY, SS_RECONNECT, SS_OFFLINE, SS_FAILED };   /* SS_FAILED: gives up after 3 minutes */
 typedef struct {
     int state;
-    int quality;                         /* adresse en service (0 = la meilleure) */
-    int fmt, bits;                       /* FMT_* du flux decode */
-    unsigned title_rev;                  /* augmente a chaque nouveau titre entendu */
-    char title[200];                     /* « Artiste - Titre » (metadonnees ICY), vide si la station n'en envoie pas */
-    char art[160];                       /* adresse de la pochette (StreamUrl, Radio Paradise), vide sinon */
+    int quality;                         /* address in use (0 = the best one) */
+    int fmt, bits;                       /* FMT_* of the decoded stream */
+    unsigned title_rev;                  /* increases at each new title heard */
+    char title[200];                     /* "Artist - Title" (ICY metadata), empty if the station sends none */
+    char art[160];                       /* address of the cover (StreamUrl, Radio Paradise), empty otherwise */
 } sinfo_t;
 
-stream_t *stream_start(const char *const *urls, int n, const unsigned *bps);   /* adresses de la meilleure a la plus legere ; bps : octets/s de chacune (0 : inconnu) */
-unsigned  stream_rate(stream_t *s);                          /* cadence des trames pretes (0 : pas encore) */
-unsigned  stream_read(stream_t *s, int *out, unsigned n);    /* trames stereo S24 pretes ; 0 si rien */
+stream_t *stream_start(const char *const *urls, int n, const unsigned *bps);   /* addresses from the best to the lightest; bps: bytes/s of each one (0: unknown) */
+unsigned  stream_rate(stream_t *s);                          /* rate of the frames that are ready (0: not yet) */
+unsigned  stream_read(stream_t *s, int *out, unsigned n);    /* stereo S24 frames ready; 0 if nothing */
 void      stream_info(stream_t *s, sinfo_t *o);
-void      stream_stop(stream_t *s);                          /* le flux se libere tout seul quand ses fils ont fini */
+void      stream_stop(stream_t *s);                          /* the stream frees itself when its threads have finished */
 #endif
