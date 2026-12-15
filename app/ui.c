@@ -78,6 +78,7 @@ enum {
     A_RAD_EXPLORE, A_RAD_LIKED, A_RB_FLAC, A_RB_KBPS, A_NP_LIST, A_LIKE, A_TIMER, A_EQ_MAGIC, A_NP_BACK, A_RESUME, A_JM_DL, A_JM_SORT, A_NP_DL,
     A_RQ_OPEN, A_RSHOW_OPEN, A_RSHOW0, A_RSHOW1, A_RSHOW2, A_RSHOW3, A_RSHOW4, A_LANG_OPEN, A_NB_M, A_NB_P, A_CC_M, A_CC_P, A_CC_CLEAR, A_DL_DIR, A_BT_CODEC,
     A_GAIN = 201, A_PO_M = 202, A_PO_P = 203,
+    A_SV_OPEN = 204, A_SV_BACK, A_SV0, A_SV1, A_SV2, A_SV_M, A_SV_P, A_SV_FILE, A_SV_TEST,      /* economiseur d'ecran */
     A_LYRICS = 200,                                    /* A_BT_CODEC vaut deja 99 : place libre entre A_BTN0 + BT_MAX (150) et A_RG0 */
     A_WFN0 = 100, A_BTN0 = 140, A_TZ0 = 120, A_RG0 = 220, A_PRE0 = 230, A_LANG0 = 240, A_LANG_LAST = A_LANG0 + LANG_N - 1, A_SRC0 = 260, A_AZ0 = 300, A_SH0 = 450, A_KEY0 = 500
 };
@@ -85,6 +86,7 @@ enum { SA_URL = SRC_N, SA_USER, SA_PASS, SA_TEST, SA_JMKEY, SA_OPEN, SA_NPFAV, S
 
 _Static_assert(A_BT_CODEC < A_WFN0, "identifiants d'action : A_WFN0 est reserve");
 _Static_assert(A_TZ0 + TZ_MAX <= A_BTN0, "identifiants d'action : fuseaux horaires");
+_Static_assert(A_SV_TEST < A_RG0, "identifiants d'action : economiseur d'ecran");
 _Static_assert(A_GAIN < A_RG0 && A_GAIN != A_LYRICS, "identifiants d'action : A_GAIN");
 _Static_assert(A_LYRICS >= A_BTN0 + 10 && A_LYRICS < A_RG0, "identifiants d'action : A_LYRICS hors des plages A_BTN0..A_RG0");
 typedef struct vlist {
@@ -124,7 +126,7 @@ static void dac_refresh(void);
 static lv_obj_t *scr_home, *scr_lib, *scr_np, *scr_set, *scr_thm, *scr_ted, *scr_cp, *scr_about, *scr_usb, *scr_search, *scr_name, *scr_radio, *scr_rlist, *scr_src, *scr_rshow, *scr_lang;
 static lv_obj_t *set_rshow_val, *rad_fhead;
 /* barre d'etat (layer_top) */
-static lv_obj_t *sb_mid, *sb_pct, *sb_ico, *sb_clk, *sb_wf, *sb_bt;
+static lv_obj_t *sb_bg, *sb_mid, *sb_pct, *sb_ico, *sb_clk, *sb_wf, *sb_bt;
 /* home */
 static lv_obj_t *h_shuf_b, *h_rep_b, *n_shuf_b, *n_rep_b;
 static lv_obj_t *h_img, *h_ph, *h_title, *h_sub, *h_fmt, *h_play, *h_slider, *h_t0, *h_t1, *h_hdr, *h_shuf, *h_rep;
@@ -151,6 +153,7 @@ static lv_timer_t *toast_tmr, *vol_tmr;
 static char cover_for[400];
 static uint8_t *cover_buf, *head_buf, *mini_buf;
 static lv_image_dsc_t cover_dsc, head_dsc, mini_dsc;
+static unsigned cover_rev;                         /* change a chaque nouvelle image dans cover_buf */
 
 static void act_cb(lv_event_t *e);
 static void settings_refresh(void);
@@ -215,6 +218,10 @@ static void sb_clock_refresh(void);
 static void wf_sheet_act(int id);
 static void model_show(void);
 static void go(lv_obj_t *scr);
+static lv_obj_t *scr_svs, *scr_svl, *set_sv_val;         /* economiseur d'ecran : ui_saver.inc */
+static int sv_act(int id);
+static void sv_tick(void);
+static const char *sv_mode_label(void);
 static int lib_rz(vlist_t *v, int i);
 static void lib_act(vlist_t *v, int i, int which);
 static int q_rz(vlist_t *v, int i) { (void)v; (void)i; return RZ_DOTS; }
@@ -250,6 +257,7 @@ static int is_playing_uuid(const char *uuid);
 static void q_refresh(int reset_scroll);
 static void img_dsc(lv_image_dsc_t *d, uint8_t *buf, int px);
 static lv_obj_t *station_name_on(lv_obj_t *ph, const lv_font_t *f, int w);
+static void np_img_set(void) { lv_image_set_src(n_img, &cover_dsc); lv_obj_invalidate(n_img); cover_rev++; }
 
 /* ====================================================================== utilitaires */
 static void fmt_dur(char *b, size_t n, uint32_t ms)
@@ -464,7 +472,7 @@ static lv_obj_t *new_screen(void)
 /* coins arrondis des pochettes : 4 masques A8 (alpha = exterieur du quart de cercle) recolores a la couleur du fond */
 typedef struct { lv_image_dsc_t d[4]; uint8_t *buf[4]; int r; } cmask_t;
 static cmask_t cm_np, cm_head, cm_mini, cm_th, cm_tile;
-#define CSET_MAX 84                                 /* 6 listes de 8 lignes, 12 tuiles, 3 grandes pochettes, 4 logos Radio */
+#define CSET_MAX 92                                 /* 7 listes de 8 lignes, 12 tuiles, 3 grandes pochettes, 4 logos Radio */
 static struct { lv_obj_t *o[4]; int bg; } cset[CSET_MAX];
 static int ncset;
 static void cmask_make(cmask_t *c, int r)
@@ -2996,7 +3004,7 @@ static void cover_show(void)
         cover_used(cache, sb.st_mtime);
         box_scale((const uint16_t *)cover_buf, COVER_PX, (uint16_t *)head_buf, HEAD_PX);
         box_scale((const uint16_t *)cover_buf, COVER_PX, (uint16_t *)mini_buf, MINI_PX);
-        lv_image_set_src(n_img, &cover_dsc); lv_obj_invalidate(n_img); lv_obj_clear_flag(n_img, LV_OBJ_FLAG_HIDDEN);
+        np_img_set(); lv_obj_clear_flag(n_img, LV_OBJ_FLAG_HIDDEN);
         lv_image_set_src(h_img, &head_dsc); lv_obj_invalidate(h_img); lv_obj_clear_flag(h_img, LV_OBJ_FLAG_HIDDEN);
         lv_image_set_src(l_mini_img, &mini_dsc); lv_obj_invalidate(l_mini_img); lv_obj_clear_flag(l_mini_img, LV_OBJ_FLAG_HIDDEN);
     } else {
@@ -3723,7 +3731,7 @@ static void radio_cover_show(void)
     if (ok) {
         box_scale((const uint16_t *)cover_buf, COVER_PX, (uint16_t *)head_buf, HEAD_PX);
         box_scale((const uint16_t *)cover_buf, COVER_PX, (uint16_t *)mini_buf, MINI_PX);
-        lv_image_set_src(n_img, &cover_dsc); lv_obj_invalidate(n_img);
+        np_img_set();
         lv_image_set_src(h_img, &head_dsc); lv_obj_invalidate(h_img);
         lv_image_set_src(l_mini_img, &mini_dsc); lv_obj_invalidate(l_mini_img);
     }
@@ -3870,6 +3878,7 @@ static void tick_cb(lv_timer_t *t)
     else if (act == scr_lib) lv_bar_set_value(l_mini_bar, per, LV_ANIM_OFF);
     else if (act == scr_set) settings_refresh();
     m5_tick();
+    sv_tick();
 }
 static void slider_cb(lv_event_t *e)
 {
@@ -3889,12 +3898,18 @@ static void slider_cb(lv_event_t *e)
 static void sr_leave(void);
 static lv_obj_t *np_ret;                           /* ecran d'ou l'on est venu vers la lecture : la fleche y revient (sinon la file) */
 static void np_back(void) { go(np_ret == scr_lib ? scr_lib : scr_home); }
+static void screen_shown(lv_obj_t *scr);
 static void go(lv_obj_t *scr)
 {
     if (lv_screen_active() == scr) return;
     if (scr == scr_np) np_ret = lv_screen_active();
     if (lv_screen_active() == scr_search) sr_leave();
     lv_screen_load(scr);
+    screen_shown(scr);
+    m5_enter(scr);
+}
+static void screen_shown(lv_obj_t *scr)             /* l'ecran vient d'etre affiche : remettre a jour ce qui ne suit qu'a l'ecran */
+{
     if (scr == scr_np || scr == scr_home) { seeking = 0; tick_cb(NULL); }
     if (scr == scr_set) { cache_measure(); settings_refresh(); }
     if (scr == scr_radio) radio_refresh();
@@ -3905,7 +3920,6 @@ static void go(lv_obj_t *scr)
     if (scr == scr_flt) flt_refresh();
     if (scr == scr_out) out_refresh();
     if (scr == scr_rshow) rshow_refresh();
-    m5_enter(scr);
     sb_refresh();
 }
 static void act_cb(lv_event_t *e)
@@ -3922,6 +3936,7 @@ static void act_cb(lv_event_t *e)
     }
     if (id >= A_PRE0 && id < A_PRE0 + EQ_NPRESETS) { eq_act(id); return; }
     if (id >= A_RG0 && id < A_RG0 + 3) { dsp_set_rg_mode(id - A_RG0); rg_refresh(); app_save_req(); return; }
+    if (sv_act(id)) return;
     if (id < A_RG0 && m5_act(id)) { if (lv_screen_active() == scr_set) settings_refresh(); return; }
     switch (id) {
     case A_PREV: audio_prev(); break;
@@ -4060,7 +4075,8 @@ static void gesture_cb(lv_event_t *e)
     else if (s == scr_rlist) rl_back();
     else if (s == scr_thm) thm_back();
     else if (s == scr_ted) ted_cancel();
-    else if (s == scr_rg || s == scr_flt || s == scr_out || s == scr_eq || s == scr_wf || s == scr_clk || s == scr_about || s == scr_src || s == scr_rshow || s == scr_lang) go(scr_set);
+    else if (s == scr_rg || s == scr_flt || s == scr_out || s == scr_eq || s == scr_wf || s == scr_clk || s == scr_about || s == scr_src || s == scr_rshow || s == scr_lang || s == scr_svs) go(scr_set);
+    else if (s == scr_svl) go(scr_svs);
     else if (s == scr_tz || s == scr_man) go(scr_clk);
     else if (s == scr_bt) go(scr_set);
     else if (s == scr_wpw) go(scr_wf);
@@ -4120,7 +4136,7 @@ static void build_nav(lv_obj_t *s, int act)
 static void build_sbar(void)
 {
     lv_obj_t *top = lv_layer_top();
-    lv_obj_t *bg = fbox(top, 0, 0, SW, SB_H, F_BG, 0);
+    lv_obj_t *bg = sb_bg = fbox(top, 0, 0, SW, SB_H, F_BG, 0);
     lv_obj_add_flag(bg, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(bg, topdrag_cb, LV_EVENT_ALL, NULL);                 /* glisser vers le bas depuis la barre du haut : vue de lecture */
     sb_clk = lbl(bg, f13, T_TX2, 10, 5, 70, LEFT);
@@ -5604,7 +5620,7 @@ static void build_settings(void)
     set_bt_knob = fbox(r, 18, 19, 22, 22, F_TX2, 11);
     y += SEC_H + 120 + 10;
     set_section(sc, y, SI_SUN, tr("AFFICHAGE"));
-    c = card(sc, y + SEC_H, 120);
+    c = card(sc, y + SEC_H, 174);
     acc_icon(c, 8, 6, SI_SUN);
     lbt(c, f16, T_TX, 46, 10, 150, LEFT, tr("Luminosité"));
     set_bl_val = lbl(c, f13, T_TX2, 200, 13, 124, RIGHT);
@@ -5616,7 +5632,13 @@ static void build_settings(void)
     lbt(r, f16, T_TX, 46, 15, 140, LEFT, tr("Thème"));
     set_theme_val = lbl(r, f13, T_TX2, 192, 18, 108, RIGHT);
     ico(r, LV_SYMBOL_RIGHT, S14, T_TX2, 306, 0, 22, 53);
-    y += SEC_H + 120 + 10;
+    fbox(c, 12, 120, 312, 1, F_SEP, 0);
+    r = tap(c, 0, 121, 336, 53, -1, 14, A_SV_OPEN);
+    acc_icon(r, 8, 11, SI_PICTURE);
+    lbt(r, f16, T_TX, 46, 15, 170, LEFT, tr("Économiseur d'écran"));
+    set_sv_val = lbl(r, f13, T_TX2, 216, 18, 84, RIGHT);
+    ico(r, LV_SYMBOL_RIGHT, S14, T_TX2, 306, 0, 22, 53);
+    y += SEC_H + 174 + 10;
     set_section(sc, y, SI_HEAD, tr("LECTURE"));
     c = card(sc, y + SEC_H, 64);
     acc_icon(c, 8, 17, SI_CAP);
@@ -6017,6 +6039,7 @@ static void settings_refresh(void)
     if (sm) snprintf(b, sizeof b, tr("après %d min sans activité"), sm); else snprintf(b, sizeof b, tr("désactivée"));
     set_txt(set_aoff, b);
     set_txt(set_theme_val, thm_label(theme_index()));
+    set_txt(set_sv_val, sv_mode_label());
     wf_summary(b, sizeof b);
     { lv_point_t sz; lv_text_get_size(&sz, b, f13, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);     /* nom + adresse trop longs : le nom seul, */
       if (sz.x > 230 && net_wifi()->ssid[0] && strstr(b, net_wifi()->ssid) == b)   /* l'adresse reste dans l'ecran Wi-Fi */
@@ -6143,6 +6166,8 @@ void ui_show_page(const char *n)
     else if (!strcmp(n, "out")) go(scr_out);
     else if (!strcmp(n, "rshow")) go(scr_rshow);
     else if (!strcmp(n, "lang")) go(scr_lang);
+    else if (!strcmp(n, "saver")) sv_act(A_SV_OPEN);
+    else if (!strcmp(n, "savers")) sv_act(A_SV_FILE);
     else if (!strcmp(n, "eq")) go(scr_eq);
     else if (!strcmp(n, "wifi")) go(scr_wf);
     else if (!strcmp(n, "clock")) go(scr_clk);
@@ -6360,6 +6385,7 @@ void ui_cover_event(void)
 {
     int fl = cover_drain_events();
     if (fl & 1) cover_show();
+    if (fl & 4) sv_tick();
     if (fl & 2) {                                   /* miniature prete : redessine les lignes de la liste visible */
         lv_obj_t *act = lv_screen_active();
         vlist_t *ls[] = {&vl, &vq, &vs, &ve};
@@ -6414,6 +6440,8 @@ static void img_dsc(lv_image_dsc_t *d, uint8_t *buf, int px)
     d->data = buf;
 }
 
+#include "ui_saver.inc"
+
 void ui_init(const lv_font_t *a13, const lv_font_t *a16, const lv_font_t *a20, const lv_font_t *a24, lib_t *l, int scanning, int theme)
 {
     { lv_indev_t *d = lv_indev_get_next(NULL); if (d) lv_indev_add_event_cb(d, swipe_track_cb, LV_EVENT_ALL, NULL); }
@@ -6447,6 +6475,8 @@ void ui_init(const lv_font_t *a13, const lv_font_t *a16, const lv_font_t *a20, c
     build_out();
     build_rshow();
     build_lang();
+    build_saver();
+    build_saver_set();
     build_eq();
     build_wifi();
     build_bt();

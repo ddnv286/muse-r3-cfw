@@ -4,6 +4,7 @@
 #include "app.h"
 #include "ffdec.h"
 #include "jpg.h"
+#include "picfit.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -42,7 +43,7 @@ int cover_drain_events(void)
     int fl = 0;
     ssize_t n;
     while (g_evfd[0] >= 0 && (n = read(g_evfd[0], b, sizeof b)) > 0)
-        for (ssize_t i = 0; i < n; i++) fl |= b[i] == 't' ? 2 : 1;
+        for (ssize_t i = 0; i < n; i++) fl |= b[i] == 't' ? 2 : b[i] == 'b' ? 4 : 1;
     return fl;
 }
 
@@ -193,12 +194,14 @@ static uint8_t *folder_image(const char *track_path, size_t *len)
 }
 
 /* ------------------------------------------------------- decodage + reduction */
+static void start_worker(void);
 static int g_skip;   /* dernier decodage abandonne faute de memoire : ne pas memoriser l'echec */
-static uint16_t *make_thumb(const uint8_t *img, size_t len, int px)
+/* image decodee en RGB (malloc) ou NULL ; un JPEG est reduit au passage, petit cote >= min_side */
+static uint8_t *to_rgb(const uint8_t *img, size_t len, int min_side, int *pw, int *ph)
 {
     int w, h, n;
     /* JPEG baseline : reduit pendant le decodage (memoire ~ taille de la vignette) ; le reste : stb, image entiere */
-    uint8_t *rgb = jpg_decode_scaled(img, len, px, &w, &h);
+    uint8_t *rgb = jpg_decode_scaled(img, len, min_side, &w, &h);
     if (!rgb) {
         if (!stbi_info_from_memory(img, (int)len, &w, &h, &n)) return NULL;
         int prog = 0;
@@ -216,6 +219,14 @@ static uint16_t *make_thumb(const uint8_t *img, size_t len, int px)
         rgb = stbi_load_from_memory(img, (int)len, &w, &h, &n, 3);      /* stb alloue avec malloc : meme free() ensuite */
         if (!rgb) return NULL;
     }
+    *pw = w; *ph = h;
+    return rgb;
+}
+static uint16_t *make_thumb(const uint8_t *img, size_t len, int px)
+{
+    int w, h;
+    uint8_t *rgb = to_rgb(img, len, px, &w, &h);
+    if (!rgb) return NULL;
     uint16_t *out = malloc(px * px * 2);
     if (!out) { free(rgb); return NULL; }
     int side = w < h ? w : h, x0 = (w - side) / 2, y0 = (h - side) / 2;
@@ -310,6 +321,18 @@ void cover_clear(void)                               /* « Vider le cache » : t
     cover_quiesce(0);
 }
 
+static uint8_t *embedded(const char *path, size_t *len)       /* image dans le fichier audio */
+{
+    uint8_t *img = NULL;
+    int fd = open(path, O_RDONLY);
+    if (fd < 0) return NULL;
+    const char *e = strrchr(path, '.');
+    if (e && !strcasecmp(e, ".flac")) img = flac_picture(fd, len);
+    else if (e && !strcasecmp(e, ".mp3")) img = id3_picture(fd, len);
+    close(fd);
+    if (!img && fmt_is_ff(fmt_by_ext(path))) img = ffd_cover(path, len);           /* m4a : atome covr */
+    return img;
+}
 static void process(const char *path, const char *album, const char *artist)
 {
     char cache[160], tmp[176];
@@ -319,17 +342,8 @@ static void process(const char *path, const char *album, const char *artist)
     double t0 = mono();
     g_skip = 0;
     size_t len = 0;
-    uint8_t *img = NULL;
-    int src = 0;
-    int fd = open(path, O_RDONLY);
-    if (fd >= 0) {
-        const char *e = strrchr(path, '.');
-        if (e && !strcasecmp(e, ".flac")) img = flac_picture(fd, &len);
-        else if (e && !strcasecmp(e, ".mp3")) img = id3_picture(fd, &len);
-        close(fd);
-        if (!img && fmt_is_ff(fmt_by_ext(path))) img = ffd_cover(path, &len);           /* m4a : atome covr */
-        if (img) src = 1;
-    }
+    uint8_t *img = embedded(path, &len);
+    int src = img ? 1 : 0;
     uint16_t *th = img ? make_thumb(img, len, COVER_PX) : NULL;
     free(img);
     if (!th) {
@@ -467,28 +481,106 @@ static void process_thumb(const char *path, const char *album, const char *artis
     if (write(g_evfd[1], "t", 1) < 0) {}
 }
 
+/* ------------------------------------------------------- grande image de l'economiseur d'ecran : meme fil, donc jamais deux gros
+ * decodages a la fois, et cover_quiesce() vaut pour elle aussi. Le resultat reste en memoire, sans cache. */
+static char bg_path[512];
+static int bg_art, bg_pending, bg_state;             /* bg_state : 0 en cours, 1 prete, -1 echec */
+static unsigned bg_id;
+static uint16_t *bg_px;
+
+static uint16_t *big_make(int art, const char *path)
+{
+    double t0 = mono();
+    int w, h, H = art ? BIG_W : BIG_H, side = art ? BIG_W : BIG_H;
+    size_t len = 0;
+    uint8_t *rgb = NULL, *img = art ? embedded(path, &len) : read_file(path, &len);
+    if (img) rgb = to_rgb(img, len, side, &w, &h);
+    free(img);
+    if (!rgb && art && (img = folder_image(path, &len))) { rgb = to_rgb(img, len, side, &w, &h); free(img); }
+    g_skip = 0;
+    uint16_t *px = rgb ? malloc(BIG_W * H * 2) : NULL;
+    if (px) {
+        if (art && w != h) {                         /* meme cadrage que la petite pochette : carre central */
+            int s = w < h ? w : h, x0 = (w - s) / 2, y0 = (h - s) / 2;
+            for (int y = 0; y < s; y++) memmove(rgb + (size_t)y * s * 3, rgb + ((size_t)(y + y0) * w + x0) * 3, (size_t)s * 3);
+            w = h = s;
+        }
+        pic_fit(rgb, w, h, px, BIG_W, H);
+    }
+    free(rgb);
+    L("economiseur : %s -> %s en %.0f ms", lib_basename(path), px ? "ok" : "illisible", (mono() - t0) * 1e3);
+    return px;
+}
+unsigned big_request(int art, const char *path)
+{
+    start_worker();
+    pthread_mutex_lock(&mx);
+    free(bg_px);
+    bg_px = NULL;
+    snprintf(bg_path, sizeof bg_path, "%s", path);
+    bg_art = art;
+    bg_pending = !g_block;
+    bg_state = g_block ? -1 : 0;
+    unsigned id = ++bg_id;
+    pthread_cond_signal(&cv);
+    pthread_mutex_unlock(&mx);
+    return id;
+}
+int big_take(unsigned id, uint16_t *dst, size_t bytes)
+{
+    pthread_mutex_lock(&mx);
+    int r = id == bg_id ? bg_state : -1;
+    if (r == 1) {
+        if (bg_px) memcpy(dst, bg_px, bytes); else r = -1;
+        free(bg_px);
+        bg_px = NULL;
+    }
+    pthread_mutex_unlock(&mx);
+    return r;
+}
+void big_cancel(void)
+{
+    pthread_mutex_lock(&mx);
+    free(bg_px);
+    bg_px = NULL;
+    bg_pending = 0;
+    bg_state = -1;
+    bg_id++;
+    pthread_mutex_unlock(&mx);
+}
+
 static void *worker(void *a)
 {
     (void)a;
     setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), 10);
     for (;;) {
-        char p[400], al[160], ar[160];
-        int thumb = 0;
+        char p[512], al[160], ar[160];
+        int thumb = 0, big = 0, art = 0;
+        unsigned id = 0;
         pthread_mutex_lock(&mx);
-        while (!rq_pending && !nthq) pthread_cond_wait(&cv, &mx);
+        while (!rq_pending && !bg_pending && !nthq) pthread_cond_wait(&cv, &mx);
         if (rq_pending) {
-            memcpy(p, rq_path, sizeof p); memcpy(al, rq_album, sizeof al); memcpy(ar, rq_artist, sizeof ar);
+            memcpy(p, rq_path, sizeof rq_path); memcpy(al, rq_album, sizeof al); memcpy(ar, rq_artist, sizeof ar);
             rq_pending = 0;
+        } else if (bg_pending) {
+            memcpy(p, bg_path, sizeof bg_path);
+            big = 1; art = bg_art; id = bg_id;
+            bg_pending = 0;
         } else {                                      /* miniatures : la plus recemment demandee (= visible) d'abord */
             thumb = 1;
             nthq--;
-            memcpy(p, thq[nthq].p, sizeof p); memcpy(al, thq[nthq].al, sizeof al); memcpy(ar, thq[nthq].ar, sizeof ar);
+            memcpy(p, thq[nthq].p, sizeof thq[nthq].p); memcpy(al, thq[nthq].al, sizeof al); memcpy(ar, thq[nthq].ar, sizeof ar);
             snprintf(th_cur, sizeof th_cur, "%s", p);
         }
         g_busy = 1;
         pthread_mutex_unlock(&mx);
-        if (thumb) process_thumb(p, al, ar); else process(p, al, ar);
+        uint16_t *px = NULL;
+        if (big) px = big_make(art, p); else if (thumb) process_thumb(p, al, ar); else process(p, al, ar);
         pthread_mutex_lock(&mx);
+        if (big) {
+            if (id == bg_id) { bg_px = px; bg_state = px ? 1 : -1; if (write(g_evfd[1], "b", 1) < 0) {} }
+            else free(px);                            /* une autre image a ete demandee entre-temps */
+        }
         th_cur[0] = 0;
         pthread_mutex_unlock(&mx);
         g_busy = 0;
@@ -500,7 +592,7 @@ void cover_quiesce(int on)
 {
     pthread_mutex_lock(&mx);
     g_block = on;
-    if (on) { rq_pending = 0; nthq = 0; }
+    if (on) { rq_pending = 0; nthq = 0; if (bg_pending) { bg_pending = 0; bg_state = -1; } }
     pthread_mutex_unlock(&mx);
     for (int i = 0; on && g_busy && i < 300; i++) usleep(10000);   /* <= 3 s */
 }

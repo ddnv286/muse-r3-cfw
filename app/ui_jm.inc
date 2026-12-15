@@ -427,7 +427,7 @@ static void jm_cover_show(void)
     if (ok) {
         box_scale((const uint16_t *)cover_buf, COVER_PX, (uint16_t *)head_buf, HEAD_PX);
         box_scale((const uint16_t *)cover_buf, COVER_PX, (uint16_t *)mini_buf, MINI_PX);
-        lv_image_set_src(n_img, &cover_dsc); lv_obj_invalidate(n_img);
+        np_img_set();
         lv_image_set_src(h_img, &head_dsc); lv_obj_invalidate(h_img);
         lv_image_set_src(l_mini_img, &mini_dsc); lv_obj_invalidate(l_mini_img);
     }

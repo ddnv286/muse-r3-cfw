@@ -147,9 +147,16 @@ void cover_set_max(int mb);                      /* taille maximale du cache de 
 void cover_clear(void);                          /* vide le cache de pochettes et de miniatures */
 void cover_quiesce(int on);                      /* on=1 : refuse les demandes et attend la fin du decodage en cours */
 int  cover_event_fd(void);
-/* cover_drain_events : bit 0 = pochette courante prete, bit 1 = miniature de liste prete */
+/* cover_drain_events : bit 0 = pochette courante prete, bit 1 = miniature de liste prete, bit 2 = grande image finie */
 int  cover_drain_events(void);
 int  cover_thumb(const char *track_path, const char *album, const char *artist, uint16_t *dst);   /* 1 : dst rempli ; 0 : en cours ; -1 : sans pochette */
+/* grande image (economiseur d'ecran), RGB565 : art=0 : fichier JPG / PNG mis a la taille de l'ecran (BIG_W x BIG_H) ; art=1 : pochette du
+ * titre local `path`, BIG_W x BIG_W. Une seule a la fois : une nouvelle demande remplace la precedente. */
+#define BIG_W 360
+#define BIG_H 480
+unsigned big_request(int art, const char *path);
+int  big_take(unsigned id, uint16_t *dst, size_t bytes);      /* 1 : copiee ; 0 : en cours ; -1 : illisible ou remplacee */
+void big_cancel(void);
 uint16_t *cover_decode(const uint8_t *img, size_t len, int px);     /* JPEG/PNG -> carre px x px RGB565 (malloc) ou NULL */
 
 /* ===================================================================== audio */
@@ -273,6 +280,8 @@ typedef struct {
     int gain;                                       /* echelle de volume : VG_* (volscale.h) */
     int rhide;                                      /* sources radio masquees (radio.h) */
     int lang;                                       /* langue de l'interface (i18n.h) */
+    int sv_mode, sv_min;                            /* economiseur d'ecran : SV_* (ui.h) et duree en minutes */
+    char sv_file[160];                              /* image choisie, vide : toutes a tour de role */
     char dldir[64];                                 /* dossier de telechargement Jamendo, relatif a la carte */
     long t_known;                                  /* derniere heure connue (arrondie a l'heure) : evite les dates anterieures apres un demarrage */
     int eq_magic, eqm_on, eqm_pre;                  /* egaliseur magique (marche) et reglage manuel a restaurer a l'arret */

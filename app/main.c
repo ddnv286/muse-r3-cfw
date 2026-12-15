@@ -154,7 +154,7 @@ static void screen_set(int on)
     if (on && fb_blanked) { fb_blank(0); panel_stale = 1; }   /* controleur LCD d'abord, puis retroeclairage */
     if (on && panel_stale) { bl_wait = 1; bl_wait_pres = n_present_g; }   /* [V] bruit visible si on allume avant la 1re image */
     else bl_write(on ? opt_bl : 0);
-    if (!on) { bl_wait = 0; ui_power_close(); }      /* pas de menu d'arret oublie sous le doigt au reveil */
+    if (!on) { bl_wait = 0; ui_saver_stop(); ui_power_close(); }      /* pas de menu d'arret oublie sous le doigt au reveil */
     if (!on && opt_blank) fb_blank(1);
     if (on) ui_wake();
     pl_note();
@@ -169,6 +169,7 @@ static void activity(void)
 static void wake(void)
 {
     last_act = mono();
+    ui_saver_stop();                 /* ce qui rallume l'ecran (invite USB, menu d'arret) doit etre vu */
     screen_set(1);
 }
 
@@ -431,6 +432,7 @@ static void persist(int force)
     p.rhide = (int)radio_hidden();
     p.lang = opt_lang;
     p.resume = resume_boot;
+    { const saver_cfg_t *v = ui_saver_cfg(); p.sv_mode = v->mode; p.sv_min = v->min; if (strcmp(p.sv_file, v->file)) snprintf(p.sv_file, sizeof p.sv_file, "%s", v->file); }
     p.rq = opt_rq; p.nbuf = opt_nbuf; p.covmax = opt_covmax;
     if (strcmp(p.dldir, opt_dldir)) snprintf(p.dldir, sizeof p.dldir, "%s", opt_dldir);
     { time_t t = time(NULL); if (clk_valid()) p.t_known = (long)(t - t % 3600); else p.t_known = pst.t_known; }
@@ -672,6 +674,7 @@ static void touch_drain(void)
         else if (e.type == EV_KEY && e.code == BTN_TOUCH) {
             if (e.value && ui_swipe_guard()) touch_ignore = 1;    /* contact qui rebondit juste apres un retour par glissement */
             if (e.value && !screen_on) touch_ignore = 1;          /* ecran eteint : le doigt est ignore (ne reveille pas, ne clique pas) */
+            if (e.value && ui_saver_stop()) touch_ignore = 1;     /* economiseur : ce toucher ne fait que le fermer */
             if (!e.value) touch_ignore = 0;
             tdown = e.value;
             if (e.value) activity();
@@ -684,7 +687,7 @@ static struct { int on, x0, y0, x1, y1; double t0, dur; } inj;
 static void inject_start(int x0, int y0, int x1, int y1, int ms)
 {
     inj.on = 1; inj.x0 = x0; inj.y0 = y0; inj.x1 = x1; inj.y1 = y1; inj.t0 = mono(); inj.dur = ms / 1000.0;
-    tx = x0; ty = y0; tdown = 1; touch_ignore = !screen_on; activity();   /* comme le vrai tactile : ecran eteint = doigt ignore */
+    tx = x0; ty = y0; tdown = 1; touch_ignore = !screen_on || ui_saver_stop(); activity();   /* comme le vrai tactile : ecran eteint = doigt ignore */
 }
 static void inject_step(void)
 {
@@ -1072,6 +1075,12 @@ int main(int argc, char **argv)
     resume_boot = ps.valid ? ps.resume : 1;
     app_set_rq(ps.rq); app_set_nbuf(ps.nbuf); app_set_covmax(ps.covmax);
     app_set_dldir(ps.dldir);
+    {
+        saver_cfg_t *v = ui_saver_cfg();
+        v->mode = ps.sv_mode > SV_OFF && ps.sv_mode < SV_N ? ps.sv_mode : SV_OFF;
+        v->min = ps.sv_min >= 1 && ps.sv_min <= 60 ? ps.sv_min : 5;
+        snprintf(v->file, sizeof v->file, "%s", ps.sv_file);
+    }
     save_req = 0;                                  /* ces appels ne sont pas des changements de l'utilisateur */
     pst = ps;
     L(HIBYUI_NAME " %s, d'apres " HIBYUI_UPSTREAM " : plafond volume=%d (attenuation min), depart=%d, extinction=%d s, veille=%d min, rt=%d, etat %s", ui_version(), opt_cap, opt_start, opt_idle, sleep_min, opt_rt, ps.valid ? "restaure" : "absent");
@@ -1290,7 +1299,10 @@ int main(int argc, char **argv)
         now = mono();
         if (vol_dir && now >= vol_next) { vol_apply(vol_dir); vol_next = now + 0.12; }
         if (power_down && now - power_t >= 1.0) { power_down = 0; L("Power long : menu"); wake(); ui_power_menu(); }
-        if (screen_on && opt_idle > 0 && now - last_act > opt_idle) screen_set(0);
+        if (screen_on && opt_idle > 0 && now - last_act > opt_idle) {
+            if (ui_saver_on()) { if (now - last_act > opt_idle + ui_saver_cfg()->min * 60) screen_set(0); }
+            else if (usb_st != U_IDLE || !ui_saver_start()) screen_set(0);
+        }
         {
             astatus_t s;
             audio_get_status(&s);

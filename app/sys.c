@@ -261,9 +261,9 @@ int state_save(const pstate_t *s)
     char tmp[] = STATE_FILE ".tmp";
     FILE *f = fopen(tmp, "w");
     if (!f) return -1;
-    fprintf(f, "HBSTATE 1\nqpos=%d\npos_ms=%u\natt=%d\ncap=%d\ntab=%d\nshuffle=%d\nrepeat=%d\nsleep_min=%d\nqn=%d\nsig=%08x\ntheme=%d\nthe=%d\nrg=%d\neq_on=%d\neq_pre=%d\neq_c=%d,%d,%d,%d,%d,%d\neq_magic=%d\neqm=%d,%d\ntz=%d\nntp_auto=%d\nwf_slp=%d\nbt_low=%d\nwg=%d\nbtcodec=%d\nresume=%d\nrq=%d\nnbuf=%d\ncovmax=%d\ndfilter=%d\naoff=%d\ngain=%d\nrhide=%d\nlang=%d\ndldir=%s\nbl=%d\nt_known=%ld\ncur=%s\n",
+    fprintf(f, "HBSTATE 1\nqpos=%d\npos_ms=%u\natt=%d\ncap=%d\ntab=%d\nshuffle=%d\nrepeat=%d\nsleep_min=%d\nqn=%d\nsig=%08x\ntheme=%d\nthe=%d\nrg=%d\neq_on=%d\neq_pre=%d\neq_c=%d,%d,%d,%d,%d,%d\neq_magic=%d\neqm=%d,%d\ntz=%d\nntp_auto=%d\nwf_slp=%d\nbt_low=%d\nwg=%d\nbtcodec=%d\nresume=%d\nrq=%d\nnbuf=%d\ncovmax=%d\ndfilter=%d\naoff=%d\ngain=%d\nrhide=%d\nlang=%d\nsv_mode=%d\nsv_min=%d\nsv_file=%s\ndldir=%s\nbl=%d\nt_known=%ld\ncur=%s\n",
             s->qpos, s->pos_ms, s->att, s->cap, s->tab, s->shuffle, s->repeat, s->sleep_min, s->qn, s->sig, s->theme, s->skip_the, s->rg_mode, s->eq_on, s->eq_pre,
-            s->eq_c[0], s->eq_c[1], s->eq_c[2], s->eq_c[3], s->eq_c[4], s->eq_c[5], s->eq_magic, s->eqm_on, s->eqm_pre, s->tz, s->ntp_auto, s->wf_slp, s->bt_low, s->wg, s->btcodec, s->resume, s->rq, s->nbuf, s->covmax, s->dfilter, s->aoff, s->gain, s->rhide, s->lang, s->dldir, s->bl, s->t_known, s->cur);
+            s->eq_c[0], s->eq_c[1], s->eq_c[2], s->eq_c[3], s->eq_c[4], s->eq_c[5], s->eq_magic, s->eqm_on, s->eqm_pre, s->tz, s->ntp_auto, s->wf_slp, s->bt_low, s->wg, s->btcodec, s->resume, s->rq, s->nbuf, s->covmax, s->dfilter, s->aoff, s->gain, s->rhide, s->lang, s->sv_mode, s->sv_min, s->sv_file, s->dldir, s->bl, s->t_known, s->cur);
     fflush(f);
     fsync(fileno(f));
     int e = ferror(f);
@@ -275,7 +275,7 @@ int state_save(const pstate_t *s)
 int state_load(pstate_t *s)
 {
     memset(s, 0, sizeof *s);
-    s->aoff = -1; s->cap = -1; s->att = -1; s->ntp_auto = 1; s->bl = -1; s->resume = 1; s->nbuf = 4; s->covmax = 5; s->dfilter = 1; s->theme = HB_DEFAULT; s->lang = LANG_DEFAULT; snprintf(s->dldir, sizeof s->dldir, "Jamendo");
+    s->aoff = -1; s->cap = -1; s->att = -1; s->ntp_auto = 1; s->bl = -1; s->resume = 1; s->nbuf = 4; s->covmax = 5; s->dfilter = 1; s->theme = HB_DEFAULT; s->lang = LANG_DEFAULT; s->sv_min = 5; snprintf(s->dldir, sizeof s->dldir, "Jamendo");
     FILE *f = fopen(STATE_FILE, "r");
     if (!f) return -1;
     char l[600];
@@ -319,6 +319,9 @@ int state_load(pstate_t *s)
         else if (!strcmp(l, "gain")) s->gain = atoi(v);
         else if (!strcmp(l, "rhide")) s->rhide = atoi(v);
         else if (!strcmp(l, "lang")) s->lang = atoi(v);
+        else if (!strcmp(l, "sv_mode")) s->sv_mode = atoi(v);
+        else if (!strcmp(l, "sv_min")) s->sv_min = atoi(v);
+        else if (!strcmp(l, "sv_file")) snprintf(s->sv_file, sizeof s->sv_file, "%s", v);
         else if (!strcmp(l, "dldir")) snprintf(s->dldir, sizeof s->dldir, "%s", v);
         else if (!strcmp(l, "bl")) s->bl = atoi(v);
         else if (!strcmp(l, "t_known")) s->t_known = atol(v);

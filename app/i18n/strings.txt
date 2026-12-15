@@ -786,3 +786,20 @@ après %d min sans activité|after %d min idle|nach %d Min. Inaktivität|tras %d
 Batterie faible : %d %%|Low battery: %d %%|Akku schwach: %d %%|Batería baja: %d %%|Batteria scarica: %d %%|Batterij bijna leeg: %d %%|电量低：%d %%|バッテリー残量低下：%d %%
 Batterie presque vide : extinction|Battery almost empty: powering off|Akku fast leer: schaltet aus|Batería casi vacía: apagando|Batteria quasi scarica: spegnimento|Batterij bijna leeg: schakelt uit|电量即将耗尽：正在关机|電池がほぼ空です：電源を切ります
 D'après %s|Based on %s|Basiert auf %s|Basado en %s|Basato su %s|Gebaseerd op %s|基于 %s|%s がベース
+
+# Economiseur d'ecran
+Économiseur d'écran|Screensaver|Bildschirmschoner|Salvapantallas|Salvaschermo|Schermbeveiliging|屏幕保护|スクリーンセーバー
+Pochette|Cover|Cover|Carátula|Copertina|Hoes|封面|ジャケット
+Images|Pictures|Bilder|Imágenes|Immagini|Afbeeldingen|图片|画像
+Pochette et titre en cours|Cover and current track|Cover und aktueller Titel|Carátula y tema actual|Copertina e brano attuale|Hoes en huidig nummer|封面和当前曲目|ジャケットと再生中の曲
+Images de la carte SD|Pictures on the SD card|Bilder auf der SD-Karte|Imágenes de la tarjeta SD|Immagini della scheda SD|Afbeeldingen op de SD-kaart|SD 卡中的图片|SD カードの画像
+Éteindre l'écran|Screen off|Bildschirm aus|Apagar la pantalla|Spegni lo schermo|Scherm uit|关闭屏幕|画面を消す
+après %d min|after %d min|nach %d min|tras %d min|dopo %d min|na %d min|%d 分钟后|%d 分後
+Image|Picture|Bild|Imagen|Immagine|Afbeelding|图片|画像
+Aperçu|Preview|Vorschau|Vista previa|Anteprima|Voorbeeld|预览|プレビュー
+Toutes les images|All pictures|Alle Bilder|Todas las imágenes|Tutte le immagini|Alle afbeeldingen|所有图片|すべての画像
+À tour de rôle, 30 s chacune|In turn, 30 s each|Nacheinander, je 30 s|Por turnos, 30 s cada una|A rotazione, 30 s ciascuna|Om de beurt, elk 30 s|轮流显示，每张 30 秒|順番に 30 秒ずつ
+Aucune image dans « screensavers »|No picture in “screensavers”|Kein Bild in „screensavers“|No hay imágenes en «screensavers»|Nessuna immagine in “screensavers”|Geen afbeelding in ‘screensavers’|“screensavers”中没有图片|「screensavers」に画像がありません
+Choisis d'abord un mode|Choose a mode first|Wähle zuerst einen Modus|Elige primero un modo|Scegli prima una modalità|Kies eerst een modus|请先选择模式|先にモードを選んでください
+Image illisible|Unreadable picture|Bild nicht lesbar|Imagen ilegible|Immagine illeggibile|Onleesbare afbeelding|无法读取图片|画像を読み込めません
+Images JPG ou PNG dans le dossier « screensavers » de la carte SD. Toucher l'écran pour revenir.|JPG or PNG pictures in the “screensavers” folder of the SD card. Touch the screen to go back.|JPG- oder PNG-Bilder im Ordner „screensavers“ der SD-Karte. Bildschirm berühren, um zurückzukehren.|Imágenes JPG o PNG en la carpeta «screensavers» de la tarjeta SD. Toca la pantalla para volver.|Immagini JPG o PNG nella cartella “screensavers” della scheda SD. Tocca lo schermo per tornare.|JPG- of PNG-afbeeldingen in de map ‘screensavers’ op de SD-kaart. Raak het scherm aan om terug te gaan.|SD 卡“screensavers”文件夹中的 JPG 或 PNG 图片。触摸屏幕返回。|SD カードの「screensavers」フォルダー内の JPG・PNG 画像。画面に触れると戻ります。

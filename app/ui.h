@@ -34,6 +34,13 @@ void ui_search_filter(int f);          /* test : puce (0 Tout, 1 Artistes, 2 Alb
 void ui_sheet_close(void);
 void ui_power_menu(void);              /* appui long sur Power : Eteindre / Redemarrer / Annuler */
 void ui_power_close(void);             /* referme ce menu (ecran eteint), sans toucher aux autres feuilles */
+/* economiseur d'ecran (ui_saver.inc) : au lieu d'eteindre l'ecran apres l'inactivite habituelle, l'affiche pendant `min` minutes */
+enum { SV_OFF, SV_COVER, SV_IMAGES, SV_N };      /* arret ; pochette, titre et artiste en cours ; images de la carte */
+typedef struct { int mode, min; char file[160]; } saver_cfg_t;      /* file : une seule image ; vide : toutes a tour de role */
+saver_cfg_t *ui_saver_cfg(void);
+int  ui_saver_start(void);     /* 1 : en marche (ou sa premiere image arrive) ; 0 : rien a montrer, eteindre l'ecran */
+int  ui_saver_stop(void);      /* 1 : il etait a l'ecran, qui revient a ce qu'il montrait avant */
+int  ui_saver_on(void);
 void ui_wake(void);            /* appele au reveil de l'ecran : redessine tout */
 
 /* Appels de l'UI vers l'application (main.c) */
