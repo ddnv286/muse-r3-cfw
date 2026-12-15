@@ -1,6 +1,6 @@
 /* i18n_data.h : GENERE par tools/gen_i18n.py depuis i18n/strings.txt : ne pas editer. */
 typedef struct { const char *k, *v[7]; } i18n_row_t;      /* v : en, de, es, it, nl, zh, ja */
-#define I18N_N 783
+#define I18N_N 784
 static const i18n_row_t I18N[I18N_N] = {
   {"  ›  Genres", {"  ›  Genres", "  ›  Genres", "  ›  Géneros", "  ›  Generi", "  ›  Genres", "  ›  流派", "  ›  ジャンル"}},
   {"  ›  Pays", {"  ›  Countries", "  ›  Länder", "  ›  Países", "  ›  Paesi", "  ›  Landen", "  ›  国家", "  ›  国"}},
@@ -274,6 +274,7 @@ static const i18n_row_t I18N[I18N_N] = {
   {"Créer", {"Create", "Erstellen", "Crear", "Crea", "Maken", "创建", "作成"}},
   {"Câble USB détecté", {"USB cable detected", "USB-Kabel erkannt", "Cable USB detectado", "Cavo USB rilevato", "USB-kabel gevonden", "检测到 USB 线", "USBケーブルを検出"}},
   {"Câble retiré : retour au casque", {"Cable removed: back to headphones", "Kabel gezogen: zurück zum Kopfhörer", "Cable retirado: volvemos a auriculares", "Cavo rimosso: torna alle cuffie", "Kabel los: terug naar koptelefoon", "线缆已拔出：切回耳机", "ケーブル抜去：ヘッドホンに戻ります"}},
+  {"D'après %s", {"Based on %s", "Basiert auf %s", "Basado en %s", "Basato su %s", "Gebaseerd op %s", "基于 %s", "%s がベース"}},
   {"DAC ESS Sabre ES9028 · casque 3,5 mm", {"ESS Sabre ES9028 DAC · 3.5 mm jack", "DAC ESS Sabre ES9028 · 3,5 mm", "DAC ESS Sabre ES9028 · toma 3,5 mm", "DAC ESS Sabre ES9028 · 3,5 mm", "ESS Sabre ES9028-DAC · 3,5 mm", "ESS Sabre ES9028 DAC · 3.5 mm", "ESS Sabre ES9028 · 3.5 mm"}},
   {"DANS LA BIBLIOTHÈQUE", {"IN THE LIBRARY", "IN DER BIBLIOTHEK", "EN LA BIBLIOTECA", "NELLA LIBRERIA", "IN DE BIBLIOTHEEK", "音乐库中显示", "ライブラリに表示"}},
   {"DSD sans conversion, donc sans égaliseur.", {"DSD unconverted, so without equalizer.", "DSD unverändert, daher ohne Equalizer.", "DSD sin conversión, por tanto sin ecualizador.", "DSD senza conversione, quindi senza equalizzatore.", "DSD zonder omzetting, dus zonder equalizer.", "DSD 原生输出，因此无均衡器。", "DSDは無変換のためイコライザー無効。"}},

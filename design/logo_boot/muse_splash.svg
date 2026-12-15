@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="480" viewBox="0 0 360 480">
+<rect width="360" height="480" fill="#171717"/>
+<g transform="translate(-77.143,84.286) scale(0.42857)">
+<defs>
+<linearGradient id="silver" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F4F5F6"/><stop offset=".48" stop-color="#BFC2C5"/><stop offset="1" stop-color="#777D83"/></linearGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E8D2A8"/><stop offset=".52" stop-color="#C6A16C"/><stop offset="1" stop-color="#8C6840"/></linearGradient>
+<linearGradient id="goldline" gradientUnits="userSpaceOnUse" x1="310" y1="0" x2="890" y2="0"><stop offset="0" stop-color="#E8D2A8"/><stop offset=".52" stop-color="#C6A16C"/><stop offset="1" stop-color="#8C6840"/></linearGradient>
+</defs>
+<g fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(0,8)">
+<path d="M250 360 L365 170 L485 330 L600 115 L715 330 L835 170 L950 360" stroke="url(#silver)" stroke-width="27"/>
+<path d="M365 170 L365 385 M485 330 L485 430 M600 115 L600 445 M715 330 L715 430 M835 170 L835 385" stroke="url(#silver)" stroke-width="17" opacity=".9"/>
+<path d="M425 300 L455 300 M545 245 L575 245 M625 245 L655 245 M745 300 L775 300" stroke="url(#gold)" stroke-width="13"/>
+<path d="M310 390 L890 390" stroke="url(#goldline)" stroke-width="5" opacity=".8"/>
+</g>
+<text x="608.5" y="590" text-anchor="middle" fill="url(#silver)" font-family="Montserrat,Arial,sans-serif" font-size="108" font-weight="600" letter-spacing="17">M.U.S.E</text>
+<g fill="url(#gold)"><circle cx="292" cy="552" r="7"/><circle cx="908" cy="552" r="7"/></g>
+</g>
+</svg>

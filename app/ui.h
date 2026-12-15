@@ -21,7 +21,7 @@ void ui_battery(const bat_t *b);       /* icone barre d'etat + ecran Reglages */
 void ui_usb_prompt(int show);          /* invite "Stockage USB ?" */
 void ui_usb_mode(int on);              /* ecran "mode stockage" plein ecran */
 void ui_toast(const char *msg);
-const char *ui_version(void);                      /* « 3.1.0 (abc1234, 2026-12-09) » */        /* message bref (2 s) */
+const char *ui_version(void);                      /* « 0.1.0 (006-abc1234, 2026-12-15) » */        /* message bref (2 s) */
 int  ui_get_tab(void);
 void ui_set_tab(int t);
 void ui_settings_open(void);

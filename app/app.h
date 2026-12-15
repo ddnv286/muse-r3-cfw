@@ -11,8 +11,14 @@
 #define THUMB_DIR  DATA_DIR "/th"
 #define TH_PX      52                    /* miniature de liste : 52x52 RGB565 (5,4 Ko), reduite a 40 a l'affichage si besoin */
 #define MAX_THUMBS 400
-/* numero de version de hibyui : MAJEUR.MINEUR.CORRECTIF ; mineur = lot de fonctions, correctif = retouches. Voir SYNTHESE.md */
-#define HIBYUI_VERSION "3.9.0"
+/* identite : M.U.S.E. est un derive personnel de Tierce CF (kjostuff). Trois numeros distincts : version de M.U.S.E.
+ * (MAJEUR.MINEUR.CORRECTIF), numero de construction (suite des images essayees sur l'appareil) et version de Tierce CF
+ * dont le code est issu. Les chemins (/data/hibyui, /usr/bin/hibyui) et l'etiquette « #TIERCE: » des playlists gardent
+ * leur nom : les changer perdrait les reglages et les playlists existantes. */
+#define HIBYUI_NAME    "M.U.S.E."
+#define HIBYUI_VERSION "0.1.0"
+#define HIBYUI_BUILD_NO "006"
+#define HIBYUI_UPSTREAM "Tierce CF 3.9.0"
 #define COVER_PX   248                   /* pochette en cache : 248x248 RGB565 (123 Ko) */
 
 void L(const char *fmt, ...) __attribute__((format(printf, 1, 2)));

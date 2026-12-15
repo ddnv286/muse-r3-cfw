@@ -7,3 +7,16 @@ app/snaps/
 *.upt
 *.o
 __pycache__/
+
+# firmware payloads, personal data and secrets: never commit
+*.ubi
+*.UBI
+UIMAGE.BIN
+*.log
+battery.csv
+R3_RESCUE/
+wireguard.conf
+online.conf
+*.pem
+*.key
+.env

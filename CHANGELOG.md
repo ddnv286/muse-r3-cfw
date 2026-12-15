@@ -1,0 +1,54 @@
+# Changelog
+
+M.U.S.E. has its own version number and a sequential build number. Builds 001 to 005 were made before the project had a name and were labelled "Tierce CF 3.9.0". The source revision is shown in Settings → System.
+
+"Run on the device" means the build was flashed and used on one HiBy R3 Gen 1 (Bar). It does not mean every function was tested.
+
+## 0.1.0, build 006 (2026-12-15)
+
+*Not tested on the device yet.*
+
+- New identity: M.U.S.E. name, boot logo and About line, with the Tierce CF base shown below it
+- Separate version, build number and upstream base; the build script writes `build-manifest.txt`
+- Network requests identify themselves as `MUSE-R3` (`muse` for Navidrome / Subsonic)
+- Unchanged on purpose: settings folder, program path and the `#TIERCE:` playlist tag, so that existing settings and playlists keep working
+
+## Build 005 (2026-12-15), `4b5db2d`
+
+*Device test under way, no results yet.*
+
+- Power log: power on / off events with their cause, sleep, charging, 75/50/25/10 % milestones, one battery reading per minute
+- Auto power off (10 to 120 minutes, 30 by default)
+- Clean shutdown when the battery voltage stays too low; warnings at 15 % and 5 %
+- Deep sleep is turned on once if it was off
+
+## Build 004 (2026-12-15), `c37910e`
+
+*Run on the device.*
+
+- A–Z index, Korean text, stock volume scale with three gain levels, GMT+7 time zone
+- MP3 seeking uses a frame index; repeated seeks are merged
+- The swipe-back gesture fires once
+- Vietnamese names are sorted by their base letter
+- `hang.log` is written when the interface or the audio stops for more than 6 seconds
+
+## Build 003 (2026-12-14), `67669a8`
+
+*Run on the device.*
+
+- Lyrics on the Now Playing screen
+- Not supported: separate `.lrc` files and ID3 `SYLT` frames
+
+## Build 002 (2026-12-14)
+
+*Run on the device.*
+
+- exFAT cards are mounted again after USB storage mode or reinsertion
+- Playlists made by the stock player open (`a:\Music\...` paths, any letter case)
+- Boot log kept on the SD card
+
+## Build 001 (2026-12-14), `e210f2e`
+
+*Run on the device.*
+
+- Unmodified Tierce CF 3.9.0

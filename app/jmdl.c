@@ -243,7 +243,7 @@ static const char *mime_of(const unsigned char *pic, size_t n)
 }
 static void tags_flac(const item_t *it, buf_t *vc)
 {
-    static const char vendor[] = "Tierce CF";
+    static const char vendor[] = HIBYUI_NAME;
     buf_t c = {0};
     int count = 0;
     char num[16], year[16];

@@ -3,7 +3,7 @@
 #define WEB_H
 #include <stddef.h>
 
-#define WEB_UA "TierceCF-R3/0.1"          /* identifiable, sans donnee personnelle */
+#define WEB_UA "MUSE-R3/0.1"              /* identifiable, sans donnee personnelle */
 
 typedef struct web web_t;
 typedef struct {

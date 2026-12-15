@@ -140,7 +140,7 @@ int nv_url(char *out, size_t n, const char *method, const char *params)
         snprintf(both, sizeof both, "%s%s", acc.pass, s);
         md5_string(both, t);
         nv_encode(user, sizeof user, acc.user);
-        ok = snprintf(out, n, "%s/rest/%s?%s%su=%s&t=%s&s=%s&v=1.16.1&c=tierce&f=json", acc.url, method, params, params[0] ? "&" : "",
+        ok = snprintf(out, n, "%s/rest/%s?%s%su=%s&t=%s&s=%s&v=1.16.1&c=muse&f=json", acc.url, method, params, params[0] ? "&" : "",
                       user, t, s) < (int)n;
     }
     pthread_mutex_unlock(&amx);

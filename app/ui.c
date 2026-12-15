@@ -1,4 +1,4 @@
-/* ui.c : interface de Tierce CF (design B « Le fil » + Lecture en cours du concept A, themes par jetons).
+/* ui.c : interface de M.U.S.E., derivee de Tierce CF (design B « Le fil » + Lecture en cours du concept A, themes par jetons).
  * Ecrans : home (tete + « A suivre »), lib (bibliotheque), np (lecture en cours), set (reglages), thm (themes), usb.
  * Aucune couleur litterale (sauf pochettes/pastilles de themes) : tout passe par les styles de role de theme.c. */
 #define _GNU_SOURCE
@@ -5695,7 +5695,7 @@ static void build_settings(void)
     set_res_knob = fbox(c, 280, 17, 22, 22, F_TX2, 11);
     y += SEC_H + 56 + 10;
     set_section(sc, y, SI_GEAR, tr("SYSTÈME"));
-    c = card(sc, y + SEC_H, 462);
+    c = card(sc, y + SEC_H, 482);
     acc_icon(c, 8, 17, SI_MOON);
     lbt(c, f16, T_TX, 46, 10, 174, LEFT, tr("Veille profonde"));
     set_sleep = lbl(c, f13, T_TX2, 46, 34, 174, LEFT);
@@ -5733,10 +5733,11 @@ static void build_settings(void)
     set_info = lbl(c, f13, T_TX2, 46, 376, 280, LEFT);
     fbox(c, 12, 402, 312, 1, F_SEP, 0);
     acc_icon(c, 8, 419, SI_INFO);
-    lbt(c, f16, T_TX, 46, 412, 140, LEFT, "Tierce CF");                /* numero de version + identifiant de construction */
+    lbt(c, f16, T_TX, 46, 412, 140, LEFT, HIBYUI_NAME);               /* numero de version + identifiant de construction */
     lbt(c, f16, T_ACC, 150, 412, 174, RIGHT, HIBYUI_VERSION);
     set_ver = lbl(c, f13, T_TX2, 46, 436, 280, LEFT);
-    y += SEC_H + 462 + 10;
+    { char u[96]; snprintf(u, sizeof u, tr("D'après %s"), HIBYUI_UPSTREAM); lbt(c, f13, T_TX2, 46, 456, 280, LEFT, u); }
+    y += SEC_H + 482 + 10;
     set_section(sc, y, SI_BATT, tr("BATTERIE"));
     c = card(sc, y + SEC_H, 80);
     acc_icon(c, 8, 25, SI_BOLT);
@@ -6061,7 +6062,7 @@ static void settings_refresh(void)
     sys_mem(&mm);
     snprintf(b, sizeof b, tr("RAM disponible : %ld Mo sur %ld"), mm.avail / 1024, mm.total / 1024);
     set_txt(set_info, b);
-    snprintf(b, sizeof b, tr("Construction %s · %s"), HIBYUI_BUILD, HIBYUI_DATE);
+    snprintf(b, sizeof b, tr("Construction %s · %s"), HIBYUI_BUILD_NO " · " HIBYUI_BUILD, HIBYUI_DATE);
     set_txt(set_ver, b);
 }
 /* ====================================================================== API publique */
@@ -6080,7 +6081,7 @@ static void toast_hide_cb(lv_timer_t *t) { (void)t; lv_obj_add_flag(toast_lbl, L
 const char *ui_version(void)
 {
     static char v[64];
-    if (!v[0]) snprintf(v, sizeof v, "%s (%s, %s)", HIBYUI_VERSION, HIBYUI_BUILD, HIBYUI_DATE);
+    if (!v[0]) snprintf(v, sizeof v, "%s (%s, %s)", HIBYUI_VERSION, HIBYUI_BUILD_NO "-" HIBYUI_BUILD, HIBYUI_DATE);
     return v;
 }
 void ui_toast(const char *m)

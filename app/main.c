@@ -1,5 +1,5 @@
 /*
- * Tierce CF : lecteur de musique pour HiBy R3 (X1000). Binaire statique, lance au demarrage par /ui_data/player (ou a la main).
+ * M.U.S.E. (derive de Tierce CF) : lecteur de musique pour HiBy R3 (X1000). Binaire statique, lance au demarrage par /ui_data/player (ou a la main).
  * Ecritures : /data/hibyui (index, pochettes), /tmp (journal), sysfs retroeclairage ; jamais /dev/mtd*, jamais /ui_data.
  *
  *   hibyui [-r racine]... [-b niveau] [-C plafond] [-s depart] [-T sec] [-t sec] [-R 0|1] [-N] [-f police] [-l journal]
@@ -190,7 +190,7 @@ static void fb_pan(void)
     v.xoffset = v.yoffset = 0;
     ioctl(fbfd, FBIOPAN_DISPLAY, &v);
 }
-/* Ecran de demarrage Tierce (§78). Le logo HiBy de l'allumage reste en place : il n'est remplace qu'a l'ecran, ici, quand
+/* Ecran de demarrage M.U.S.E. (splash.h : palette de 256 couleurs sur fond uni). Le logo HiBy de l'allumage reste en place : il n'est remplace qu'a l'ecran, ici, quand
  * c'est cette interface qui demarre (l'interface d'origine ne passe jamais par la). Meme rotation de 180 deg que flush_cb. */
 #define SPLASH_S      2.0           /* duree minimale a l'ecran */
 #define SPLASH_UPTIME 60            /* au-dela, c'est une relance et non un demarrage */
@@ -207,8 +207,8 @@ static int splash_show(void)
                 uint32_t *d = (uint32_t *)(m + (size_t)(SH - 1 - y) * f.line_length) + SW - 1;
                 for (int x = 0; x < SW; x++) {
                     int i = x - SPLASH_X, j = y - SPLASH_Y;
-                    unsigned a = i >= 0 && i < SPLASH_W && j >= 0 && j < SPLASH_HT ? SPLASH_A[j * SPLASH_W + i] : 0;
-                    d[-x] = 0xFF000000u | (0xF3 * a / 255) << 16 | (0xC6 * a / 255) << 8 | 0x2B * a / 255;
+                    int in = i >= 0 && i < SPLASH_W && j >= 0 && j < SPLASH_HT;
+                    d[-x] = 0xFF000000u | (in ? SPLASH_PAL[SPLASH_IDX[j * SPLASH_W + i]] : SPLASH_BG);
                 }
             }
             v.xoffset = v.yoffset = 0;
@@ -362,7 +362,7 @@ static void pl_start(int relang)
     ssize_t r = fd >= 0 ? read(fd, id, 36) : -1;
     if (fd >= 0) close(fd);
     if (r == 36) id[36] = 0;
-    pl_open_t o = {.data_dir = DATA_DIR, .diag_dir = DIAG_DIR, .boot_log = DIAG_DIR "/boot.log", .boot_id = id, .version = HIBYUI_BUILD,
+    pl_open_t o = {.data_dir = DATA_DIR, .diag_dir = DIAG_DIR, .boot_log = DIAG_DIR "/boot.log", .boot_id = id, .version = HIBYUI_BUILD_NO "-" HIBYUI_BUILD,
                    .src = sys_poweron_src(), .relaunch = relang != 0, .uptime = boottime()};
     pwrlog_open(&o, time(NULL), mono(), pl_now());
 }
@@ -1074,7 +1074,7 @@ int main(int argc, char **argv)
     app_set_dldir(ps.dldir);
     save_req = 0;                                  /* ces appels ne sont pas des changements de l'utilisateur */
     pst = ps;
-    L("Tierce CF %s : plafond volume=%d (attenuation min), depart=%d, extinction=%d s, veille=%d min, rt=%d, etat %s", ui_version(), opt_cap, opt_start, opt_idle, sleep_min, opt_rt, ps.valid ? "restaure" : "absent");
+    L(HIBYUI_NAME " %s, d'apres " HIBYUI_UPSTREAM " : plafond volume=%d (attenuation min), depart=%d, extinction=%d s, veille=%d min, rt=%d, etat %s", ui_version(), opt_cap, opt_start, opt_idle, sleep_min, opt_rt, ps.valid ? "restaure" : "absent");
     L("MemFree au demarrage : %ld Ko", kv_kb("/proc/meminfo", "MemFree:"));
     if (sd_present() && !sd_mounted()) sd_mount();
 

@@ -1,4 +1,4 @@
-# Tierce CF : binaire statique mips32r2 : make -j4
+# M.U.S.E. (derive de Tierce CF) : binaire statique mips32r2 : make -j4
 CROSS  ?= mipsel-linux-gnu-
 CC      = $(CROSS)gcc
 LVDIR  ?= ../deps/lvgl
