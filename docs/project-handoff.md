@@ -55,13 +55,13 @@ Selected concept: **Concept 02 --- Symmetrical Waveform M**.
 -   Champagne gold is reserved for selected waveform accents and fine
     details.
 -   Wordmark: `M.U.S.E` only. No subtitle or tagline.
--   Preferred presentation: transparent SVG on dark surfaces; use a dark
-    background for social previews or repository artwork.
+-   Preferred presentation: the PNG on its own dark background, also for
+    social previews and repository artwork.
 
-Primary asset: `assets/muse-logo.svg`
+Primary asset: `assets/muse-logo.png`
 
-The SVG is an editable vector starting asset. It can be refined later
-without changing the project name or chosen direction.
+The PNG is the reference artwork. The boot logo is a vector redraw of it:
+`design/logo_boot/muse_splash.svg`.
 
 ## 3. Suggested repository setup
 
@@ -85,7 +85,7 @@ muse-r3-cfw/
 ├── COPYRIGHTS.md
 ├── LICENSE
 ├── assets/
-│   └── muse-logo.svg
+│   └── muse-logo.png
 ├── docs/
 │   ├── project-handoff.md
 │   ├── recovery-and-safety.md
@@ -105,7 +105,7 @@ Use this as the initial repository README introduction:
 
 ``` markdown
 <p align="center">
-  <img src="assets/muse-logo.svg" alt="M.U.S.E. logo" width="520">
+  <img src="assets/muse-logo.png" alt="M.U.S.E. logo" width="520">
 </p>
 
 # M.U.S.E.
@@ -211,7 +211,7 @@ status.
 -   [ ] Create a clean working copy of the Tierce CF source.
 -   [ ] Preserve upstream history where practical, or document the
     source snapshot if starting a fresh repository.
--   [ ] Add `assets/muse-logo.svg`.
+-   [ ] Add `assets/muse-logo.png`.
 -   [ ] Add the project README opening section.
 -   [ ] Add the attribution block.
 -   [ ] Add `CHANGELOG.md`, `BUILD.md`, `THIRD_PARTY.md`, and

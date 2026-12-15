@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/muse-logo.svg" alt="M.U.S.E. logo" width="520">
+  <img src="assets/muse-logo.png" alt="M.U.S.E. logo" width="520">
 </p>
 
 # M.U.S.E.

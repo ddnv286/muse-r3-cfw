@@ -6,7 +6,7 @@ M.U.S.E. has its own version number and a sequential build number. Builds 001 to
 
 ## 0.1.0, build 006 (2026-12-15)
 
-*Not tested on the device yet.*
+*Earlier images of this build (`349ab80`, `bd358e8`) were run on the device. The latest one, with the lock screen, is not tested yet.*
 
 - New identity: M.U.S.E. name, boot logo and About line, with the Tierce CF base shown below it
 - M.U.S.E. theme: Obsidian background, silver buttons, champagne gold highlights. It is listed first; the selected theme does not change
