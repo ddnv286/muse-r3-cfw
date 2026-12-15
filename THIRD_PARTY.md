@@ -16,5 +16,4 @@ The binary is statically linked, including glibc (LGPL). The complete source and
 so it can be rebuilt and relinked with modified libraries.
 
 Root certificates are taken from the build machine and embedded in the binary.
-The boot logo was drawn with [Montserrat](https://github.com/JulietaUla/Montserrat) SemiBold (OFL 1.1); only the resulting picture is included.
 Fonts used for text on the device (`msyh.ttf`, `default.otf`) are read from the official firmware and are not distributed here.

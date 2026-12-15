@@ -63,7 +63,7 @@ clean:
 test_netfile: tools/test_netfile.c $(OUT)/netfile.o $(OUT)/netcache.o $(OUT)/ffdec.o $(OUT)/jamendo.o $(OUT)/web.o $(OUT)/json.o $(OUT)/subsonic.o $(OUT)/fwupd.o
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $(OUT)/$@ $^ -L$(FF)/lib -lavformat -lavcodec -lswresample -lavutil -L$(TLS)/library -lmbedtls -lmbedx509 -lmbedcrypto -lm
 
-# tests hote (sans LVGL ni FFmpeg) : analyseur de paroles, echelle de volume, saut dans un MP3
+# tests hote (sans LVGL ni FFmpeg) : analyseur de paroles, echelle de volume, saut dans un MP3, journal d'energie, moteur audio sur carte son simulee
 test-host:
 	@mkdir -p $(OUT)/host
 	gcc -std=gnu11 -O1 -g -Wall -Wextra -Wno-unused-parameter -fsanitize=address,undefined -I. \
@@ -72,6 +72,8 @@ test-host:
 	    tests/test_player.c volscale.c mp3idx.c -lm -o $(OUT)/host/test_player && $(OUT)/host/test_player
 	gcc -std=gnu11 -O1 -g -Wall -Wextra -Wno-unused-parameter -fsanitize=address,undefined -I. \
 	    tests/test_pwrlog.c pwrlog.c -o $(OUT)/host/test_pwrlog && $(OUT)/host/test_pwrlog
+	gcc -std=gnu11 -O1 -g -w -pthread -fsanitize=address,undefined -I. -I$(TA)/include -I$(FF)/include \
+	    tests/test_seek.c volscale.c -lm -o $(OUT)/host/test_seek && $(OUT)/host/test_seek
 
 # outil hote : releve des paroles lues par les lecteurs d'etiquettes (voir tests/lyrics_dump.c)
 lyrics-dump:

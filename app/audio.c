@@ -200,16 +200,20 @@ static volatile int g_btcodec;            /* codec Bluetooth demande (0 = automa
 
 static astatus_t S;
 static pthread_mutex_t smx = PTHREAD_MUTEX_INITIALIZER;
+static int seeks_due;                     /* sauts demandes et pas encore pris par le moteur (sous smx). Tant qu'il en reste, S.pos_ms montre la
+                                           * cible : le moteur, encore sur l'ancien passage, ne doit pas y remettre l'ancienne position */
 
-static void push_cmd(cmd_t c)
+static int push_cmd(cmd_t c)                   /* 0 : file pleine, ordre perdu */
 {
     pthread_mutex_lock(&cmx);
     int nt = (cq_t + 1) & 31;
-    if (nt != cq_h) { cq[cq_t] = c; cq_t = nt; pthread_cond_signal(&ccv); }
+    int ok = nt != cq_h;
+    if (ok) { cq[cq_t] = c; cq_t = nt; pthread_cond_signal(&ccv); }
     else { if (c.lib) lib_unref(c.lib); free(c.idx); free(c.rank); }
     pthread_mutex_unlock(&cmx);
+    return ok;
 }
-static void simple(int type, int a, uint32_t u) { cmd_t c = {type, a, u, NULL, NULL, 0, NULL}; push_cmd(c); }
+static int simple(int type, int a, uint32_t u) { cmd_t c = {type, a, u, NULL, NULL, 0, NULL}; return push_cmd(c); }
 
 void audio_play_queue(lib_t *l, const int *idx, int n, int start)
 {
@@ -264,12 +268,14 @@ void audio_stop(void) { simple(C_STOP, 0, 0); }
 void audio_next(void) { simple(C_NEXT, 0, 0); }
 void audio_prev(void) { simple(C_PREV, 0, 0); }
 void audio_jump(int qpos) { simple(C_JUMP, qpos, 0); }
+static void seek_taken(void) { pthread_mutex_lock(&smx); if (seeks_due) seeks_due--; pthread_mutex_unlock(&smx); }
 void audio_seek_ms(uint32_t ms)
 {
     pthread_mutex_lock(&smx);                /* la barre montre tout de suite la position demandee, meme si le saut prend du temps */
     if (S.state != AS_IDLE && !S.radio && (!S.dur_ms || ms <= S.dur_ms)) S.pos_ms = ms;
+    seeks_due++;
     pthread_mutex_unlock(&smx);
-    simple(C_SEEK, 0, ms);
+    if (!simple(C_SEEK, 0, ms)) seek_taken();
 }
 void audio_vol_step(int steps) { simple(C_VOL, steps, 0); }
 void audio_vol_set(int a) { simple(C_VOLSET, a, 0); }
@@ -411,7 +417,7 @@ static void publish_track(int qpos, uint32_t pos_ms)
         S.rg_db = dec.dsd ? 0 : dsp_current_gain_db();
         if (dec.total != UINT64_MAX && dec.kind != FMT_MP3) S.dur_ms = (uint32_t)(dec.total * 1000 / dec.rate);
     }
-    S.pos_ms = pos_ms;
+    if (!seeks_due) S.pos_ms = pos_ms;
     S.qpos = qpos; S.qlen = qn; S.state = st; S.att = att; S.att_cap = cap; S.err[0] = 0; S.rev++;
     S.shuffle = shuffle_on; S.repeat = repeat_mode; S.locked = locked;
     pthread_mutex_unlock(&smx);
@@ -823,7 +829,7 @@ static void update_pos(void)
         return;
     }
     pthread_mutex_lock(&smx);
-    S.pos_ms = ms;
+    if (!seeks_due) S.pos_ms = ms;
     pthread_mutex_unlock(&smx);
 }
 
@@ -951,6 +957,48 @@ static int open_dec(int qpos, uint32_t net_ms)
     return 0;
 }
 
+/* coupe net ce qui joue encore (DAC ferme, tampon vide), pret a recevoir la suite */
+static void cut_sound(void)
+{
+    ctl("Hardware Mute", 1);
+    usleep(30000);
+    pcm_stop(pcm);
+    if (pcm_prepare(pcm)) L("pcm_prepare : %s", pcm_get_error(pcm));
+    hw_vol(att);
+}
+static void seek_dec(int qpos, uint32_t ms)
+{
+    const char *p = LS(qlib, qlib->tr[qidx[qpos]].path);
+    double t0 = mono();
+    hang_note("saut", p, ms);
+    rt_off();
+    dec_seek(&dec, (uint64_t)ms * dec.rate / 1000, p);
+    rt_on();
+    if (mono() - t0 > 0.5) L("saut a %u ms : %.1f s", ms, mono() - t0);
+    hang_note("lecture", p, ms);
+}
+/* sortie vide et decodeur en place a ms : la lecture (re)part de la */
+static void begin_at(int qpos, uint32_t ms, int paused_after)
+{
+    written = 0; hist_n = 0; hist_pos = 0; tail_n = 0;
+    segs[0].qpos = qpos; segs[0].start = 0; segs[0].base_ms = ms; segs[0].rate = dec.rate; nsegs = 1;
+    aud_qpos = qpos;
+    if (paused_after) st = AS_PAUSED;
+    else { unmute(); st = AS_PLAYING; }
+    publish_track(qpos, ms);
+}
+/* saut dans le fichier deja ouvert, sans le rouvrir ni relire ses etiquettes. L'ancien passage continue de sortir du tampon
+ * pendant que la carte cherche, et n'est coupe qu'une fois la suite prete. 0 : pas possible ici, passer par start_track. */
+static int seek_here(uint32_t ms, int paused_after)
+{
+    if (dec.nf || !dec.kind || dec_qpos < 0 || dec_qpos != aud_qpos || !qlib) return 0;
+    if (!SNK_OK() || bt_open || pcm_rate != dec.rate || pcm_dsd != dec.dsd) return 0;
+    if (dec.dsd) { cut_sound(); seek_dec(dec_qpos, ms); }     /* DSD : tampon trop court, et une fin de tampon claque */
+    else { seek_dec(dec_qpos, ms); cut_sound(); }
+    begin_at(dec_qpos, ms, paused_after);
+    return 1;
+}
+
 /* (re)demarre la piste qpos a seek_ms ; paused_after : reste en pause (mute) */
 static void start_track(int qpos, uint32_t seek_ms, int paused_after)
 {
@@ -979,29 +1027,9 @@ static void start_track(int qpos, uint32_t seek_ms, int paused_after)
     } else if (bt_open) {
         bt_kill();                                  /* repart d'un tube vide : aplay est relance a la premiere ecriture */
         hw_vol(att);
-    } else {
-        ctl("Hardware Mute", 1);
-        usleep(30000);
-        pcm_stop(pcm);
-        if (pcm_prepare(pcm)) L("pcm_prepare : %s", pcm_get_error(pcm));
-        hw_vol(att);
-    }
-    if (seek_ms) {
-        const char *p = LS(qlib, qlib->tr[qidx[qpos]].path);
-        double t0 = mono();
-        hang_note("saut", p, seek_ms);
-        rt_off();
-        dec_seek(&dec, (uint64_t)seek_ms * dec.rate / 1000, p);
-        rt_on();
-        if (mono() - t0 > 0.5) L("saut a %u ms : %.1f s", seek_ms, mono() - t0);
-        hang_note("lecture", p, seek_ms);
-    }
-    written = 0; hist_n = 0; hist_pos = 0; tail_n = 0;
-    segs[0].qpos = qpos; segs[0].start = 0; segs[0].base_ms = seek_ms; segs[0].rate = dec.rate; nsegs = 1;
-    aud_qpos = qpos;
-    if (paused_after) st = AS_PAUSED;
-    else { unmute(); st = AS_PLAYING; }
-    publish_track(qpos, seek_ms);
+    } else cut_sound();
+    if (seek_ms) seek_dec(qpos, seek_ms);
+    begin_at(qpos, seek_ms, paused_after);
 }
 
 /* reouvre le DAC. En DSD, le motif de silence doit deja circuler : il est ecrit hors compte (`written`), la position
@@ -1790,7 +1818,7 @@ static void handle(cmd_t *c)
             pthread_mutex_lock(&smx); uint32_t dur = S.dur_ms; pthread_mutex_unlock(&smx);
             if (dur && ms > dur - 200) ms = dur > 200 ? dur - 200 : 0;
             if (st == AS_PAUSED && !SNK_OK()) { rest_ms = ms; pthread_mutex_lock(&smx); S.pos_ms = ms; S.rev++; pthread_mutex_unlock(&smx); notify(); }
-            else start_track(aud_qpos, ms, st == AS_PAUSED);
+            else if (!seek_here(ms, st == AS_PAUSED)) start_track(aud_qpos, ms, st == AS_PAUSED);
         }
         break;
     case C_VOL:
@@ -1867,6 +1895,7 @@ static void *engine(void *arg)
         timer_tick();                       /* avant les commandes : une echeance passee ne doit pas arreter une reprise */
         for (int i = 0; i < nl; i++) {
             if (local[i].type == C_QUIT) { quit = 1; break; }
+            if (local[i].type == C_SEEK) seek_taken();
             if (!seek_stale(local, i, nl)) handle(&local[i]);
         }
         if (quit) break;
