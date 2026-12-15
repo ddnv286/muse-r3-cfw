@@ -60,7 +60,7 @@ Firmware images are not published here until source, dependency and redistributi
 ### Device
 - Wi-Fi and Bluetooth setup on the device, automatic headset reconnection
 - Headset buttons: wired remote (centre button) and Bluetooth play, pause, next, previous
-- 22 themes plus your own custom themes
+- 23 themes (one is M.U.S.E.'s own) plus your own custom themes
 - **8 languages**: English, Français, Deutsch, Español, Italiano, Nederlands, 中文, 日本語, with matching keyboards
 - Firmware update from the menu, with checks before anything is written
 

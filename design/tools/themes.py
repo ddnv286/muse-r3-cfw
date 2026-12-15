@@ -85,6 +85,11 @@ THEMES = [
  dict(id="tierce_dark", name="Dark Tierce", polarity="dark", family="fixe",
       fixed=dict(bg="0B0B0A", surface="171612", surface_hi="26241D", text="F4F1E6", text2="B0AB9C", accent="F3C62B", accent_pressed="D2AA22",
                  sep="39362B", error="F36B66", on_accent="0B0B0A", fill="F3C62B", fill_pressed="D2AA22")),
+ # M.U.S.E. (2026-12-15) : Obsidian, argent, or champagne. L'argent porte les aplats (boutons, pastilles), l'or est reserve
+ # aux petits reperes (texte et icones d'accent) : il ne doit pas dominer. Toujours A LA FIN, pour la meme raison.
+ dict(id="muse", name="M.U.S.E.", polarity="dark", family="fixe",
+      fixed=dict(bg="171717", surface="212122", surface_hi="2F3031", text="F1F2F3", text2="A9ACB0", accent="C6A16C", accent_pressed="A88755",
+                 sep="3F4042", error="F3766F", on_accent="171717", fill="BFC2C5", fill_pressed="9CA0A4")),
 ]
 DEFAULT_ID = "tierce"
 
@@ -195,7 +200,7 @@ def main():
              "typedef struct { const char *id, *name; uint32_t bg, surface, surface_hi, text, text2, accent, accent_pressed, sep, error, on_accent, fill, fill_pressed; } hb_theme_t;",
              f"#define HB_NTHEMES {len(ok_themes)}",
              f"#define HB_DEFAULT {[th['id'] for th, _ in ok_themes].index(DEFAULT_ID)}      /* theme d'un appareil neuf */",
-             f"#define HB_NFEATURED 2          /* les {2} derniers (Tierce, Dark Tierce) s'affichent en tete de liste */", "static const hb_theme_t HB_THEMES[HB_NTHEMES] = {"]
+             "#define HB_NFEATURED 3          /* les 3 derniers (Tierce, Dark Tierce, M.U.S.E.) s'affichent en tete de liste, le dernier d'abord */", "static const hb_theme_t HB_THEMES[HB_NTHEMES] = {"]
         def row(c): return ", ".join("0x%02X%02X%02X" % c[k] for k in TOKENS + ["on_accent", "fill", "fill_pressed"])
         for th, c in ok_themes: L.append(f'  {{"{th["id"]}", "{th["name"]}", {row(c)}}},')
         L += ["};", "/* variante de débogage : mêmes jetons convertis en niveaux de gris (même luminance) */",

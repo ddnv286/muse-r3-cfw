@@ -108,8 +108,8 @@ static void thm_fill(void)
         lbt(thm_box, f13, T_TX2, 20, y + 4, 300, LEFT, tr("THÈMES"));
         y += 26;
     }
-    for (int i = 0; i < HB_NTHEMES; i++, y += 56)                      /* les derniers de la table (Tierce) en tete */
-        thm_add_row(i < HB_NFEATURED ? HB_NTHEMES - HB_NFEATURED + i : i - HB_NFEATURED, y);
+    for (int i = 0; i < HB_NTHEMES; i++, y += 56)                      /* les derniers de la table en tete, M.U.S.E. d'abord */
+        thm_add_row(i < HB_NFEATURED ? HB_NTHEMES - 1 - i : i - HB_NFEATURED, y);
     set_txt(thm_head, thm_pick ? tr("Copier quel thème ?") : tr("Thème"));
     vis(thm_new, !thm_pick);
     lv_obj_update_layout(thm_box);

@@ -9,6 +9,7 @@ M.U.S.E. has its own version number and a sequential build number. Builds 001 to
 *Not tested on the device yet.*
 
 - New identity: M.U.S.E. name, boot logo and About line, with the Tierce CF base shown below it
+- M.U.S.E. theme: Obsidian background, silver buttons, champagne gold highlights. It is listed first; the selected theme does not change
 - Separate version, build number and upstream base; the build script writes `build-manifest.txt`
 - Network requests identify themselves as `MUSE-R3` (`muse` for Navidrome / Subsonic)
 - Unchanged on purpose: settings folder, program path and the `#TIERCE:` playlist tag, so that existing settings and playlists keep working

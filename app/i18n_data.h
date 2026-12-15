@@ -1,6 +1,6 @@
 /* i18n_data.h : GENERE par tools/gen_i18n.py depuis i18n/strings.txt : ne pas editer. */
 typedef struct { const char *k, *v[7]; } i18n_row_t;      /* v : en, de, es, it, nl, zh, ja */
-#define I18N_N 784
+#define I18N_N 785
 static const i18n_row_t I18N[I18N_N] = {
   {"  ›  Genres", {"  ›  Genres", "  ›  Genres", "  ›  Géneros", "  ›  Generi", "  ›  Genres", "  ›  流派", "  ›  ジャンル"}},
   {"  ›  Pays", {"  ›  Countries", "  ›  Länder", "  ›  Países", "  ›  Paesi", "  ›  Landen", "  ›  国家", "  ›  国"}},
@@ -455,6 +455,7 @@ static const i18n_row_t I18N[I18N_N] = {
   {"Lisible", {"Readable", "Lesbar", "Legible", "Leggibile", "Leesbaar", "清晰", "読みやすい"}},
   {"Londres, Dublin", {"London, Dublin", "London, Dublin", "Londres, Dublín", "Londra, Dublino", "Londen, Dublin", "伦敦、都柏林", "ロンドン、ダブリン"}},
   {"Luminosité", {"Brightness", "Helligkeit", "Brillo", "Luminosità", "Helderheid", "亮度", "明るさ"}},
+  {"M.U.S.E.", {"M.U.S.E.", "M.U.S.E.", "M.U.S.E.", "M.U.S.E.", "M.U.S.E.", "M.U.S.E.", "M.U.S.E."}},
   {"MATÉRIEL", {"HARDWARE", "HARDWARE", "HARDWARE", "HARDWARE", "HARDWARE", "硬件", "ハードウェア"}},
   {"MES THÈMES", {"MY THEMES", "MEINE THEMEN", "MIS TEMAS", "I MIEI TEMI", "MIJN THEMA'S", "我的主题", "マイテーマ"}},
   {"Ma musique", {"My music", "Meine Musik", "Mi música", "La mia musica", "Mijn muziek", "我的音乐", "マイミュージック"}},

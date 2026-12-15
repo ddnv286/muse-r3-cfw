@@ -722,6 +722,7 @@ Cobalt|Cobalt|Kobalt|Cobalto|Cobalto|Kobalt|钴蓝|コバルト
 Flamant|Flamingo|Flamingo|Flamenco|Fenicottero|Flamingo|火烈鸟|フラミンゴ
 Tierce|Tierce|Tierce|Tierce|Tierce|Tierce|Tierce|Tierce
 Dark Tierce|Dark Tierce|Dark Tierce|Dark Tierce|Dark Tierce|Dark Tierce|Dark Tierce|Dark Tierce
+M.U.S.E.|M.U.S.E.|M.U.S.E.|M.U.S.E.|M.U.S.E.|M.U.S.E.|M.U.S.E.|M.U.S.E.
 %d piste|%d track|%d Titel|%d pista|%d traccia|%d nummer|%d 首|%d曲
 %d pistes|%d tracks|%d Titel|%d pistas|%d tracce|%d nummers|%d 首|%d曲
 %d station|%d station|%d Sender|%d emisora|%d emittente|%d zender|%d 个电台|%d局
