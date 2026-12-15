@@ -10,6 +10,7 @@
 #include "net.h"
 #include "btlow.h"
 #include "btcaps.h"
+#include "volscale.h"
 #include "bt.h"
 #include "fwupd.h"
 #include "theme.h"
@@ -76,16 +77,20 @@ enum {
     A_NAV_RADIO, A_RAD_BACK, A_RAD_GRP0, A_RAD_GRP1, A_RAD_GRP2, A_RAD_GRP3, A_RAD_LEAVE,
     A_RAD_EXPLORE, A_RAD_LIKED, A_RB_FLAC, A_RB_KBPS, A_NP_LIST, A_LIKE, A_TIMER, A_EQ_MAGIC, A_NP_BACK, A_RESUME, A_JM_DL, A_JM_SORT, A_NP_DL,
     A_RQ_OPEN, A_RSHOW_OPEN, A_RSHOW0, A_RSHOW1, A_RSHOW2, A_RSHOW3, A_RSHOW4, A_LANG_OPEN, A_NB_M, A_NB_P, A_CC_M, A_CC_P, A_CC_CLEAR, A_DL_DIR, A_BT_CODEC,
+    A_GAIN = 201,
     A_LYRICS = 200,                                    /* A_BT_CODEC vaut deja 99 : place libre entre A_BTN0 + BT_MAX (150) et A_RG0 */
     A_WFN0 = 100, A_BTN0 = 140, A_TZ0 = 120, A_RG0 = 220, A_PRE0 = 230, A_LANG0 = 240, A_LANG_LAST = A_LANG0 + LANG_N - 1, A_SRC0 = 260, A_AZ0 = 300, A_SH0 = 450, A_KEY0 = 500
 };
 enum { SA_URL = SRC_N, SA_USER, SA_PASS, SA_TEST, SA_JMKEY, SA_OPEN, SA_NPFAV, SA_N };     /* A_SRC0 + ... */
 
 _Static_assert(A_BT_CODEC < A_WFN0, "identifiants d'action : A_WFN0 est reserve");
+_Static_assert(A_TZ0 + TZ_MAX <= A_BTN0, "identifiants d'action : fuseaux horaires");
+_Static_assert(A_GAIN < A_RG0 && A_GAIN != A_LYRICS, "identifiants d'action : A_GAIN");
 _Static_assert(A_LYRICS >= A_BTN0 + 10 && A_LYRICS < A_RG0, "identifiants d'action : A_LYRICS hors des plages A_BTN0..A_RG0");
 typedef struct vlist {
     lv_obj_t *obj, *spacer, *row[POOL];
     int idx[POOL], n;
+    int rpad;                                          /* bande reservee a droite (index alphabetique) */
     void (*fill)(struct vlist *, int slot, int i);
     void (*click)(struct vlist *, int i);
     int (*rz)(struct vlist *, int i);                  /* zone droite de la ligne : RZ_* (NULL : aucune) */
@@ -196,7 +201,7 @@ static void lyr_toggle(void);
 static void lyr_tick(uint32_t pos_ms);
 static void lyr_ov_build(void);
 static void eq_act(int id);
-static lv_obj_t *scr_flt, *scr_out, *set_flt_val, *set_out_val;
+static lv_obj_t *scr_flt, *scr_out, *set_flt_val, *set_out_val, *set_gain_val;
 static void flt_refresh(void);
 static void out_refresh(void);
 static void out_ask(int m);
@@ -391,6 +396,30 @@ static lv_obj_t *ico(lv_obj_t *p, const char *s, const lv_font_t *f, int role, i
     lv_label_set_text(l, s);
     return l;
 }
+/* ---- glissements. LVGL envoie CLICKED au relachement meme si le doigt a glisse de cote, et prend un doigt encore pose apres un
+ * changement d'ecran pour un nouvel appui (donc un nouveau geste, ou un clic sur ce qui se trouve dessous). */
+#define TAP_SLOP 32                 /* au-dela (4 mm), ce n'est plus un toucher */
+#define SWIPE_GUARD_MS 300
+static lv_point_t sw_p0;
+static int sw_moved;
+static uint32_t sw_nav_t;
+static void swipe_track_cb(lv_event_t *e)
+{
+    lv_event_code_t c = lv_event_get_code(e);
+    lv_indev_t *d = lv_indev_active();
+    if (!d || (c != LV_EVENT_PRESSED && c != LV_EVENT_LONG_PRESSED && c != LV_EVENT_RELEASED)) return;      /* PRESSING n'est pas transmis ici */
+    lv_point_t p;
+    lv_indev_get_point(d, &p);
+    if (c == LV_EVENT_PRESSED) { sw_p0 = p; sw_moved = 0; }
+    else if (LV_ABS(p.x - sw_p0.x) > TAP_SLOP || LV_ABS(p.y - sw_p0.y) > TAP_SLOP) sw_moved = 1;
+}
+/* un geste = une seule action : plus rien jusqu'au relachement, et un rebond du contact est ignore (touch_drain) */
+static void swipe_lock(void)
+{
+    lv_indev_wait_release(lv_indev_active());
+    sw_nav_t = lv_tick_get() | 1;
+}
+int ui_swipe_guard(void) { return sw_nav_t && lv_tick_elaps(sw_nav_t) < SWIPE_GUARD_MS; }
 /* zone tactile (fond optionnel) */
 static lv_obj_t *tap(lv_obj_t *p, int x, int y, int w, int h, int fill, int r, int id)
 {
@@ -419,6 +448,7 @@ static lv_obj_t *mk_slider(lv_obj_t *p, int x, int y, int w, int h, int knob)
         lv_obj_set_style_pad_all(s, 6, LV_PART_KNOB);
     } else lv_obj_set_style_bg_opa(s, LV_OPA_TRANSP, LV_PART_KNOB);
     lv_obj_set_ext_click_area(s, 22);
+    lv_obj_clear_flag(s, LV_OBJ_FLAG_GESTURE_BUBBLE);            /* tirer le curseur vers la droite n'est pas un « retour » */
     return s;
 }
 static lv_obj_t *new_screen(void)
@@ -573,8 +603,9 @@ static void row_layout(vlist_t *v, lv_obj_t *r, int th, int mode)
     if (mode == RZ_PLAYPLUS) lv_obj_clear_flag(c4, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(c4, LV_OBJ_FLAG_HIDDEN);
     if (mode == RZ_PLAYPLUS || mode == RZ_PLUS) lv_obj_clear_flag(c5, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(c5, LV_OBJ_FLAG_HIDDEN);
     if (mode == RZ_DOTS) lv_obj_clear_flag(c6, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(c6, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_set_y(c4, ry); lv_obj_set_y(c5, ry); lv_obj_set_y(c6, ry);
-    int w = (mode == RZ_NONE ? SW - 70 : mode == RZ_PLAYPLUS ? 236 : 232) - tx;
+    int rp = v->rpad;
+    lv_obj_set_pos(c4, 244 - rp, ry); lv_obj_set_pos(c5, 300 - rp, ry); lv_obj_set_pos(c6, 296 - rp, ry);
+    int w = (mode == RZ_NONE ? SW - 70 : mode == RZ_PLAYPLUS ? 236 : 232) - tx - rp;
     for (int k = 0; k < 2; k++) {
         lv_obj_t *t = lv_obj_get_child(r, k);
         int solo = v->center_solo && !k && !lv_label_get_text(lv_obj_get_child(r, 1))[0];
@@ -582,11 +613,11 @@ static void row_layout(vlist_t *v, lv_obj_t *r, int th, int mode)
         lv_obj_set_width(t, w);
     }
     lv_obj_t *d = lv_obj_get_child(r, 2);
-    lv_obj_set_pos(d, mode == RZ_NONE ? SW - 66 : 236, rh / 2 - 10);
+    lv_obj_set_pos(d, (mode == RZ_NONE ? SW - 66 : 236) - rp, rh / 2 - 10);
     if (mode == RZ_PLAYPLUS) lv_obj_add_flag(d, LV_OBJ_FLAG_HIDDEN); else lv_obj_clear_flag(d, LV_OBJ_FLAG_HIDDEN);
     lv_obj_t *sep = lv_obj_get_child(r, 3);
     lv_obj_set_pos(sep, tx, rh - 1);
-    lv_obj_set_width(sep, SW - 12 - tx);
+    lv_obj_set_width(sep, SW - 12 - tx - rp);
 }
 /* miniature de la ligne : fond uni tant que la pochette n'est pas lue/decodee */
 static void row_thumb(vlist_t *v, int slot, lv_obj_t *r, int th, const char *p, const char *al, const char *ar)
@@ -665,6 +696,7 @@ static void row_click_cb(lv_event_t *e)
     vlist_t *v = lv_event_get_user_data(e);
     lv_obj_t *r = lv_event_get_current_target(e);
     if (v->held) { v->held = 0; return; }
+    if (sw_moved) return;
     for (int k = 0; k < POOL; k++)
         if (v->row[k] == r) { if (v->idx[k] >= 0 && v->idx[k] < v->n) v->click(v, v->idx[k]); return; }
 }
@@ -680,12 +712,14 @@ static void rz_cb(lv_event_t *e)
     vlist_t *v = lv_event_get_user_data(e);
     lv_obj_t *t = lv_event_get_current_target(e);
     int i = row_find(v, t);
+    if (sw_moved) return;
     if (i >= 0 && v->act) v->act(v, i, (int)(intptr_t)lv_obj_get_user_data(t));
 }
 static void row_hold_cb(lv_event_t *e)
 {
     vlist_t *v = lv_event_get_user_data(e);
     int i = row_find(v, lv_event_get_current_target(e));
+    if (sw_moved) return;
     if (i >= 0 && v->act) { v->held = 1; v->act(v, i, RA_HOLD); }
 }
 static void row_press_cb(lv_event_t *e) { ((vlist_t *)lv_event_get_user_data(e))->held = 0; }
@@ -2691,11 +2725,88 @@ static void az_show(void)
     az_open = 1;
     lv_obj_clear_flag(l_az, LV_OBJ_FLAG_HIDDEN);
 }
+/* premiere entree de rang >= k (liste triee : recherche par dichotomie) */
+static int az_first(const model_t *m, int k)
+{
+    int a = 0, b = m->n;
+    while (a < b) {
+        int c = a + (b - a) / 2;
+        if (lib_az_rank(az_name(m, c)) < k) a = c + 1; else b = c;
+    }
+    return a < m->n ? a : m->n - 1;
+}
+/* bande alphabetique au bord droit des longues listes triees, comme chez HiBy : on pose le doigt et on glisse, la liste suit */
+#define STR_W 24
+#define STR_PAD 14                  /* decalage des boutons de ligne pour laisser la bande libre */
+#define STR_N 28                    /* #, A..Z, autres ecritures */
+#define STR_MIN 15                  /* entrees : en dessous, la liste se parcourt d'un geste */
+static lv_obj_t *l_str, *l_str_lb[14], *l_bub, *l_bub_t;
+static int str_k = -1;
+static const char *str_name(int k)
+{
+    static char s[2];
+    if (k >= 27) return "…";
+    s[0] = k ? (char)('A' + k - 1) : '#';
+    return s;
+}
+static void str_cb(lv_event_t *e)
+{
+    lv_event_code_t c = lv_event_get_code(e);
+    lv_indev_t *d = lv_indev_active();
+    if (c == LV_EVENT_PRESSED || c == LV_EVENT_PRESSING) {
+        const model_t *m = &stk[depth];
+        if (!d || !model_az(m) || m->n <= 0) return;
+        lv_point_t p;
+        lv_indev_get_point(d, &p);
+        int top = lv_obj_get_y(l_str), h = lv_obj_get_height(l_str);
+        int k = (p.y - top) * STR_N / (h > 0 ? h : 1);
+        k = k < 0 ? 0 : k >= STR_N ? STR_N - 1 : k;
+        if (c == LV_EVENT_PRESSING && k == str_k) return;
+        str_k = k;
+        int sc = az_first(m, k) * vl.rh, maxs = m->n * vl.rh - lv_obj_get_height(vl.obj);
+        if (sc > maxs) sc = maxs;
+        lv_obj_scroll_to_y(vl.obj, sc < 0 ? 0 : sc, LV_ANIM_OFF);
+        set_txt(l_bub_t, str_name(k));
+        int y = top + h * k / STR_N - 28;
+        lv_obj_set_y(l_bub, y < top ? top : y > top + h - 64 ? top + h - 64 : y);
+        lv_obj_clear_flag(l_bub, LV_OBJ_FLAG_HIDDEN);
+    } else if (c == LV_EVENT_RELEASED || c == LV_EVENT_PRESS_LOST || c == LV_EVENT_INDEV_RESET) {
+        str_k = -1;
+        lv_obj_add_flag(l_bub, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+static void str_build(void)
+{
+    static const int8_t K[14] = {0, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27};       /* une lettre sur deux : 276 px pour 28 rangs */
+    l_str = obj(scr_lib, SW - STR_W, LIB_TOP1, STR_W, NAV_Y - LIB_TOP1);
+    lv_obj_add_flag(l_str, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(l_str, LV_OBJ_FLAG_GESTURE_BUBBLE);
+    lv_obj_add_event_cb(l_str, str_cb, LV_EVENT_ALL, NULL);
+    for (int i = 0; i < 14; i++) {
+        l_str_lb[i] = lbl(l_str, f13, T_TX2, 0, 0, STR_W, CENTER);
+        lv_label_set_text(l_str_lb[i], str_name(K[i]));
+        lv_obj_set_user_data(l_str_lb[i], (void *)(intptr_t)K[i]);
+    }
+    l_bub = fbox(scr_lib, SW - STR_W - 80, LIB_TOP1, 64, 64, F_ACC, 32);
+    l_bub_t = ico(l_bub, "", f24, T_ON, 0, 0, 64, 64);
+    lv_obj_add_flag(l_str, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(l_bub, LV_OBJ_FLAG_HIDDEN);
+}
+static void str_refresh(int on, int top)
+{
+    vl.rpad = on ? STR_PAD : 0;
+    lv_obj_add_flag(l_bub, LV_OBJ_FLAG_HIDDEN);
+    vis(l_str, on);
+    if (!on) return;
+    int h = NAV_Y - top, lh = lv_font_get_line_height(f13);
+    lv_obj_set_y(l_str, top);
+    lv_obj_set_height(l_str, h);
+    for (int i = 0; i < 14; i++) lv_obj_set_y(l_str_lb[i], (2 * (int)(intptr_t)lv_obj_get_user_data(l_str_lb[i]) + 1) * h / (2 * STR_N) - lh / 2);
+}
 static void az_jump(int k)
 {
     const model_t *m = &stk[depth];
-    int at = m->n - 1;
-    for (int i = 0; i < m->n; i++) if (az_slot(lib_initial(az_name(m, i))) >= k) { at = i; break; }
+    int at = az_first(m, k);
     int maxs = m->n * vl.rh - lv_obj_get_height(vl.obj);
     int sc = at * vl.rh;
     if (sc > maxs) sc = maxs;
@@ -2781,6 +2892,7 @@ static void top_refresh(void)
     lv_obj_set_pos(vl.obj, 0, top);
     lv_obj_set_height(vl.obj, NAV_Y - top);
     lv_obj_set_y(l_az, top); lv_obj_set_height(l_az, NAV_Y - top);
+    str_refresh(az && m->n >= STR_MIN, top);
     lv_obj_set_y(l_empty, top + 100);
     if (pa) lv_obj_clear_flag(l_all_btn, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(l_all_btn, LV_OBJ_FLAG_HIDDEN);
     if (m->kind == M_PLAYLISTS) lv_obj_clear_flag(l_plus_btn, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(l_plus_btn, LV_OBJ_FLAG_HIDDEN);
@@ -3034,8 +3146,8 @@ static void tile_cb(lv_event_t *e)
     int k = (int)(intptr_t)lv_event_get_user_data(e);
     switch (lv_event_get_code(e)) {
     case LV_EVENT_PRESSED: tile[k].held = 0; break;
-    case LV_EVENT_LONG_PRESSED: tile[k].held = 1; station_sheet(tile[k].st); break;
-    case LV_EVENT_CLICKED: if (!tile[k].held && tile[k].st >= 0) station_play(tile[k].st); break;
+    case LV_EVENT_LONG_PRESSED: if (sw_moved) break; tile[k].held = 1; station_sheet(tile[k].st); break;
+    case LV_EVENT_CLICKED: if (!tile[k].held && !sw_moved && tile[k].st >= 0) station_play(tile[k].st); break;
     default: break;
     }
 }
@@ -3770,7 +3882,7 @@ static void slider_cb(lv_event_t *e)
     else if (c == LV_EVENT_RELEASED || c == LV_EVENT_PRESS_LOST) {
         if (seeking && cur.dur_ms) audio_seek_ms((uint32_t)((uint64_t)lv_slider_get_value(sl) * cur.dur_ms / 1000));
         seeking = 0;
-    }
+    } else if (c == LV_EVENT_INDEV_RESET) seeking = 0;               /* curseur masque pendant qu'on le tient : la barre repart */
 }
 
 /* ====================================================================== actions */
@@ -3800,6 +3912,7 @@ static void act_cb(lv_event_t *e)
 {
     int id = (int)(intptr_t)lv_event_get_user_data(e);
     if (id >= A_KEY0) { kb_press(id - A_KEY0); return; }
+    if (sw_moved) return;                                         /* glissement parti d'un bouton */
     if (id >= A_AZ0) { az_jump(id - A_AZ0); return; }
     if (id >= A_SRC0 && id < A_SRC0 + SA_N) {
         if (id == A_SRC0 + SA_OPEN) { src_refresh(); go(scr_src); }
@@ -3895,6 +4008,7 @@ static void act_cb(lv_event_t *e)
     case A_FLT_OPEN: go(scr_flt); break;
     case A_FLT0: case A_FLT1: case A_FLT2: audio_set_filter(id - A_FLT0); app_save_req(); flt_refresh(); break;
     case A_OUT_OPEN: go(scr_out); break;
+    case A_GAIN: audio_set_gain((audio_get_gain() + 1) % VG_N); app_save_req(); break;
     case A_OUT0: case A_OUT1: case A_OUT2: out_ask(id - A_OUT0); break;
     case A_EQ_TOG: case A_EQ_RESET: eq_act(id); break;
     case A_SET_BACK: go(scr_set); break;
@@ -3924,11 +4038,13 @@ static void topdrag_cb(lv_event_t *e)
     armed = 0;
     if (a == scr_np || a == scr_usb || a == scr_dac) return;
     if (!cur.path[0] && cur.radio <= 0) { ui_toast(tr("Rien en lecture")); return; }
+    swipe_lock();
     go(scr_np);
 }
 static void gesture_cb(lv_event_t *e)
 {
     if (lv_indev_get_gesture_dir(lv_indev_active()) != LV_DIR_RIGHT) return;
+    swipe_lock();
     lv_obj_t *s = lv_event_get_current_target(e);
     if (s == scr_lib) { if (az_open) az_close(); else if (depth) pop(); else go(scr_home); }
     else if (s == scr_np) np_back();
@@ -4097,6 +4213,7 @@ static void build_lib(void)
     lv_label_set_long_mode(l_empty, LV_LABEL_LONG_WRAP);
     lv_obj_set_height(l_empty, 50);
     jm_build();
+    str_build();
     /* grille A–Z : 6 colonnes, touches 52x54 */
     static char lt[27][2];
     l_az = fbox(scr_lib, 0, LIB_TOP0, SW, NAV_Y - LIB_TOP0, F_BG, 0);
@@ -4905,6 +5022,9 @@ static void clk_screen_refresh(void)
     else snprintf(b, sizeof b, w->state == WF_ON ? tr("Pas encore synchronisée") : tr("Nécessite le Wi-Fi"));
     set_txt(clk_nows, b);
 }
+/* place a l'ecran : +7 (ajoute en dernier dans TZ_LIST) va entre l'Inde et la Chine */
+#define TZ_LAST_POS 7
+static int tz_pos(int i) { return i == TZ_N - 1 ? TZ_LAST_POS : i >= TZ_LAST_POS ? i + 1 : i; }
 static void tz_refresh(void)
 {
     for (int i = 0; i < TZ_N; i++) {
@@ -5396,7 +5516,7 @@ static void build_tz(void)
     lv_obj_clear_flag(sc, LV_OBJ_FLAG_SCROLL_ELASTIC);
     lv_obj_set_style_pad_bottom(sc, 8, 0);
     for (int i = 0; i < TZ_N && i < 24; i++) {
-        lv_obj_t *r = tap(sc, 8, i * 52, 344, 48, F_SF, 12, A_TZ0 + i);
+        lv_obj_t *r = tap(sc, 8, tz_pos(i) * 52, 344, 48, F_SF, 12, A_TZ0 + i);
         lv_obj_add_flag(r, LV_OBJ_FLAG_SCROLL_CHAIN_VER);
         tz_row[i] = r;
         lbt(r, f16, T_TX, 12, 6, 200, LEFT, tr(TZ_LIST[i].name));
@@ -5496,19 +5616,19 @@ static void build_settings(void)
     set_cap = lbl(c, f13, T_TX2, 46, 34, 174, LEFT);
     stepper(c, 8, A_CAP_M, A_CAP_P);
     y += SEC_H + 64 + 10;
-    c = card(sc, y, 224);
-    static const struct { const char *name; int act, icon; } snd[4] = {{N_("Sortie"), A_OUT_OPEN, SI_OUT}, {N_("Filtre numérique"), A_FLT_OPEN, SI_FILTER},
-                                                                       {"ReplayGain", A_RG_OPEN, SI_LEVELS}, {N_("Égaliseur"), A_EQ_OPEN, SI_EQ}};
-    for (int i = 0; i < 4; i++) {
+    c = card(sc, y, 280);
+    static const struct { const char *name; int act, icon; } snd[5] = {{N_("Sortie"), A_OUT_OPEN, SI_OUT}, {N_("Filtre numérique"), A_FLT_OPEN, SI_FILTER},
+                                                                       {"ReplayGain", A_RG_OPEN, SI_LEVELS}, {N_("Égaliseur"), A_EQ_OPEN, SI_EQ}, {N_("Gain"), A_GAIN, SI_CAP}};
+    for (int i = 0; i < 5; i++) {
         r = tap(c, 0, i * 56, 336, 55, -1, 14, snd[i].act);
         acc_icon(r, 8, 12, snd[i].icon);
         lbt(r, f16, T_TX, 46, 15, 150, LEFT, tr(snd[i].name));
         lv_obj_t *v = lbl(r, f13, T_TX2, 192, 18, 108, RIGHT);
-        if (i == 0) set_out_val = v; else if (i == 1) set_flt_val = v; else if (i == 2) set_rg_val = v; else set_eq_val = v;
-        ico(r, LV_SYMBOL_RIGHT, S14, T_TX2, 306, 0, 22, 55);
+        if (i == 0) set_out_val = v; else if (i == 1) set_flt_val = v; else if (i == 2) set_rg_val = v; else if (i == 3) set_eq_val = v; else set_gain_val = v;
+        if (i < 4) ico(r, LV_SYMBOL_RIGHT, S14, T_TX2, 306, 0, 22, 55);         /* gain : chaque toucher passe au suivant */
         if (i) fbox(c, 12, i * 56 - 1, 312, 1, F_SEP, 0);
     }
-    y += 224 + 10;
+    y += 280 + 10;
     set_section(sc, y, SI_BOOKS, tr("BIBLIOTHÈQUE"));
     c = tap(sc, 12, y + SEC_H, 336, 56, F_SF, 14, A_THE);
     acc_icon(c, 8, 13, SI_SORT);
@@ -5874,6 +5994,8 @@ static void settings_refresh(void)
     audio_get_status(&as);
     set_txt(set_out_val, as.bt ? "Bluetooth" : tr(OUT_SHORT[as.outm]));
     set_txt(set_flt_val, tr(FLT_SHORT[audio_get_filter()]));
+    static const char *const GAIN_NAME[VG_N] = {N_("Gain faible"), N_("Gain moyen"), N_("Gain élevé")};
+    set_txt(set_gain_val, tr(GAIN_NAME[audio_get_gain()]));
     int sm = app_get_sleep_min();
     if (sm) snprintf(b, sizeof b, tr("%d min"), sm); else snprintf(b, sizeof b, tr("désactivée"));
     set_txt(set_sleep, b);
@@ -6052,8 +6174,11 @@ static int vol_touch, vol_moved, vol_y0, vol_p0, vol_out;   /* doigt pose, a bou
 static uint32_t vol_t_last;
 
 static void vol_hide_cb(lv_timer_t *t) { (void)t; if (vol_touch) return; lv_obj_add_flag(vol_ov, LV_OBJ_FLAG_HIDDEN); lv_timer_pause(vol_tmr); }
+static int vol_bt;                                           /* Bluetooth : pas de DAC, echelle lineaire sous le plafond */
+static int vol_top(void) { return vol_bt ? 1000 : vs_max(audio_get_gain(), cur.att_cap) * 10; }
 static int vol_pct10(void)
 {
+    if (!vol_bt) return vs_pct(audio_get_gain(), cur.att, cur.att_cap) * 10;
     int span = 255 - cur.att_cap;
     if (span <= 0) return 0;
     int v = (255 - cur.att) * 1000 / span;
@@ -6061,6 +6186,7 @@ static int vol_pct10(void)
 }
 static int vol_att_of(int p10)
 {
+    if (!vol_bt) return vs_att_cap(audio_get_gain(), (p10 + 5) / 10, cur.att_cap);
     int span = 255 - cur.att_cap;
     int a = 255 - (p10 * span + 500) / 1000;
     return a < cur.att_cap ? cur.att_cap : a > 255 ? 255 : a;
@@ -6090,7 +6216,7 @@ static void vol_cb(lv_event_t *e)
         if (p.y - vol_y0 > 8 || vol_y0 - p.y > 8) vol_moved = 1;
         int tgt = vol_p0 + (vol_y0 - p.y) * 1000 / VOL_DRAG_PX;
         if (tgt < 0) tgt = 0;
-        if (tgt > 1000) tgt = 1000;
+        if (tgt > vol_top()) tgt = vol_top();
         int out = vol_out;
         if (tgt <= out) out = tgt;                                   /* baisse : tout de suite */
         else { int up = (int)(dt * VOL_UP_P10_S / 1000); if (up < 1) up = 1; out = tgt - out > up ? out + up : tgt; }
@@ -6114,7 +6240,7 @@ void ui_vol_flash(void)
 {
     astatus_t s;
     audio_get_status(&s);
-    cur.att = s.att; cur.att_cap = s.att_cap;
+    cur.att = s.att; cur.att_cap = s.att_cap; vol_bt = s.bt;
     if (!s.bt && s.outm != AOUT_PHONES) {
         lv_obj_add_flag(vol_ov, LV_OBJ_FLAG_HIDDEN);
         ui_toast(s.outm == AOUT_LINE ? tr("Sortie ligne : volume fixe (Vol - la quitte)") : tr("Coaxial : volume sur l'appareil relié"));
@@ -6273,6 +6399,7 @@ static void img_dsc(lv_image_dsc_t *d, uint8_t *buf, int px)
 
 void ui_init(const lv_font_t *a13, const lv_font_t *a16, const lv_font_t *a20, const lv_font_t *a24, lib_t *l, int scanning, int theme)
 {
+    { lv_indev_t *d = lv_indev_get_next(NULL); if (d) lv_indev_add_event_cb(d, swipe_track_cb, LV_EVENT_ALL, NULL); }
     f13 = a13; f16 = a16; f20 = a20; f24 = a24;
     scan_running = scanning;
     theme_init(theme);

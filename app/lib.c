@@ -19,7 +19,7 @@
 #include <sys/syscall.h>
 
 /* ------------------------------------------------------------------ chaines */
-static int fold_cp(unsigned c)
+static int fold_l1(unsigned c)           /* casse et accents du Latin-1 */
 {
     static const char t1[] = "aaaaaaaceeeeiiiidnooooo*ouuuuyts"; /* U+00C0..U+00DF */
     static const char t2[] = "aaaaaaaceeeeiiiidnooooo/ouuuuyty"; /* U+00E0..U+00FF */
@@ -28,6 +28,19 @@ static int fold_cp(unsigned c)
     if (c >= 0xE0 && c <= 0xFF) return t2[c - 0xE0];
     if (c == 0x152 || c == 0x153) return 'o';
     return (int)c;
+}
+/* + lettres vietnamiennes (sans elles, « Đường » est range apres Z) */
+static int fold_cp(unsigned c)
+{
+    switch (c) {
+    case 0x102: case 0x103: return 'a';
+    case 0x110: case 0x111: return 'd';
+    case 0x128: case 0x129: return 'i';
+    case 0x168: case 0x169: case 0x1AF: case 0x1B0: return 'u';
+    case 0x1A0: case 0x1A1: return 'o';
+    }
+    if (c >= 0x1EA0 && c <= 0x1EF9) return c < 0x1EB8 ? 'a' : c < 0x1EC8 ? 'e' : c < 0x1ECC ? 'i' : c < 0x1EE4 ? 'o' : c < 0x1EF2 ? 'u' : 'y';
+    return fold_l1(c);
 }
 static unsigned next_cp(const unsigned char **pp)
 {
@@ -39,14 +52,20 @@ static unsigned next_cp(const unsigned char **pp)
     *pp = p;
     return c;
 }
-int fold_cmp(const char *a, const char *b)
+static int fold_pass(const char *a, const char *b, int (*f)(unsigned))
 {
     const unsigned char *x = (const unsigned char *)a, *y = (const unsigned char *)b;
     for (;;) {
         if (!*x || !*y) return (int)*x - (int)*y;
-        int fx = fold_cp(next_cp(&x)), fy = fold_cp(next_cp(&y));
+        int fx = f(next_cp(&x)), fy = f(next_cp(&y));
         if (fx != fy) return fx - fy;
     }
+}
+/* ordre sans les accents vietnamiens ; a egalite, la comparaison d'origine decide : « Mưa » et « Mua » restent deux noms (regroupement des albums) */
+int fold_cmp(const char *a, const char *b)
+{
+    int c = fold_pass(a, b, fold_cp);
+    return c ? c : fold_pass(a, b, fold_l1);
 }
 const char *lib_basename(const char *p)
 {
@@ -370,6 +389,15 @@ char lib_initial(const char *name)
     if (!*p) return '#';
     int c = fold_cp(next_cp(&p));
     return (c >= 'a' && c <= 'z') ? (char)(c - 32) : '#';
+}
+/* rang dans l'index alphabetique, croissant dans l'ordre du tri : 0 = chiffres et signes, 1..26 = A..Z, 27 = apres Z
+ * (coreen, chinois, japonais, cyrillique...) */
+int lib_az_rank(const char *name)
+{
+    const unsigned char *p = (const unsigned char *)sort_key(name);
+    if (!*p) return 0;
+    int c = fold_cp(next_cp(&p));
+    return c < 'a' ? 0 : c <= 'z' ? c - 'a' + 1 : 27;
 }
 static __thread lib_t *Sl;
 static const char *grp_artist(const track_t *t) { return t->aartist ? LS(Sl, t->aartist) : LS(Sl, t->artist); }

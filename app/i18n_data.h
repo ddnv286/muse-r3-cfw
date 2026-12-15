@@ -1,6 +1,6 @@
 /* i18n_data.h : GENERE par tools/gen_i18n.py depuis i18n/strings.txt : ne pas editer. */
 typedef struct { const char *k, *v[7]; } i18n_row_t;      /* v : en, de, es, it, nl, zh, ja */
-#define I18N_N 774
+#define I18N_N 779
 static const i18n_row_t I18N[I18N_N] = {
   {"  ›  Genres", {"  ›  Genres", "  ›  Genres", "  ›  Géneros", "  ›  Generi", "  ›  Genres", "  ›  流派", "  ›  ジャンル"}},
   {"  ›  Pays", {"  ›  Countries", "  ›  Länder", "  ›  Países", "  ›  Paesi", "  ›  Landen", "  ›  国家", "  ›  国"}},
@@ -352,7 +352,11 @@ static const i18n_row_t I18N[I18N_N] = {
   {"France", {"France", "Frankreich", "Francia", "Francia", "Frankrijk", "法国", "フランス"}},
   {"France, Belgique, Japon…", {"France, Belgium, Japan…", "Frankreich, Belgien, Japan…", "Francia, Bélgica, Japón…", "Francia, Belgio, Giappone…", "Frankrijk, België, Japan…", "法国、比利时、日本…", "フランス、ベルギー、日本…"}},
   {"Fuseau horaire", {"Time zone", "Zeitzone", "Zona horaria", "Fuso orario", "Tijdzone", "时区", "タイムゾーン"}},
+  {"Gain", {"Gain", "Gain", "Ganancia", "Guadagno", "Gain", "增益", "ゲイン"}},
   {"Gain en dB, bande en Hz · contourné quand désactivé", {"Gain in dB, band in Hz · bypassed when off", "Gain in dB, Band in Hz · aus = umgangen", "Ganancia en dB, banda en Hz · apagado = sin efecto", "Guadagno in dB, banda in Hz · escluso se spento", "Gain in dB, band in Hz · uit = omzeild", "增益 dB，频段 Hz · 关闭时旁路", "ゲインdB・帯域Hz · オフ時はバイパス"}},
+  {"Gain faible", {"Low", "Niedrig", "Baja", "Basso", "Laag", "低", "低"}},
+  {"Gain moyen", {"Medium", "Mittel", "Media", "Medio", "Middel", "中", "中"}},
+  {"Gain élevé", {"High", "Hoch", "Alta", "Alto", "Hoog", "高", "高"}},
   {"Garde tous les aigus jusqu'à 20 kHz.\nLe plus fidèle sur le papier.", {"Keeps all treble up to 20 kHz.\nThe most faithful on paper.", "Alle Höhen bis 20 kHz.\nAuf dem Papier am treuesten.", "Todos los agudos hasta 20 kHz.\nEl más fiel sobre el papel.", "Tutti gli acuti fino a 20 kHz.\nIl più fedele sulla carta.", "Alle hoge tonen tot 20 kHz.\nOp papier het meest getrouw.", "保留直到 20 kHz 的全部高频。\n理论上最忠实。", "20 kHzまで高音を保ちます。\n理論上もっとも忠実です。"}},
   {"Genre", {"Genre", "Genre", "Género", "Genere", "Genre", "流派", "ジャンル"}},
   {"Genre Audius", {"Audius genre", "Audius-Genre", "Género Audius", "Genere Audius", "Audius-genre", "Audius 流派", "Audiusのジャンル"}},
@@ -360,6 +364,7 @@ static const i18n_row_t I18N[I18N_N] = {
   {"Genres", {"Genres", "Genres", "Géneros", "Generi", "Genres", "流派", "ジャンル"}},
   {"Grenat", {"Garnet", "Granat", "Granate", "Granato", "Granaat", "石榴红", "ガーネット"}},
   {"Grèce", {"Greece", "Griechenland", "Grecia", "Grecia", "Griekenland", "希腊", "ギリシャ"}},
+  {"Hanoï, Bangkok, Jakarta", {"Hanoi, Bangkok, Jakarta", "Hanoi, Bangkok, Jakarta", "Hanói, Bangkok, Yakarta", "Hanoi, Bangkok, Giacarta", "Hanoi, Bangkok, Jakarta", "河内、曼谷、雅加达", "ハノイ、バンコク、ジャカルタ"}},
   {"Haute", {"High", "Hoch", "Alta", "Alta", "Hoog", "高", "高音質"}},
   {"Heure", {"Hour", "Std.", "Hora", "Ora", "Uur", "时", "時"}},
   {"Heure du fuseau choisi. La synchro NTP la corrige.", {"Time in the chosen zone. NTP sync corrects it.", "Zeit der gewählten Zone. NTP korrigiert sie.", "Hora de la zona elegida. NTP la corrige.", "Ora del fuso scelto. NTP la corregge.", "Tijd van de gekozen zone. NTP corrigeert.", "所选时区的时间，NTP 同步会校正。", "選択した地域の時刻。NTP同期で補正します。"}},

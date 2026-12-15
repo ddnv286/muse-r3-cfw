@@ -7,6 +7,7 @@
 typedef struct { const char *name; const char *tz; } tz_t;      /* tz : chaine POSIX (pas de zoneinfo sur l'appareil) */
 extern const tz_t TZ_LIST[];
 extern const int TZ_N;
+#define TZ_MAX 20                            /* place reservee dans les identifiants d'action (ui.c) */
 void   clk_init(int tz_idx, time_t known);   /* fixe TZ ; si l'horloge est en retard sur `known` (derniere heure connue), la remet a `known` */
 void   clk_set_tz(int idx);
 int    clk_get_tz(void);

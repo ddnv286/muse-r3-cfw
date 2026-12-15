@@ -13,6 +13,7 @@ void ui_audio_event(void);
 void ui_cover_event(void);
 void ui_scan_tick(void);
 void ui_vol_flash(void);
+int  ui_swipe_guard(void);             /* 1 : un glissement vient de changer d'ecran, un nouveau contact est un rebond */
 lib_t *ui_lib(void);
 void ui_open_np(void);
 void ui_close_np(void);

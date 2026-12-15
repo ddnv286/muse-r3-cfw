@@ -13,6 +13,7 @@
  */
 #define _GNU_SOURCE
 #include "ui.h"
+#include "hang.h"
 #include "jmdl.h"
 #include "dsp.h"
 #include "net.h"
@@ -92,13 +93,17 @@ static const void *map_font(const char *path, size_t *n)
     *n = st.st_size;
     return d;
 }
+static const void *font_ko;               /* Korean.ttf de HiBy : les deux autres polices n'ont aucun hangul */
+static size_t font_ko_n;
 static lv_font_t *make_font(const void *d1, size_t n1, const void *d2, size_t n2, int px, int cache, const lv_font_t *symbols)
 {
     lv_font_t *a = lv_tiny_ttf_create_data_ex(d1, n1, px, LV_FONT_KERNING_NONE, cache);
     lv_font_t *b = d2 ? lv_tiny_ttf_create_data_ex(d2, n2, px, LV_FONT_KERNING_NONE, cache / 2) : NULL;
+    lv_font_t *k = font_ko ? lv_tiny_ttf_create_data_ex(font_ko, font_ko_n, px, LV_FONT_KERNING_NONE, cache / 2) : NULL;
     if (!a) return NULL;
-    if (b) b->fallback = symbols;
-    a->fallback = b ? b : symbols;
+    if (k) k->fallback = symbols;
+    if (b) b->fallback = k ? k : symbols;
+    a->fallback = b ? b : k ? k : symbols;
     return a;
 }
 static int opt_bl_set;
@@ -109,6 +114,7 @@ static double opt_splash = -1;            /* -L : duree forcee du logo de demarr
 static int resume_boot = 1;               /* reglage « Reprendre au demarrage » */
 #define DEFAULT_CAP 90
 #define FONT_CJK "/usr/resource/fonts/default.otf"
+#define FONT_KO  "/usr/resource/fonts/Korean.ttf"
 static const char *opt_font = "/usr/resource/fonts/msyh.ttf", *opt_log = "/tmp/hibyui.log";
 static const char *roots[8];
 static int nroots;
@@ -339,6 +345,7 @@ static void persist(int force)
     p.wg = wgapp_on();
     p.btcodec = audio_get_bt_codec();
     p.dfilter = audio_get_filter();
+    p.gain = audio_get_gain();
     p.rhide = (int)radio_hidden();
     p.lang = opt_lang;
     p.resume = resume_boot;
@@ -579,6 +586,7 @@ static void touch_drain(void)
         if (e.type == EV_ABS && e.code == ABS_X) tx = e.value;
         else if (e.type == EV_ABS && e.code == ABS_Y) ty = e.value;
         else if (e.type == EV_KEY && e.code == BTN_TOUCH) {
+            if (e.value && ui_swipe_guard()) touch_ignore = 1;    /* contact qui rebondit juste apres un retour par glissement */
             if (e.value && !screen_on) touch_ignore = 1;          /* ecran eteint : le doigt est ignore (ne reveille pas, ne clique pas) */
             if (!e.value) touch_ignore = 0;
             tdown = e.value;
@@ -1012,6 +1020,7 @@ int main(int argc, char **argv)
     wgapp_init(ps.valid ? ps.wg : 0);
     audio_set_bt_codec(ps.valid ? ps.btcodec : 0);
     audio_set_filter(ps.valid ? ps.dfilter : 1);
+    audio_set_gain(ps.valid ? ps.gain : 0);
 
     /* LVGL */
     lv_init();
@@ -1035,6 +1044,8 @@ int main(int argc, char **argv)
     int cjk = opt_lang == LANG_ZH || opt_lang == LANG_JA;
     size_t n1 = 0, n2 = 0;
     const void *d1 = map_font(opt_font, &n1), *d2 = map_font(FONT_CJK, &n2);
+    font_ko = map_font(FONT_KO, &font_ko_n);
+    if (!font_ko) L("police %s absente : pas de hangul", FONT_KO);
     if (cjk && d2) { const void *d = d1; size_t n = n1; d1 = d2; n1 = n2; d2 = d; n2 = n; }
     lv_font_t *f13, *f16, *f20, *f24;
     if (!d1) {
@@ -1127,8 +1138,10 @@ int main(int argc, char **argv)
     int first = 1;
     L("demarrage : main -> boucle = %.0f ms", (t_loop - t_main) * 1e3);
 
+    hang_init(opt_log);
     while (!quit) {
         double now = mono();
+        hang_ui();
         if (opt_tmax && now - t_loop > opt_tmax) break;
         int timeout = 1000;
         if (screen_on) {

@@ -371,14 +371,21 @@ void ffd_seek(ffd_t *d, uint64_t frame)
     avcodec_flush_buffers(d->cc);
     d->eof = 0; d->bn = d->bpos = 0; d->skip = 0;
     /* position reelle du premier paquet decode : on jette l'ecart */
-    if (av_read_frame(d->fc, d->pk) >= 0) {
+    while (av_read_frame(d->fc, d->pk) >= 0) {
+        if (d->pk->stream_index != d->si) { av_packet_unref(d->pk); continue; }
         int64_t pts = d->pk->pts != AV_NOPTS_VALUE ? d->pk->pts : d->pk->dts;
-        if (d->pk->stream_index == d->si && pts != AV_NOPTS_VALUE) {
+        if (pts != AV_NOPTS_VALUE) {
             int64_t fr0 = av_rescale_q(pts, st->time_base, (AVRational){1, d->cc->sample_rate});
             if ((int64_t)frame > fr0) d->skip = (uint64_t)((int64_t)frame - fr0);
         }
-        if (d->pk->stream_index == d->si) avcodec_send_packet(d->cc, d->pk);
+        avcodec_send_packet(d->cc, d->pk);
         av_packet_unref(d->pk);
+        break;
+    }
+    /* ecart decode ici, hors temps reel : dans ffd_read il figeait l'interface (un seul coeur ; une trame APE dure plusieurs secondes) */
+    while (d->skip && !next_frame(d)) {
+        unsigned s = d->skip < d->bn ? (unsigned)d->skip : d->bn;
+        d->bpos = s; d->skip -= s;
     }
 }
 

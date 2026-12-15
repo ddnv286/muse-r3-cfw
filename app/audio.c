@@ -32,6 +32,9 @@
 
 #include "ffdec.h"
 #include "dsp.h"
+#include "volscale.h"
+#include "mp3idx.h"
+#include "hang.h"
 #include "btlow.h"
 #include "stream.h"
 #include "radio.h"
@@ -153,13 +156,31 @@ static unsigned dec_read(dec_t *d, int *out, unsigned n)
     d->pos += got;
     return got;
 }
-static void dec_seek(dec_t *d, uint64_t fr)
+/* MP3 : sans table, dr_mp3 decode tout depuis le debut du fichier. Un seul repere, calcule pour la cible, le fait partir
+ * MP3IDX_LEAD trames avant. Flux irregulier : methode d'origine, lente mais exacte */
+static void mp3_seek(drmp3 *m, uint64_t fr, const char *path)
+{
+    static drmp3_seek_point sp;
+    uint64_t byte, first, frame, pcm = fr + m->delayInPCMFrames;
+    unsigned spf;
+    int ok = path && !mp3idx_find(path, m->streamStartOffset, pcm, &byte, &first, &frame, &spf);
+    if (ok) {
+        sp.seekPosInBytes = byte;
+        sp.pcmFrameIndex = frame * spf;
+        sp.mp3FramesToDiscard = (drmp3_uint16)(frame - first);
+        sp.pcmFramesToDiscard = 0;
+        drmp3_bind_seek_table(m, 1, &sp);
+    } else L("mp3 : saut sans index (%llu)", (unsigned long long)fr);
+    drmp3_seek_to_pcm_frame(m, fr);
+    if (ok) drmp3_bind_seek_table(m, 0, NULL);
+}
+static void dec_seek(dec_t *d, uint64_t fr, const char *path)
 {
     dsp_reset();
     if (d->nf) return;                       /* un titre en ligne se rouvre a la position voulue */
     if (d->ff) ffd_seek(d->ff, fr);
     else if (d->kind == FMT_FLAC) drflac_seek_to_pcm_frame(d->fl, fr);
-    else if (d->kind == FMT_MP3) drmp3_seek_to_pcm_frame(&d->mp3, fr);
+    else if (d->kind == FMT_MP3) mp3_seek(&d->mp3, fr, path);
     else if (d->kind == FMT_WAV) drwav_seek_to_pcm_frame(&d->wav, fr);
     d->pos = fr;
 }
@@ -243,7 +264,13 @@ void audio_stop(void) { simple(C_STOP, 0, 0); }
 void audio_next(void) { simple(C_NEXT, 0, 0); }
 void audio_prev(void) { simple(C_PREV, 0, 0); }
 void audio_jump(int qpos) { simple(C_JUMP, qpos, 0); }
-void audio_seek_ms(uint32_t ms) { simple(C_SEEK, 0, ms); }
+void audio_seek_ms(uint32_t ms)
+{
+    pthread_mutex_lock(&smx);                /* la barre montre tout de suite la position demandee, meme si le saut prend du temps */
+    if (S.state != AS_IDLE && !S.radio && (!S.dur_ms || ms <= S.dur_ms)) S.pos_ms = ms;
+    pthread_mutex_unlock(&smx);
+    simple(C_SEEK, 0, ms);
+}
 void audio_vol_step(int steps) { simple(C_VOL, steps, 0); }
 void audio_vol_set(int a) { simple(C_VOLSET, a, 0); }
 void audio_get_status(astatus_t *s) { pthread_mutex_lock(&smx); *s = S; pthread_mutex_unlock(&smx); }
@@ -277,6 +304,7 @@ static unsigned pcm_rate, pcm_period;
 static int pcm_dsd;                        /* sortie DSD ouverte : une trame du moteur = 2 trames ALSA */
 static int dsd_sil[MAXBLK * 2];            /* silence DSD (motif 0x69) : des zeros seraient une tension continue */
 static int att = 160, cap = 90, st = AS_IDLE;
+static volatile int g_gain = VG_LOW;       /* echelle de volume (volscale.h), lue par l'interface */
 static int dfilter = 1;                    /* filtre du DAC : 0 net, 1 doux, 2 phase minimale */
 static int outm = AOUT_PHONES;             /* casque, sortie ligne ou coaxial ; jamais memorise */
 static int native_ok(void) { return !bt_on && outm != AOUT_COAX; }
@@ -330,6 +358,7 @@ static void hw_vol(int v)
     if (!bt_on && v < 255) {                 /* ligne : niveau fixe, plein ; coaxial : le DAC reste muet */
         if (outm == AOUT_LINE) v = 0;
         else if (outm == AOUT_COAX) v = 255;
+        else if (v < vs_floor(g_gain, cap)) v = vs_floor(g_gain, cap);       /* 100 % de l'echelle, ex. retour du Bluetooth */
     }
     if (v < 255 && sleep_fade) v = v + sleep_fade > 255 ? 255 : v + sleep_fade;
     if (bt_on) { bt_att = v; return; }
@@ -912,6 +941,7 @@ static int open_dec(int qpos, uint32_t net_ms)
     }
     rt_off();
     pre_drop();                                      /* un titre prepare qui n'est plus le suivant */
+    hang_note("ouverture", p, 0);
     int r = dec_open(&dec, p);
     rt_on();
     if (r) { L("lecture impossible : %s", p); return -1; }
@@ -957,9 +987,14 @@ static void start_track(int qpos, uint32_t seek_ms, int paused_after)
         hw_vol(att);
     }
     if (seek_ms) {
+        const char *p = LS(qlib, qlib->tr[qidx[qpos]].path);
+        double t0 = mono();
+        hang_note("saut", p, seek_ms);
         rt_off();
-        dec_seek(&dec, (uint64_t)seek_ms * dec.rate / 1000);
+        dec_seek(&dec, (uint64_t)seek_ms * dec.rate / 1000, p);
         rt_on();
+        if (mono() - t0 > 0.5) L("saut a %u ms : %.1f s", seek_ms, mono() - t0);
+        hang_note("lecture", p, seek_ms);
     }
     written = 0; hist_n = 0; hist_pos = 0; tail_n = 0;
     segs[0].qpos = qpos; segs[0].start = 0; segs[0].base_ms = seek_ms; segs[0].rate = dec.rate; nsegs = 1;
@@ -1764,8 +1799,9 @@ static void handle(cmd_t *c)
             if (outm == AOUT_LINE && c->type == C_VOL && c->a < 0) { out_apply(AOUT_PHONES, 1); g_out_msg = 3; notify(); }
             break;
         }
-        int n = c->type == C_VOLSET ? c->a : att - 2 * c->a;
-        if (n < cap) n = cap;
+        int lo = bt_on ? cap : vs_floor(g_gain, cap);
+        int n = c->type == C_VOLSET ? c->a : bt_on ? att - 2 * c->a : c->a ? vs_step(g_gain, att, cap, c->a) : att;   /* prises : 1 % de l'echelle HiBy par cran */
+        if (n < lo) n = lo;
         if (n > 255) n = 255;
         att = n;
         if (SNK_OK()) hw_vol(att);
@@ -1774,6 +1810,17 @@ static void handle(cmd_t *c)
         break;
     }
     }
+}
+
+/* saut deja remplace par un autre arrive apres lui (doigt qui insiste) : seul le dernier compte */
+static int seek_stale(const cmd_t *c, int i, int n)
+{
+    if (c[i].type != C_SEEK) return 0;
+    for (int j = i + 1; j < n; j++) {
+        if (c[j].type == C_SEEK) return 1;
+        if (c[j].type != C_VOL && c[j].type != C_VOLSET) return 0;
+    }
+    return 0;
 }
 
 static void *engine(void *arg)
@@ -1789,6 +1836,7 @@ static void *engine(void *arg)
         int nl = 0, quit = 0;
         pthread_mutex_lock(&cmx);
         while (cq_h == cq_t && st != AS_PLAYING) {
+            hang_audio(0);
             if (outm != AOUT_PHONES || (st == AS_PAUSED && SNK_OK())) {
                 struct timespec ts;
                 clock_gettime(CLOCK_REALTIME, &ts);
@@ -1815,10 +1863,11 @@ static void *engine(void *arg)
         }
         while (cq_h != cq_t) { local[nl++] = cq[cq_h]; cq_h = (cq_h + 1) & 31; }
         pthread_mutex_unlock(&cmx);
+        hang_audio(1);
         timer_tick();                       /* avant les commandes : une echeance passee ne doit pas arreter une reprise */
         for (int i = 0; i < nl; i++) {
             if (local[i].type == C_QUIT) { quit = 1; break; }
-            handle(&local[i]);
+            if (!seek_stale(local, i, nl)) handle(&local[i]);
         }
         if (quit) break;
         /* en radio la sortie ne s'ouvre qu'une fois le tampon rempli : play_step doit tourner avant (il dort alors 10 ms),
@@ -1835,6 +1884,9 @@ static void *engine(void *arg)
 void audio_set_filter(int f) { g_dfilter = f < 0 || f > 2 ? 1 : f; simple(C_FILTER, g_dfilter, 0); }
 int audio_get_filter(void) { return g_dfilter; }
 void audio_set_out(int m) { simple(C_OUT, m, 0); }
+/* changer de gain ne change que l'echelle : le niveau sonore reste le meme (ou baisse jusqu'au 100 % de la nouvelle) */
+void audio_set_gain(int g) { g_gain = g < 0 || g >= VG_N ? VG_LOW : g; simple(C_VOL, 0, 0); }
+int audio_get_gain(void) { return g_gain; }
 int audio_out_msg(void) { int m = g_out_msg; g_out_msg = 0; return m; }
 void audio_set_bt_low(int on) { g_btlow = on ? 1 : 0; simple(C_BTLOW, g_btlow, 0); }
 int audio_get_bt_low(void) { return g_btlow; }

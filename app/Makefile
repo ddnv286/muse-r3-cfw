@@ -22,7 +22,7 @@ FF      = ../deps/ffmpeg
 # bibliotheques : ../scripts/get_deps.sh
 TLS     = ../deps/mbedtls
 CABUNDLE ?= /etc/ssl/certs/ca-certificates.crt
-APPOBJ  = $(addprefix $(OUT)/,main.o ui.o theme.o themeuser.o lib.o cover.o audio.o sys.o dsp.o ffdec.o net.o bt.o btbus.o btcaps.o btlow.o jpg.o tjpgd.o fwupd.o web.o stream.o radio.o json.o browse.o netfile.o netcache.o jamendo.o jmdl.o dlna.o dac.o subsonic.o reach.o i18n.o wg.o wgapp.o tagutil.o lyrics.o)
+APPOBJ  = $(addprefix $(OUT)/,main.o ui.o theme.o themeuser.o lib.o cover.o audio.o sys.o dsp.o ffdec.o net.o bt.o btbus.o btcaps.o btlow.o jpg.o tjpgd.o fwupd.o web.o stream.o radio.o json.o browse.o netfile.o netcache.o jamendo.o jmdl.o dlna.o dac.o subsonic.o reach.o i18n.o wg.o wgapp.o tagutil.o lyrics.o volscale.o mp3idx.o hang.o)
 include wg.mk
 .DEFAULT_GOAL := all
 
@@ -48,7 +48,7 @@ $(OUT)/ca_der.h: tools/gen_ca.py $(CABUNDLE)
 	python3 -I tools/gen_ca.py $(CABUNDLE) $@
 $(OUT)/web.o: $(OUT)/ca_der.h
 
-$(OUT)/%.o: %.c app.h ui.h theme.h themes.h themeuser.h lv_conf.h dsp.h ffdec.h net.h bt.h btbus.h btcaps.h btlow.h jpg.h fwupd.h web.h stream.h radio.h json.h browse.h netfile.h netcache.h jamendo.h jmdl.h dlna.h dac.h subsonic.h reach.h i18n.h wgapp.h tagutil.h lyrics.h
+$(OUT)/%.o: %.c app.h ui.h theme.h themes.h themeuser.h lv_conf.h dsp.h ffdec.h net.h bt.h btbus.h btcaps.h btlow.h jpg.h fwupd.h web.h stream.h radio.h json.h browse.h netfile.h netcache.h jamendo.h jmdl.h dlna.h dac.h subsonic.h reach.h i18n.h wgapp.h tagutil.h lyrics.h volscale.h mp3idx.h hang.h
 	@mkdir -p $(OUT)
 	$(CC) $(CFLAGS) -Wextra -Wno-unused-parameter -c $< -o $@
 
@@ -63,11 +63,13 @@ clean:
 test_netfile: tools/test_netfile.c $(OUT)/netfile.o $(OUT)/netcache.o $(OUT)/ffdec.o $(OUT)/jamendo.o $(OUT)/web.o $(OUT)/json.o $(OUT)/subsonic.o $(OUT)/fwupd.o
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $(OUT)/$@ $^ -L$(FF)/lib -lavformat -lavcodec -lswresample -lavutil -L$(TLS)/library -lmbedtls -lmbedx509 -lmbedcrypto -lm
 
-# tests hote (sans LVGL ni FFmpeg) : analyseur de paroles
+# tests hote (sans LVGL ni FFmpeg) : analyseur de paroles, echelle de volume, saut dans un MP3
 test-host:
 	@mkdir -p $(OUT)/host
 	gcc -std=gnu11 -O1 -g -Wall -Wextra -Wno-unused-parameter -fsanitize=address,undefined -I. \
 	    tests/test_lyrics.c lyrics.c tagutil.c -o $(OUT)/host/test_lyrics && $(OUT)/host/test_lyrics
+	gcc -std=gnu11 -O1 -g -Wall -Wextra -Wno-unused-parameter -fsanitize=address,undefined -I. \
+	    tests/test_player.c volscale.c mp3idx.c -lm -o $(OUT)/host/test_player && $(OUT)/host/test_player
 
 # outil hote : releve des paroles lues par les lecteurs d'etiquettes (voir tests/lyrics_dump.c)
 lyrics-dump:

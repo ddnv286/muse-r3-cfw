@@ -72,7 +72,10 @@ const tz_t TZ_LIST[] = {
     {"Denver", "MST7MDT,M3.2.0,M11.1.0"},
     {"Los Angeles", "PST8PDT,M3.2.0,M11.1.0"},
     {"UTC", "UTC0"},
+    /* l'indice est enregistre dans l'etat : toujours ajouter a la fin ; l'ordre d'affichage est fixe dans ui.c (tz_pos) */
+    {N_("Hanoï, Bangkok, Jakarta"), "<+07>-7"},
 };
+_Static_assert(sizeof TZ_LIST / sizeof TZ_LIST[0] <= TZ_MAX, "fuseaux : augmenter TZ_MAX et la plage A_TZ0 de ui.c");
 const int TZ_N = (int)(sizeof TZ_LIST / sizeof TZ_LIST[0]);
 static int g_tz;
 static time_t g_synced;

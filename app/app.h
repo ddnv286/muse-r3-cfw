@@ -98,6 +98,7 @@ lib_t *lib_compose(const lib_t *a, const int *ia, int na, const lib_t *b, const 
  * *qpos ; NULL si le titre en cours (cur) n'y est pas. */
 int    qtext_save(const char *file, const lib_t *l, const int *idx, const int *rank, int n);
 lib_t *qtext_load(const char *file, lib_t *main, const char *cur, int *qpos, int **idx, int **rank, int *n);
+int  lib_az_rank(const char *name);              /* 0 = chiffres, 1..26 = A..Z, 27 = autres ecritures */
 char lib_initial(const char *name);              /* 'A'..'Z' ou '#', selon la cle de tri */
 
 /* recherche : mots separes par des espaces, tous requis ; casse et accents ignores ; debuts de mot d'abord */
@@ -195,6 +196,8 @@ void audio_prev(void);
 void audio_jump(int qpos);                       /* joue la piste qpos de la file courante */
 void audio_seek_ms(uint32_t ms);
 void audio_vol_step(int steps);     /* +1 = plus fort (-2 d'attenuation) */
+void audio_set_gain(int g);          /* echelle de volume : VG_* (volscale.h) */
+int  audio_get_gain(void);
 void audio_vol_set(int att);        /* attenuation absolue (bornee par le plafond et 255) */
 void audio_get_status(astatus_t *s);
 void audio_set_shuffle(int on);
@@ -258,6 +261,7 @@ typedef struct {
     int resume;                                     /* relancer la derniere source au demarrage */
     int rq, nbuf, covmax;                           /* radio : qualite (0 Max, 1 Haute, 2 Economie), tampon (s), cache de pochettes (Mo) */
     int dfilter;                                    /* filtre du DAC (0 net, 1 doux, 2 phase minimale) */
+    int gain;                                       /* echelle de volume : VG_* (volscale.h) */
     int rhide;                                      /* sources radio masquees (radio.h) */
     int lang;                                       /* langue de l'interface (i18n.h) */
     char dldir[64];                                 /* dossier de telechargement Jamendo, relatif a la carte */

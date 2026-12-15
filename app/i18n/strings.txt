@@ -775,3 +775,8 @@ Le serveur VPN ne répond pas|The VPN server does not answer|Der VPN-Server antw
 Le serveur VPN refuse la clé|The VPN server rejects the key|Der VPN-Server lehnt den Schlüssel ab|El servidor VPN rechaza la clave|Il server VPN rifiuta la chiave|De VPN-server weigert de sleutel|VPN 服务器拒绝密钥|VPN サーバーが鍵を拒否しました
 VPN joint, Navidrome muet|VPN up, Navidrome silent|VPN steht, Navidrome stumm|VPN activa, Navidrome mudo|VPN attiva, Navidrome muto|VPN actief, Navidrome stil|VPN 已连接，Navidrome 无响应|VPN 接続済み、Navidrome 応答なし
 Pas de paroles|No lyrics|Kein Liedtext|Sin letra|Nessun testo|Geen songtekst|无歌词|歌詞なし
+Hanoï, Bangkok, Jakarta|Hanoi, Bangkok, Jakarta|Hanoi, Bangkok, Jakarta|Hanói, Bangkok, Yakarta|Hanoi, Bangkok, Giacarta|Hanoi, Bangkok, Jakarta|河内、曼谷、雅加达|ハノイ、バンコク、ジャカルタ
+Gain|Gain|Gain|Ganancia|Guadagno|Gain|增益|ゲイン
+Gain faible|Low|Niedrig|Baja|Basso|Laag|低|低
+Gain moyen|Medium|Mittel|Media|Medio|Middel|中|中
+Gain élevé|High|Hoch|Alta|Alto|Hoog|高|高
