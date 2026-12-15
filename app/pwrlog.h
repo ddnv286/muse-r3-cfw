@@ -8,7 +8,7 @@
 
 enum { PB_OTHER, PB_USB, PB_UNKNOWN };                  /* source d'allumage vue par le circuit d'alimentation (axppoweron_type) */
 typedef struct {
-    int pct, mv, ma, plugged;                           /* pct < 0 : inconnu ; ma : valeur absolue */
+    int pct, raw, mv, ma, plugged;                      /* pct < 0: unknown; raw: the kernel's own percentage; ma: absolute value, unreliable */
     int screen, bl, play, wifi, bt, cpu;                /* play : 0 arret, 1 pause, 2 lecture ; cpu : % */
     const char *status, *out, *fmt;
 } pl_sample_t;

@@ -217,6 +217,7 @@ static void bt_sheet_act(int id);
 static void m5_enter(lv_obj_t *scr);
 static void m5_tick(void);
 static void sb_clock_refresh(void);
+static void sv_bar_refresh(void);
 static void wf_sheet_act(int id);
 static void model_show(void);
 static void go(lv_obj_t *scr);
@@ -4932,6 +4933,7 @@ static void sb_clock_refresh(void)
     char b[16];
     if (clk_valid()) clk_fmt(b, sizeof b); else b[0] = 0;
     set_txt(sb_clk, b);
+    sv_bar_refresh();
     const wstat_t *w = net_wifi();
     if (w->state == WF_ON || w->state == WF_CONN) lv_obj_clear_flag(sb_wf, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(sb_wf, LV_OBJ_FLAG_HIDDEN);
     theme_text(sb_wf, w->state == WF_ON ? T_TX2 : T_ACC);
@@ -6129,6 +6131,7 @@ void ui_battery(const bat_t *b)
     snprintf(t, sizeof t, "%d %%", b->cap);
     set_txt(sb_pct, t); theme_text(sb_pct, role);
     set_txt(sb_ico, bat_sym(b)); theme_text(sb_ico, role);
+    sv_bar_refresh();
     if (lv_screen_active() == scr_set) settings_refresh();
 }
 static void toast_hide_cb(lv_timer_t *t) { (void)t; lv_obj_add_flag(toast_lbl, LV_OBJ_FLAG_HIDDEN); lv_timer_pause(toast_tmr); }

@@ -15,7 +15,7 @@ static saver_cfg_t sv_cfg = {SV_OFF, 5, ""};
 static const int SV_MIN_STEPS[] = {1, 2, 5, 10, 30, 60};
 static const char *const SV_MODE_NAME[SV_N] = {N_("Désactivé"), N_("Pochette"), N_("Images")};
 
-static lv_obj_t *scr_sv, *sv_box, *sv_hint, *sv_img, *sv_ph, *sv_phic, *sv_phname, *sv_title, *sv_sub, *sv_prev;
+static lv_obj_t *scr_sv, *sv_box, *sv_bar, *sv_clk, *sv_pct, *sv_bat, *sv_hint, *sv_img, *sv_ph, *sv_phic, *sv_phname, *sv_title, *sv_sub, *sv_prev;
 static lv_image_dsc_t sv_dsc;
 static uint16_t *sv_px;                 /* alloue a la premiere utilisation, puis garde */
 static int sv_on;                       /* 0 arrete, 1 attend sa premiere image (l'ecran d'avant reste), 2 affiche */
@@ -74,9 +74,28 @@ static void sv_set_img(int h)
     lv_image_set_src(sv_img, &sv_dsc);
     lv_obj_invalidate(sv_img);
 }
+/* clock and battery, same places as in the status bar. Fixed colours on a dark veil: readable on any picture and with any theme */
+static void sv_bar_refresh(void)
+{
+    static int shown = -1;
+    char b[16] = "";
+    if (!sv_bar) return;
+    if (clk_valid()) clk_fmt(b, sizeof b);
+    set_txt(sv_clk, b);
+    if (!g_bat.valid) return;
+    snprintf(b, sizeof b, "%d %%", g_bat.cap);
+    set_txt(sv_pct, b);
+    set_txt(sv_bat, bat_sym(&g_bat));
+    int c = g_bat.usb_online || g_bat.ac_online ? 0x7CD992 : g_bat.cap <= 15 ? 0xFF7A70 : 0xF2F2F2;
+    if (c == shown) return;
+    shown = c;
+    lv_obj_set_style_text_color(sv_pct, lv_color_hex((uint32_t)c), 0);
+    lv_obj_set_style_text_color(sv_bat, lv_color_hex((uint32_t)c), 0);
+}
 static void sv_show(void)
 {
     if (sv_on == 2) return;
+    sv_bar_refresh();
     sv_on = 2;
     sheet_close();
     toast_hide_cb(NULL);
@@ -239,6 +258,7 @@ void ui_saver_arm(void)
 /* Power rallume l'ecran : 1 si l'ecran de verrouillage est en place, 0 : rien a montrer, ecran d'avant */
 int ui_saver_lock(void)
 {
+    sv_bar_refresh();                              /* before the backlight: never an old time */
     if (sv_on == 2 && lv_screen_active() != scr_sv) { ui_saver_stop(); return 0; }
     if (!sv_on && !ui_saver_start()) return 0;
     if (sv_on == 1) {                              /* image pas encore lue : la precedente, sinon fond uni */
@@ -288,6 +308,13 @@ static void build_saver(void)
     lv_obj_set_pos(sv_img, 0, 0);
     sv_title = lbl(sv_box, f20, T_TX, 16, 392, SW - 32, CENTER);
     sv_sub = lbl(sv_box, f16, T_TX2, 16, 424, SW - 32, CENTER);
+    sv_bar = obj(scr_sv, 0, 0, SW, SB_H);          /* not in sv_box: it stays in place while the picture follows the finger */
+    lv_obj_set_style_bg_color(sv_bar, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(sv_bar, LV_OPA_50, 0);
+    sv_clk = lbl(sv_bar, f13, T_TX, 10, 5, 70, LEFT);
+    sv_pct = lbl(sv_bar, f13, T_TX, SW - 92, 5, 66, RIGHT);
+    sv_bat = ico(sv_bar, LV_SYMBOL_BATTERY_FULL, S14, T_TX, SW - 26, 4, 22, 20);
+    lv_obj_set_style_text_color(sv_clk, lv_color_hex(0xF2F2F2), 0);
     sv_hint = fbox(scr_sv, 30, 446, SW - 60, 28, F_SFHI, 14);
     ico(sv_hint, LV_SYMBOL_UP, S14, T_TX, 8, 0, 24, 28);
     lbt(sv_hint, f13, T_TX, 32, 5, SW - 60 - 64, CENTER, tr("Glisser vers le haut pour ouvrir"));

@@ -4,6 +4,14 @@ M.U.S.E. has its own version number and a sequential build number. Builds 001 to
 
 "Run on the device" means the build was flashed and used on one HiBy R3 Gen 1 (Bar). It does not mean every function was tested.
 
+## 0.2.0, build 007 (2026-12-15)
+
+*Not tested on the device yet.*
+
+- **Battery level** worked out from the voltage. The kernel's percentage was far too high on the test unit, whose battery was replaced: 48 % shown with about 10 % left. The table comes from one logged charge and discharge of that unit; below 3.63 V it is an estimate. The level no longer jumps when the player restarts.
+- **Clock and battery on the screensaver**, at the same places as in the status bar, on both covers and pictures.
+- Power log: the kernel's own percentage is kept next to ours. The current, power and mAh figures are gone from the milestones: the driver reports one frozen value for hours. `battery.csv` has new columns, the previous file is kept as `battery.csv.1`.
+
 ## 0.1.0, build 006 (2026-12-15)
 
 *Earlier images of this build (`349ab80`, `bd358e8`) were run on the device. The latest one, with the lock screen, is not tested yet.*

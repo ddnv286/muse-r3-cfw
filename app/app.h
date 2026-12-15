@@ -7,6 +7,7 @@
 
 #define DATA_DIR  "/data/hibyui"        /* index, pochettes, reglages : seul endroit d'ecriture (avec /tmp) */
 #define INDEX_FILE DATA_DIR "/index.bin"
+#define BAT_FILE   DATA_DIR "/battery.pct"
 #define COVER_DIR  DATA_DIR "/cov"
 #define THUMB_DIR  DATA_DIR "/th"
 #define TH_PX      52                    /* miniature de liste : 52x52 RGB565 (5,4 Ko), reduite a 40 a l'affichage si besoin */
@@ -16,8 +17,8 @@
  * dont le code est issu. Les chemins (/data/hibyui, /usr/bin/hibyui) et l'etiquette « #TIERCE: » des playlists gardent
  * leur nom : les changer perdrait les reglages et les playlists existantes. */
 #define HIBYUI_NAME    "M.U.S.E."
-#define HIBYUI_VERSION "0.1.0"
-#define HIBYUI_BUILD_NO "006"
+#define HIBYUI_VERSION "0.2.0"
+#define HIBYUI_BUILD_NO "007"
 #define HIBYUI_UPSTREAM "Tierce CF 3.9.0"
 #define COVER_PX   248                   /* pochette en cache : 248x248 RGB565 (123 Ko) */
 
@@ -237,7 +238,8 @@ void audio_drain_events(void);
 
 /* ===================================================================== systeme */
 typedef struct {
-    int valid, cap, mv, ma;              /* % , mV (jauge), mA (axp, signe non fiable) */
+    int valid, cap, mv, ma;              /* cap: % from batgauge.c; ma: frozen most of the time, do not use it */
+    int raw;                             /* % from the kernel, wrong with a replaced battery; for the log only */
     int usb_online, ac_online;
     char status[24];                     /* texte du pilote (Charging/Discharging/...) */
     char usb_state[16];                  /* android_usb : DISCONNECTED/CONNECTED/CONFIGURED */

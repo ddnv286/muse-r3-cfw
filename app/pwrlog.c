@@ -18,7 +18,7 @@ typedef struct {
     long t0;                          /* heure de debut */
     int pct, mv;
     double on, play, screen, sleep, off;      /* secondes : allume (veille exclue), lecture, ecran, veille, eteint */
-    double mas, mws;                  /* mA.s et mW.s mesures (allume) */
+    int raw;                          /* kernel percentage at the start */
     int offs, lost, sleeps, hiby, plugs;      /* extinctions ou redemarrages, dont sans adieu ; veilles ; passages par HiBy ; branchements brefs */
 } leg_t;
 static struct {
@@ -33,7 +33,6 @@ static char f_state[200], f_ev[200], f_csv[200], d_diag[200], f_blog[200];
 static char csv[4096], ev[8192];      /* en attente : carte absente ou pretee au PC */
 static int ncsv, opened;
 static double last_m, last_row, tick_m;
-static double w_mas, w_s;             /* courant moyen depuis la derniere ligne */
 static pl_sample_t cur;
 
 /* ---------------------------------------------------------------- fichiers */
@@ -60,7 +59,13 @@ static void put(const char *path, char *buf, const char *head)
 {
     struct stat st;
     if (!buf[0] || !diag_ok()) return;
-    if (!stat(path, &st) && st.st_size > MAX_B) { char o[210]; snprintf(o, sizeof o, "%s.1", path); rename(path, o); }
+    int old = 0;                      /* columns of an earlier version: start a new file */
+    if (head) {
+        char l[300];
+        FILE *h = fopen(path, "re");
+        if (h) { old = fgets(l, sizeof l, h) && strcmp(l, head); fclose(h); }
+    }
+    if (!stat(path, &st) && (st.st_size > MAX_B || old)) { char o[210]; snprintf(o, sizeof o, "%s.1", path); rename(path, o); }
     int fresh = stat(path, &st) != 0 || st.st_size == 0;
     FILE *f = fopen(path, "ae");
     if (!f) return;
@@ -70,17 +75,17 @@ static void put(const char *path, char *buf, const char *head)
     fsync(fileno(f));
     if (!fclose(f) && !bad) buf[0] = 0;
 }
-#define CSV_HEAD "time,epoch,pct,mv,ma,mw,status,plugged,screen,brightness,audio,format,output,wifi,bt,cpu_pct\n"
+#define CSV_HEAD "time,epoch,pct,kernel_pct,mv,ma,status,plugged,screen,brightness,audio,format,output,wifi,bt,cpu_pct\n"
 static void save(void)
 {
     char tmp[210];
     snprintf(tmp, sizeof tmp, "%s.tmp", f_state);
     FILE *f = fopen(tmp, "we");
     if (!f) return;
-    fprintf(f, "PWR1\nboot=%s\nreason=%s\nfrom=%s\nnow=%ld %d %d %d %d %d\nplug=%ld %d\nblog=%ld\n", P.boot_id, P.reason, P.from, P.alive, P.pct, P.mv, P.next, P.cyc, P.plugged, P.plug_t, P.plug_pct, P.blog);
+    fprintf(f, "PWR2\nboot=%s\nreason=%s\nfrom=%s\nnow=%ld %d %d %d %d %d\nplug=%ld %d\nblog=%ld\n", P.boot_id, P.reason, P.from, P.alive, P.pct, P.mv, P.next, P.cyc, P.plugged, P.plug_t, P.plug_pct, P.blog);
     const leg_t *l[2] = {&P.tot, &P.leg};
     for (int i = 0; i < 2; i++)
-        fprintf(f, "leg%d=%ld %d %d %.0f %.0f %.0f %.0f %.0f %.0f %.0f %d %d %d %d %d\n", i, l[i]->t0, l[i]->pct, l[i]->mv, l[i]->on, l[i]->play, l[i]->screen, l[i]->sleep, l[i]->off, l[i]->mas, l[i]->mws, l[i]->offs, l[i]->lost, l[i]->sleeps, l[i]->hiby, l[i]->plugs);
+        fprintf(f, "leg%d=%ld %d %d %.0f %.0f %.0f %.0f %.0f %d %d %d %d %d %d\n", i, l[i]->t0, l[i]->pct, l[i]->mv, l[i]->on, l[i]->play, l[i]->screen, l[i]->sleep, l[i]->off, l[i]->raw, l[i]->offs, l[i]->lost, l[i]->sleeps, l[i]->hiby, l[i]->plugs);
     int bad = fflush(f) != 0;
     fsync(fileno(f));
     if (fclose(f) || bad || rename(tmp, f_state)) unlink(tmp);
@@ -91,7 +96,7 @@ static int load(void)
     FILE *f = fopen(f_state, "re");
     char l[400];
     if (!f) return -1;
-    if (!fgets(l, sizeof l, f) || strcmp(l, "PWR1\n")) { fclose(f); return -1; }
+    if (!fgets(l, sizeof l, f) || strcmp(l, "PWR2\n")) { fclose(f); return -1; }
     while (fgets(l, sizeof l, f)) {
         l[strcspn(l, "\n")] = 0;
         char *v = strchr(l, '=');
@@ -105,7 +110,7 @@ static int load(void)
         else if (!strcmp(l, "blog")) P.blog = atol(v);
         else if (!strcmp(l, "leg0") || !strcmp(l, "leg1")) {
             leg_t *g = l[3] == '0' ? &P.tot : &P.leg;
-            if (sscanf(v, "%ld %d %d %lf %lf %lf %lf %lf %lf %lf %d %d %d %d %d", &g->t0, &g->pct, &g->mv, &g->on, &g->play, &g->screen, &g->sleep, &g->off, &g->mas, &g->mws, &g->offs, &g->lost, &g->sleeps, &g->hiby, &g->plugs) != 15) P.cyc = 0;
+            if (sscanf(v, "%ld %d %d %lf %lf %lf %lf %lf %d %d %d %d %d %d", &g->t0, &g->pct, &g->mv, &g->on, &g->play, &g->screen, &g->sleep, &g->off, &g->raw, &g->offs, &g->lost, &g->sleeps, &g->hiby, &g->plugs) != 14) P.cyc = 0;
         }
     }
     fclose(f);
@@ -129,11 +134,9 @@ static void flush_all(void) { put(f_csv, csv, CSV_HEAD); put(f_ev, ev, NULL); nc
 static void row(time_t now)
 {
     char b[300];
-    int ma = w_s > 0 ? (int)(w_mas / w_s + 0.5) : cur.ma;
-    snprintf(b, sizeof b, "%s,%ld,%d,%d,%d,%d,%s,%d,%d,%d,%s,%s,%s,%d,%d,%d\n", stamp(now), (long)now, cur.pct, cur.mv, ma, (int)((long)ma * cur.mv / 1000),
+    snprintf(b, sizeof b, "%s,%ld,%d,%d,%d,%d,%s,%d,%d,%d,%s,%s,%s,%d,%d,%d\n", stamp(now), (long)now, cur.pct, cur.raw, cur.mv, cur.ma,
              cur.status ? cur.status : "", cur.plugged, cur.screen, cur.screen ? cur.bl : 0, cur.play == 2 ? "play" : cur.play ? "pause" : "stop",
              cur.play == 2 && cur.fmt ? cur.fmt : "", cur.out ? cur.out : "", cur.wifi, cur.bt, cur.cpu);
-    w_mas = w_s = 0;
     if (strlen(csv) + strlen(b) < sizeof csv) strcat(csv, b);
     ncsv++;
 }
@@ -142,8 +145,6 @@ static void add(leg_t *g, double dt)
     g->on += dt;
     if (cur.play == 2) g->play += dt;
     if (cur.screen) g->screen += dt;
-    g->mas += dt * cur.ma;
-    g->mws += dt * cur.ma * cur.mv / 1000.0;
 }
 /* le temps ecoule depuis le dernier appel est compte avec l'ancien etat */
 static void account(double mono)
@@ -151,7 +152,6 @@ static void account(double mono)
     double dt = mono - last_m;
     last_m = mono;
     if (dt <= 0 || dt > 300) return;
-    w_mas += dt * cur.ma; w_s += dt;
     if (P.cyc && !P.plugged) { add(&P.tot, dt); add(&P.leg, dt); }
 }
 static void gauge_check(time_t now, int pct0, int mv0)
@@ -165,7 +165,7 @@ static void take(const pl_sample_t *s)
     cur = *s;
     if (cur.pct < 0 || cur.mv < 2000) { cur.pct = pct; cur.mv = mv; }     /* lecture ratee : on garde la precedente */
 }
-static void leg_start(leg_t *g, time_t now) { memset(g, 0, sizeof *g); g->t0 = (long)now; g->pct = cur.pct; g->mv = cur.mv; }
+static void leg_start(leg_t *g, time_t now) { memset(g, 0, sizeof *g); g->t0 = (long)now; g->pct = cur.pct; g->raw = cur.raw; g->mv = cur.mv; }
 static void cycle_start(time_t now, const char *why)
 {
     leg_start(&P.tot, now); leg_start(&P.leg, now);
@@ -177,9 +177,9 @@ static void leg_text(char *b, size_t n, const leg_t *g, time_t now)
 {
     int d = g->pct - cur.pct;
     double h = g->on / 3600;
-    snprintf(b, n, "from=%d%% to=%d%% mv=%d>%d elapsed=%s on=%s playing=%s screen=%s sleep=%s off=%s continuous=%s power_cycles=%d unclean=%d sleeps=%d hiby_sessions=%d short_plugs=%d drain_per_on_hour=%.1f%% avg_ma=%.0f avg_mw=%.0f used_mah=%.0f",
-             g->pct, cur.pct, g->mv, cur.mv, dur((double)((long)now - g->t0)), dur(g->on), dur(g->play), dur(g->screen), dur(g->sleep), dur(g->off),
-             g->offs ? "no" : "yes", g->offs, g->lost, g->sleeps, g->hiby, g->plugs, h > 0.01 ? d / h : 0.0, g->on > 0 ? g->mas / g->on : 0.0, g->on > 0 ? g->mws / g->on : 0.0, g->mas / 3600);
+    snprintf(b, n, "from=%d%% to=%d%% kernel=%d%%>%d%% mv=%d>%d elapsed=%s on=%s playing=%s screen=%s sleep=%s off=%s continuous=%s power_cycles=%d unclean=%d sleeps=%d hiby_sessions=%d short_plugs=%d drain_per_on_hour=%.1f%%",
+             g->pct, cur.pct, g->raw, cur.raw, g->mv, cur.mv, dur((double)((long)now - g->t0)), dur(g->on), dur(g->play), dur(g->screen), dur(g->sleep), dur(g->off),
+             g->offs ? "no" : "yes", g->offs, g->lost, g->sleeps, g->hiby, g->plugs, h > 0.01 ? d / h : 0.0);
 }
 /* jauge manifestement fausse (constate sur un R3 a batterie remplacee : 0 % au demarrage) : pas de palier sur cette lecture */
 static int gauge_bad(void) { return cur.pct <= 3 && cur.mv > 3600; }
@@ -236,7 +236,7 @@ void pwrlog_open(const pl_open_t *o, time_t now, double mono, const pl_sample_t 
     snprintf(f_ev, sizeof f_ev, "%s/power-events.log", o->diag_dir);
     snprintf(f_csv, sizeof f_csv, "%s/battery.csv", o->diag_dir);
     snprintf(f_blog, sizeof f_blog, "%s", o->boot_log ? o->boot_log : "");
-    csv[0] = ev[0] = 0; ncsv = 0; w_mas = w_s = 0;
+    csv[0] = ev[0] = 0; ncsv = 0;
     memset(&cur, 0, sizeof cur);
     int known = !load();
     cur.pct = P.pct; cur.mv = P.mv;

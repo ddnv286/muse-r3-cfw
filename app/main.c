@@ -15,6 +15,7 @@
 #include "ui.h"
 #include "hang.h"
 #include "pwrlog.h"
+#include "batgauge.h"
 #include "version.h"
 #include "jmdl.h"
 #include "dsp.h"
@@ -319,9 +320,38 @@ static int user_cap_set;
 static void activity(void);
 static void screen_set(int on);
 
+static double boottime(void)         /* like mono(), sleep included */
+{
+    struct timespec t;
+    clock_gettime(CLOCK_BOOTTIME, &t);
+    return t.tv_sec + t.tv_nsec * 1e-9;
+}
 static void bat_refresh(void)
 {
+    static int saved = -2;               /* level in BAT_FILE, -1: none; -2: not read yet */
+    if (saved == -2) {
+        FILE *f = fopen(BAT_FILE, "re");
+        if (!f || fscanf(f, "%d", &saved) != 1) saved = -1;
+        if (f) fclose(f);
+        batgauge_init(saved);
+    }
     sys_battery(&bat);
+    bat.raw = bat.cap;
+    int cable = bat.usb_online || bat.ac_online;
+    int st = !strcmp(bat.status, "Full") ? BG_FULL : !strcmp(bat.status, "Charging") ? BG_CHARGING : cable ? BG_HOLD : BG_DISCHARGING;
+    int p = batgauge_update(boottime(), bat.mv, st, screen_on);
+    if (p >= 0) {
+        bat.cap = p;
+        bat.valid = 1;
+        if (p != saved) {                /* at most a hundred small writes per charge */
+            FILE *f = fopen(BAT_FILE ".tmp", "we");
+            if (f) {
+                int bad = fprintf(f, "%d\n", p) < 0;
+                bad |= fclose(f) != 0;
+                if (!bad && !rename(BAT_FILE ".tmp", BAT_FILE)) saved = p;
+            }
+        }
+    }
     ui_battery(&bat);
 }
 
@@ -345,19 +375,13 @@ static const pl_sample_t *pl_now(void)
     const char *e = strrchr(s.path, '.');
     if (s.radio) snprintf(fmt, sizeof fmt, "radio");
     else snprintf(fmt, sizeof fmt, "%.5s-%u-%d", e && !strpbrk(e, "/,\"") ? e + 1 : "?", s.rate, s.bits);
-    p = (pl_sample_t){.pct = bat.valid ? bat.cap : -1, .mv = bat.mv, .ma = bat.ma < 0 ? -bat.ma : bat.ma, .plugged = bat.usb_online || bat.ac_online,
+    p = (pl_sample_t){.pct = bat.valid ? bat.cap : -1, .raw = bat.raw, .mv = bat.mv, .ma = bat.ma < 0 ? -bat.ma : bat.ma, .plugged = bat.usb_online || bat.ac_online,
                       .screen = screen_on, .bl = opt_bl, .play = s.state == AS_PLAYING ? 2 : s.state == AS_PAUSED ? 1 : 0,
                       .wifi = net_wifi()->state != WF_OFF, .bt = bt_status()->state == BTS_ON, .cpu = cpu, .status = bat.status, .fmt = fmt,
                       .out = s.bt ? "bluetooth" : s.outm == AOUT_LINE ? "line" : s.outm == AOUT_COAX ? "coax" : "phones"};
     return &p;
 }
 static void pl_note(void) { pwrlog_state(mono(), pl_now()); }
-static double boottime(void)         /* comme mono(), veille comprise */
-{
-    struct timespec t;
-    clock_gettime(CLOCK_BOOTTIME, &t);
-    return t.tv_sec + t.tv_nsec * 1e-9;
-}
 static void pl_start(int relang)
 {
     char id[48] = "?";
@@ -1415,7 +1439,7 @@ int main(int argc, char **argv)
               screen_on ? "on" : "off");
             L("affichage : %u pans depuis le lancement", n_present);
             sys_battery(&bat);
-            L("batterie : %d%% %d mV axp=%d mA etat=%s usb=%d ac=%d usb_state=%s", bat.cap, bat.mv, bat.ma, bat.status, bat.usb_online, bat.ac_online, bat.usb_state);
+            L("batterie : %d%% (noyau %d%%) %d mV axp=%d mA etat=%s usb=%d ac=%d usb_state=%s", bat.cap, bat.raw, bat.mv, bat.ma, bat.status, bat.usb_online, bat.ac_online, bat.usb_state);
             tk0 = tk1; sb0 = sb1; st0 = st1; t_stat = now;
             ui_scan_tick();
         }

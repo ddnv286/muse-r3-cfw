@@ -15,7 +15,7 @@ M.U.S.E. is based on [Tierce CF](https://github.com/kjostuff/tierce-cf) and the 
 
 | | |
 |---|---|
-| Version | 0.1.0, build 006 |
+| Version | 0.2.0, build 007 |
 | Upstream base | Tierce CF 3.9.0 |
 | Stock base | HiBy 3.7 (Bar) |
 | Status | experimental; see the [changelog](CHANGELOG.md) for what was tested on the device |
@@ -61,7 +61,7 @@ Firmware images are not published here until source, dependency and redistributi
 - Wi-Fi and Bluetooth setup on the device, automatic headset reconnection
 - Headset buttons: wired remote (centre button) and Bluetooth play, pause, next, previous
 - 23 themes (one is M.U.S.E.'s own) plus your own custom themes
-- **Screensaver**: cover, title and artist of the current track, or your own pictures
+- **Screensaver** with clock and battery: cover, title and artist of the current track, or your own pictures
 - **8 languages**: English, Français, Deutsch, Español, Italiano, Nederlands, 中文, 日本語, with matching keyboards
 - Firmware update from the menu, with checks before anything is written
 
@@ -91,7 +91,7 @@ Please read these before flashing.
 - Not verified yet: Bluetooth with a car, headset reconnection after deep sleep, DLNA with a real server, native DSD with real-world files (test signals only).
 - Boot fallbacks: see [recovery and safety](docs/recovery-and-safety.md) for what was checked on a real device.
 - DSD512 shows a slight noise at high volume.
-- Battery life has not been measured against the stock firmware. The battery percentage is the raw value of the device.
+- Battery life has not been measured against the stock firmware. The battery percentage is an estimate from the voltage, tuned on a single unit with a replaced battery; the original HiBy interface still shows its own value.
 - Line out and coaxial play at full level: **never** use line out with headphones.
 - Most source comments and development scripts are in French.
 

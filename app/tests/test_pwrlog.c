@@ -11,7 +11,7 @@ static int fails;
 #define CHECK(c, m) do { if (!(c)) { fails++; printf("ECHEC l.%d : %s\n", __LINE__, m); } } while (0)
 static time_t now = 1797300000;
 static double up;                                  /* horloge monotone : repart a zero au demarrage */
-static pl_sample_t s = {.pct = 100, .mv = 4180, .ma = 100, .status = "Discharging", .out = "phones", .fmt = "flac-44100-16", .bl = 128};
+static pl_sample_t s = {.pct = 100, .raw = 90, .mv = 4180, .ma = 100, .status = "Discharging", .out = "phones", .fmt = "flac-44100-16", .bl = 128};
 static char text[200000];
 static const char *rd(const char *f)
 {
@@ -48,6 +48,7 @@ int main(void)
 {
     if (system("rm -rf " D " && mkdir -p " D "/diag")) return 1;
     blog("5.9 player: UI HiBy d'origine (ancien)\n");
+    { FILE *f = fopen(D "/diag/battery.csv", "w"); fputs("time,epoch,pct,mv,ma,mw\nold\n", f); fclose(f); }     /* file of an earlier version */
     /* premier lancement, branche et plein, puis debranche */
     s.plugged = 1; s.status = "Full"; boot("a", PB_OTHER, 0);
     CHECK(line_has(last("POWER_ON"), "by=unknown") && line_has(last("POWER_ON"), "hiby_sessions=0"), "premier lancement");
@@ -59,7 +60,7 @@ int main(void)
     const char *l = last("level=75% leg");
     CHECK(*l && line_has(l, "continuous=yes") && line_has(l, "power_cycles=0"), "palier 75 continu");
     CHECK(line_has(l, "from=100% to=75%") && line_has(l, "playing=2:00:00") && line_has(l, "screen=1:00:00") && line_has(l, "drain_per_on_hour=12."), "palier 75 : durees");
-    CHECK(line_has(l, "avg_ma=100 ") && line_has(l, "used_mah=20"), "courant moyen");
+    CHECK(line_has(l, "kernel=90%>90%"), "kernel percentage");
     /* 75 -> 50 : arret par le menu, rallumage au bouton 1 h apres, redemarrage, puis veille */
     use(1800, 70); off("user_power_off", "power_menu", 3600);
     CHECK(line_has(last("POWER_OFF"), "reason=user_power_off from=power_menu"), "arret par le menu");
@@ -103,6 +104,7 @@ int main(void)
     CHECK(line_has(last("APP_RESTART"), "by=crash"), "plantage de l'application");
     /* mesures : une par minute */
     int rows = count(rd(D "/diag/battery.csv"), "\n"), head = count(text, "time,epoch");
+    CHECK(strstr(rd(D "/diag/battery.csv.1"), "old") != NULL && !strstr(rd(D "/diag/battery.csv"), "old"), "older columns set aside");
     CHECK(head == 1 && rows >= 285 && rows <= 310, "battery.csv");
     /* horloge remise a l'heure en cours de decharge : les durees ne bougent pas */
     s.pct = 77; s.mv = 3990; s.plugged = 1; use(900, 80); s.plugged = 0; use(30, 80); use(600, 78);
