@@ -22,7 +22,7 @@ FF      = ../deps/ffmpeg
 # bibliotheques : ../scripts/get_deps.sh
 TLS     = ../deps/mbedtls
 CABUNDLE ?= /etc/ssl/certs/ca-certificates.crt
-APPOBJ  = $(addprefix $(OUT)/,main.o ui.o theme.o themeuser.o lib.o cover.o audio.o sys.o dsp.o ffdec.o net.o bt.o btbus.o btcaps.o btlow.o jpg.o tjpgd.o fwupd.o web.o stream.o radio.o json.o browse.o netfile.o netcache.o jamendo.o jmdl.o dlna.o dac.o subsonic.o reach.o i18n.o wg.o wgapp.o tagutil.o lyrics.o volscale.o mp3idx.o hang.o pwrlog.o picfit.o)
+APPOBJ  = $(addprefix $(OUT)/,main.o ui.o theme.o themeuser.o lib.o cover.o audio.o sys.o dsp.o ffdec.o net.o bt.o btbus.o btcaps.o btlow.o jpg.o tjpgd.o fwupd.o web.o stream.o radio.o json.o browse.o netfile.o netcache.o jamendo.o jmdl.o dlna.o dac.o subsonic.o reach.o i18n.o wg.o wgapp.o tagutil.o lyrics.o volscale.o mp3idx.o hang.o pwrlog.o picfit.o pngrow.o)
 include wg.mk
 .DEFAULT_GOAL := all
 
@@ -48,7 +48,7 @@ $(OUT)/ca_der.h: tools/gen_ca.py $(CABUNDLE)
 	python3 -I tools/gen_ca.py $(CABUNDLE) $@
 $(OUT)/web.o: $(OUT)/ca_der.h
 
-$(OUT)/%.o: %.c app.h ui.h theme.h themes.h themeuser.h lv_conf.h dsp.h ffdec.h net.h bt.h btbus.h btcaps.h btlow.h jpg.h fwupd.h web.h stream.h radio.h json.h browse.h netfile.h netcache.h jamendo.h jmdl.h dlna.h dac.h subsonic.h reach.h i18n.h wgapp.h tagutil.h lyrics.h volscale.h mp3idx.h hang.h pwrlog.h picfit.h ui_saver.inc
+$(OUT)/%.o: %.c app.h ui.h theme.h themes.h themeuser.h lv_conf.h dsp.h ffdec.h net.h bt.h btbus.h btcaps.h btlow.h jpg.h fwupd.h web.h stream.h radio.h json.h browse.h netfile.h netcache.h jamendo.h jmdl.h dlna.h dac.h subsonic.h reach.h i18n.h wgapp.h tagutil.h lyrics.h volscale.h mp3idx.h hang.h pwrlog.h picfit.h pngrow.h ui_saver.inc
 	@mkdir -p $(OUT)
 	$(CC) $(CFLAGS) -Wextra -Wno-unused-parameter -c $< -o $@
 
@@ -74,6 +74,8 @@ test-host:
 	    tests/test_pwrlog.c pwrlog.c -o $(OUT)/host/test_pwrlog && $(OUT)/host/test_pwrlog
 	gcc -std=gnu11 -O1 -g -Wall -Wextra -fsanitize=address,undefined -I. \
 	    tests/test_picfit.c picfit.c -o $(OUT)/host/test_picfit && $(OUT)/host/test_picfit
+	gcc -std=gnu11 -O1 -g -Wall -Wextra -Wno-unused-function -Wno-unused-parameter -fsanitize=address,undefined -I. \
+	    tests/test_png.c pngrow.c -lm -o $(OUT)/host/test_png && $(OUT)/host/test_png
 	gcc -std=gnu11 -O1 -g -w -pthread -fsanitize=address,undefined -I. -I$(TA)/include -I$(FF)/include \
 	    tests/test_seek.c volscale.c -lm -o $(OUT)/host/test_seek && $(OUT)/host/test_seek
 

@@ -11,6 +11,7 @@ M.U.S.E. has its own version number and a sequential build number. Builds 001 to
 - New identity: M.U.S.E. name, boot logo and About line, with the Tierce CF base shown below it
 - M.U.S.E. theme: Obsidian background, silver buttons, champagne gold highlights. It is listed first; the selected theme does not change
 - Screensaver (off by default): the cover, title and artist of the current track, or pictures from the `screensavers` folder on the SD card. Settings → Display
+- Large PNG pictures and covers (up to 40 megapixels) are read row by row in about 3 MB of memory; before, they were skipped
 - Seek bar: the position no longer jumps back to the old time after a tap, and the current file is no longer reopened for a local seek. Online streams and Bluetooth output still restart the track at the new position
 - Separate version, build number and upstream base; the build script writes `build-manifest.txt`
 - Network requests identify themselves as `MUSE-R3` (`muse` for Navidrome / Subsonic)

@@ -5,6 +5,7 @@
 #include "ffdec.h"
 #include "jpg.h"
 #include "picfit.h"
+#include "pngrow.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -200,15 +201,21 @@ static int g_skip;   /* dernier decodage abandonne faute de memoire : ne pas mem
 static uint8_t *to_rgb(const uint8_t *img, size_t len, int min_side, int *pw, int *ph)
 {
     int w, h, n;
-    /* JPEG baseline : reduit pendant le decodage (memoire ~ taille de la vignette) ; le reste : stb, image entiere */
-    uint8_t *rgb = jpg_decode_scaled(img, len, min_side, &w, &h);
+    /* JPEG et PNG : reduits pendant le decodage (memoire ~ taille du resultat) ; le reste (PNG entrelace...) : stb, image entiere */
+    int png = len > 8 && img[0] == 137 && img[1] == 'P';
+    uint8_t *rgb;
+    if (png) {
+        mem_t mm;
+        sys_mem(&mm);
+        rgb = png_decode_scaled(img, len, min_side, mm.avail > 6144 ? (size_t)(mm.avail - 6144) * 1024 : 0, &w, &h);
+    } else rgb = jpg_decode_scaled(img, len, min_side, &w, &h);
     if (!rgb) {
         if (!stbi_info_from_memory(img, (int)len, &w, &h, &n)) return NULL;
         int prog = 0;
-        for (size_t i = 0; i + 1 < len && i < 65536; i++)
+        for (size_t i = 0; !png && i + 1 < len && i < 65536; i++)
             if (img[i] == 0xFF && img[i + 1] == 0xC2) { prog = 1; break; }
-        /* memoire transitoire de stb : ~4 o/px (baseline) ou ~9 o/px (progressif : coefficients en plus) */
-        long need_kb = (long)w * h * (prog ? 9 : 4) / 1024;
+        /* memoire transitoire de stb : ~4 o/px (baseline) ou ~9 o/px (progressif : coefficients en plus), ~7 o/px (PNG : donnees brutes en plus) */
+        long need_kb = (long)w * h * (prog ? 9 : png ? 7 : 4) / 1024;
         mem_t mm;
         sys_mem(&mm);
         if ((long)w * h > 12000000L || need_kb + 6144 > mm.avail) {
