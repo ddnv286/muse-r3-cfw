@@ -35,28 +35,41 @@ static int put_field(uint8_t *b, int o, int code, char type, const char *v)
     b[o++] = (uint8_t)code; b[o++] = 1; b[o++] = (uint8_t)type; b[o++] = 0;
     return put_str(b, o, v);
 }
-static int send_call(int fd, uint32_t serial, const char *dest, const char *path, const char *iface, const char *member, const char *arg)
+/* dest NULL: none (signal); sig: types of the body, NULL without a body */
+static int send_msg(int fd, int type, uint32_t serial, const char *dest, const char *path, const char *iface, const char *member, const char *sig, const uint8_t *body, int bl)
 {
-    uint8_t m[640], body[200];
-    if (strlen(path) > 100 || (arg && strlen(arg) > 150)) return -1;
-    int bl = arg ? put_str(body, 0, arg) : 0;
-    m[0] = 'l'; m[1] = MSG_CALL; m[2] = 0; m[3] = 1;
+    uint8_t m[900];
+    if (strlen(path) > 100 || bl > 300) return -1;
+    m[0] = 'l'; m[1] = (uint8_t)type; m[2] = 0; m[3] = 1;
     int o = put_u32(m, 4, (uint32_t)bl);
     o = put_u32(m, o, serial);
     int len_at = o;
     o += 4;
     int start = o;
     o = put_field(m, o, 1, 'o', path);
-    o = put_field(m, o, 6, 's', dest);
+    if (dest) o = put_field(m, o, 6, 's', dest);
     o = put_field(m, o, 2, 's', iface);
     o = put_field(m, o, 3, 's', member);
-    if (arg) { o = pad(m, o, 8); memcpy(m + o, "\x08\x01g\0\x01s\0", 7); o += 7; }
+    if (sig) {
+        int n = (int)strlen(sig);
+        o = pad(m, o, 8);
+        memcpy(m + o, "\x08\x01g\0", 4); o += 4;
+        m[o++] = (uint8_t)n;
+        memcpy(m + o, sig, (size_t)n + 1); o += n + 1;
+    }
     uint32_t al = (uint32_t)(o - start);
     memcpy(m + len_at, &al, 4);
     o = pad(m, o, 8);
-    memcpy(m + o, body, (size_t)bl);
+    if (bl) memcpy(m + o, body, (size_t)bl);
     o += bl;
     return send(fd, m, (size_t)o, MSG_NOSIGNAL) == o ? 0 : -1;
+}
+static int send_call(int fd, uint32_t serial, const char *dest, const char *path, const char *iface, const char *member, const char *arg)
+{
+    uint8_t body[200];
+    if (arg && strlen(arg) > 150) return -1;
+    int bl = arg ? put_str(body, 0, arg) : 0;
+    return send_msg(fd, MSG_CALL, serial, dest, path, iface, member, arg ? "s" : NULL, body, bl);
 }
 static int read_all(int fd, uint8_t *p, size_t n)                 /* p NULL: discard */
 {
@@ -84,11 +97,8 @@ static int recv_msg(int fd, uint8_t *body, int cap, int *len)
     *len = (int)n;
     return h[1];
 }
-/* call and wait for the answer: 0 answer, 1 error returned by the service, -1 bus unreachable */
-static int call(int fd, uint32_t serial, const char *dest, const char *path, const char *iface, const char *member, const char *arg,
-                uint8_t *body, int cap, int *len)
+static int answer(int fd, uint8_t *body, int cap, int *len)
 {
-    if (send_call(fd, serial, dest, path, iface, member, arg)) return -1;
     for (int k = 0; k < 16; k++) {
         int t = recv_msg(fd, body, cap, len);
         if (t < 0) return -1;
@@ -96,6 +106,13 @@ static int call(int fd, uint32_t serial, const char *dest, const char *path, con
         if (t == MSG_ERROR) return 1;
     }
     return -1;
+}
+/* call and wait for the answer: 0 answer, 1 error returned by the service, -1 bus unreachable */
+static int call(int fd, uint32_t serial, const char *dest, const char *path, const char *iface, const char *member, const char *arg,
+                uint8_t *body, int cap, int *len)
+{
+    if (send_call(fd, serial, dest, path, iface, member, arg)) return -1;
+    return answer(fd, body, cap, len);
 }
 static int bus_open(void)
 {
@@ -143,8 +160,8 @@ static const char *state_value(const uint8_t *b, int len)
     return NULL;
 }
 
-/* D-Bus path of a device on the default adapter; 0 ok */
-static int dev_path(int fd, const char *mac, char *path, size_t cap)
+/* D-Bus path of the default adapter; 0 ok */
+static int adapter_path(int fd, char *path, size_t cap)
 {
     uint8_t body[256];
     int len;
@@ -152,8 +169,17 @@ static int dev_path(int fd, const char *mac, char *path, size_t cap)
     if (call(fd, 2, "org.bluez", "/", "org.bluez.Manager", "DefaultAdapter", NULL, body, sizeof body, &len) || len < 5) return -1;
     memcpy(&n, body, 4);
     if (n > 60 || (int)n + 5 > len) return -1;
-    int o = snprintf(path, cap, "%.*s/dev_%s", (int)n, (const char *)body + 4, mac);
-    if (o < 0 || (size_t)o >= cap) return -1;
+    int o = snprintf(path, cap, "%.*s", (int)n, (const char *)body + 4);
+    return o < 0 || (size_t)o >= cap ? -1 : 0;
+}
+/* same for a device on it */
+static int dev_path(int fd, const char *mac, char *path, size_t cap)
+{
+    if (adapter_path(fd, path, cap)) return -1;
+    size_t l = strlen(path);
+    int o = snprintf(path + l, cap - l, "/dev_%s", mac);
+    if (o < 0 || (size_t)o >= cap - l) return -1;
+    o += (int)l;
     for (int i = o - (int)strlen(mac); i < o; i++) if (path[i] == ':') path[i] = '_';
     return 0;
 }
@@ -193,9 +219,47 @@ int btbus_volume(const char *mac, int up)
     return r;
 }
 
+/* ---- this player, declared to bluetoothd (Media.RegisterPlayer), as long as the connection wfd lives. Without a declared player,
+ * bluetoothd never asks the headset to tell its own volume. The answers are read by btfreq.c, bluetoothd does not pass them on. */
+#define PLAYER "/org/muse/player"
+static int pl_ok, pl_said, pl_missed;
+static const char *pl_word(int playing) { return playing ? "playing" : "paused"; }
+static int put_var(uint8_t *b, int o, const char *s) { memcpy(b + o, "\x01s\0", 3); return put_str(b, o + 3, s); }
+static int player_register(int fd, const char *adapter, int playing)
+{
+    uint8_t b[300];
+    int len, o = put_str(b, 0, PLAYER), at;
+    at = o = pad(b, o, 4);                            /* a{sv}: the state */
+    o = pad(b, o + 4, 8);
+    int start = o;
+    o = put_var(b, put_str(b, o, "Status"), pl_word(playing));
+    put_u32(b, at, (uint32_t)(o - start));
+    o = pad(b, put_u32(b, o, 0), 8);                  /* a{sv}: no track details */
+    if (send_msg(fd, MSG_CALL, 3, "org.bluez", adapter, "org.bluez.Media", "RegisterPlayer", "oa{sv}a{sv}", b, o)) return -1;
+    return answer(fd, b, sizeof b, &len);
+}
+static void player_start(void)
+{
+    char path[96];
+    if (wfd < 0 || pl_ok) return;
+    if (adapter_path(wfd, path, sizeof path) || player_register(wfd, path, pl_said)) return;      /* too early: tried again later */
+    pl_ok = pl_missed = 1;                            /* a change of stream may have been skipped while waiting for the answer */
+}
+int btbus_player(void) { return pl_ok; }
+/* the headset follows it: without it, a pause when an earbud is taken out could be lost */
+void btbus_player_state(int playing)
+{
+    if (playing == pl_said) return;
+    pl_said = playing;
+    if (wfd < 0 || !pl_ok) return;
+    uint8_t b[64];
+    int o = put_var(b, put_str(b, 0, "Status"), pl_word(playing));
+    send_msg(wfd, MSG_SIGNAL, 4, NULL, PLAYER, "org.bluez.MediaPlayer", "PropertyChanged", "sv", b, o);
+}
+
 void btbus_watch_start(void)
 {
-    if (wfd >= 0) return;
+    if (wfd >= 0) { player_start(); return; }
     int fd = bus_open();
     if (fd < 0) return;
     uint8_t body[128];
@@ -203,17 +267,20 @@ void btbus_watch_start(void)
     if (call(fd, 2, "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "AddMatch",
              "type='signal',interface='org.bluez.AudioSink',member='PropertyChanged'", body, sizeof body, &len)) { close(fd); return; }
     wfd = fd;
+    pl_ok = 0;
+    player_start();
 }
 int btbus_watch_fd(void) { return wfd; }
 int btbus_watch_poll(void)
 {
-    int changed = 0;
+    int changed = pl_missed;
+    pl_missed = 0;
     while (wfd >= 0) {
         struct pollfd p = {wfd, POLLIN, 0};
         if (poll(&p, 1, 0) <= 0) break;
         uint8_t body[256];
         int len, t = recv_msg(wfd, body, sizeof body, &len);
-        if (t < 0) { close(wfd); wfd = -1; break; }
+        if (t < 0) { close(wfd); wfd = -1; pl_ok = 0; break; }
         if (t == MSG_SIGNAL && state_value(body, len)) changed = 1;
     }
     return changed;

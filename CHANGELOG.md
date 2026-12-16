@@ -4,6 +4,14 @@ M.U.S.E. has its own version number and a sequential build number. Builds 001 to
 
 "Run on the device" means the build was flashed and used on one HiBy R3 Gen 1 (Bar). It does not mean every function was tested.
 
+## 0.2.0, build 014 (2026-12-16)
+
+*Built, host tests pass. Not run on the device yet.*
+
+- **Headset volume**: the message now gives the level reached, and says when it is at maximum or minimum, instead of only "+" or "−". This needs a headset that tells its volume (AVRCP 1.4 or later); with the others, the old message stays
+- For that, the player declares itself to `bluetoothd`, which then asks the headset for its volume, and tells the headset whether music is playing or paused. Nothing is modified in the system
+- Bluetooth log: volume told by the headset
+
 ## 0.2.0, build 013 (2026-12-16)
 
 *Built, host tests pass. Not run on the device yet.*

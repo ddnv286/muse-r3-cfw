@@ -121,6 +121,40 @@ int btfreq_parse(const uint8_t *p, size_t n, char *out, size_t cap)
     return 0;
 }
 
+/* ---- AVRCP: the headset tells its own volume ("volume changed" event, asked by bluetoothd). Answer (stable or changed), 0 to 127; -1: something else.
+ * HCI packet: 02, 4 bytes ACL, 4 bytes L2CAP, label, profile 110E, answer, 48 00, company 001958, command 31, 00, length 2, event 0D, volume */
+int btfreq_level(const uint8_t *p, size_t n)
+{
+    static const uint8_t k[] = {0x48, 0x00, 0x00, 0x19, 0x58, 0x31, 0x00, 0x00, 0x02, 0x0d};
+    if (n < 24 || p[0] != 2 || p[10] != 0x11 || p[11] != 0x0e || (p[12] != 0x0d && p[12] != 0x0f) || memcmp(p + 13, k, sizeof k)) return -1;
+    return p[23] & 0x7f;
+}
+static int level = -1, level_new;
+int btfreq_volume(void) { return level; }
+int btfreq_volume_new(void) { int r = level_new; level_new = 0; return r; }
+void btfreq_volume_forget(void) { level = -1; level_new = 0; }
+
+int btfreq_filter(int fd)
+{
+    /* only short packets, stream command 3 or 5 or a volume answer: the music itself is never copied here */
+    struct sock_filter f[] = {
+        BPF_STMT(BPF_LD | BPF_W | BPF_LEN, 0),
+        BPF_JUMP(BPF_JMP | BPF_JGT | BPF_K, 80, 10, 0),
+        BPF_STMT(BPF_LD | BPF_B | BPF_ABS, 9),
+        BPF_JUMP(BPF_JMP | BPF_JSET | BPF_K, 0x0f, 3, 0),
+        BPF_STMT(BPF_LD | BPF_B | BPF_ABS, 10),
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 3, 5, 0),
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 5, 4, 0),
+        BPF_STMT(BPF_LD | BPF_H | BPF_ABS, 10),
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 0x110e, 0, 3),
+        BPF_STMT(BPF_LD | BPF_B | BPF_ABS, 18),
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 0x31, 0, 1),
+        BPF_STMT(BPF_RET | BPF_K, 128),
+        BPF_STMT(BPF_RET | BPF_K, 0),
+    };
+    struct sock_fprog fp = {sizeof f / sizeof *f, f};
+    return setsockopt(fd, SOL_SOCKET, SO_ATTACH_FILTER, &fp, sizeof fp);
+}
 static int wfd = -1;
 void btfreq_watch(int on)
 {
@@ -128,24 +162,10 @@ void btfreq_watch(int on)
     if (!on) return;
     int fd = socket(31 /* AF_BLUETOOTH */, SOCK_RAW | SOCK_CLOEXEC | SOCK_NONBLOCK, 1 /* BTPROTO_HCI */);
     if (fd < 0) return;
-    /* only short packets with command 3 or 5: the music itself is never copied here */
-    struct sock_filter f[] = {
-        BPF_STMT(BPF_LD | BPF_W | BPF_LEN, 0),
-        BPF_JUMP(BPF_JMP | BPF_JGT | BPF_K, 80, 7, 0),
-        BPF_STMT(BPF_LD | BPF_B | BPF_ABS, 9),
-        BPF_JUMP(BPF_JMP | BPF_JSET | BPF_K, 0x0f, 5, 0),
-        BPF_STMT(BPF_LD | BPF_B | BPF_ABS, 10),
-        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 3, 2, 0),
-        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 5, 1, 0),
-        BPF_STMT(BPF_RET | BPF_K, 0),
-        BPF_STMT(BPF_RET | BPF_K, 128),
-        BPF_STMT(BPF_RET | BPF_K, 0),
-    };
-    struct sock_fprog fp = {sizeof f / sizeof *f, f};
     struct { uint32_t type, ev[2]; uint16_t op; } hf = {1u << 2 /* ACL data */, {0, 0}, 0};
     struct { uint16_t family, dev, channel; } a = {31, 0, 0 /* raw */};
     int one = 1;
-    if (setsockopt(fd, SOL_SOCKET, SO_ATTACH_FILTER, &fp, sizeof fp) || setsockopt(fd, 0 /* SOL_HCI */, 1 /* HCI_DATA_DIR */, &one, sizeof one) ||
+    if (btfreq_filter(fd) || setsockopt(fd, 0 /* SOL_HCI */, 1 /* HCI_DATA_DIR */, &one, sizeof one) ||
         bind(fd, (struct sockaddr *)&a, sizeof a) || setsockopt(fd, 0, 2 /* HCI_FILTER */, &hf, sizeof hf)) {
         L("bt : connection not watched (%s)", strerror(errno));
         close(fd);
@@ -165,6 +185,11 @@ void btfreq_poll(void)
         if (n < 0) { if (errno != EAGAIN && errno != EINTR) btfreq_watch(0); return; }
         int in = -1;
         for (struct cmsghdr *c = CMSG_FIRSTHDR(&m); c; c = CMSG_NXTHDR(&m, c)) if (c->cmsg_level == 0 && c->cmsg_type == 1) memcpy(&in, CMSG_DATA(c), sizeof in);
+        int hv = in == 1 ? btfreq_level(b, (size_t)n) : -1;
+        if (hv >= 0) {
+            if (hv != level) { level = hv; level_new = 1; L("bt : headset volume %d/127", hv); }
+            continue;
+        }
         if (btfreq_parse(b, (size_t)n, t, sizeof t)) L("bt : stream set by the %s: %s", in == 1 ? "headset" : in == 0 ? "player" : "?", t);
     }
 }

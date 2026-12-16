@@ -32,6 +32,9 @@ int btbus_watch_poll(void) { return 0; }
 int btfreq_fix(void) { return 0; }
 void btfreq_watch(int on) { (void)on; }
 void btfreq_poll(void) { }
+int btfreq_volume_new(void) { return 0; }
+void btfreq_volume_forget(void) { }
+int btbus_player(void) { return 1; }
 void btcaps_want(const char *m) { (void)m; }
 
 static int checks, bad;

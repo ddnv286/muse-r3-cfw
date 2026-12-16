@@ -1417,6 +1417,7 @@ int main(int argc, char **argv)
         {
             astatus_t s;
             audio_get_status(&s);
+            btbus_player_state(s.state == AS_PLAYING);
             /* last source (USB storage mode cuts the radio without making it forgotten) and heard titles */
             static int seen_radio;
             static char seen_title[sizeof s.path];

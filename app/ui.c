@@ -11,6 +11,7 @@
 #include "btlow.h"
 #include "btcaps.h"
 #include "btbus.h"
+#include "btfreq.h"
 #include "volscale.h"
 #include "bt.h"
 #include "fwupd.h"
@@ -5267,14 +5268,28 @@ static void codec_sheet(void)
     cx_clear();
     sheet_open(tr("Codec Bluetooth"), sub, it, BTC_N);
 }
-/* the volume keys of the player only change the signal; this one asks the headset to change its own volume, by one step */
+/* the volume keys of the player only change the signal; this one asks the headset to change its own volume, by one step.
+ * The result is only known if the headset tells its volume: it comes a moment later, through ui_bt_event. */
+static uint32_t hv_t;
+static int hv_ask, hv_last = -1;
+static void hv_toast(int v)
+{
+    char t[96];
+    if (v == 127) snprintf(t, sizeof t, "%s", tr("Volume du casque : maximum"));
+    else if (v == 0) snprintf(t, sizeof t, "%s", tr("Volume du casque : minimum"));
+    else { int p = (v * 100 + 63) / 127; snprintf(t, sizeof t, tr("Volume du casque : %d %%"), p < 1 ? 1 : p > 99 ? 99 : p); }
+    ui_toast(t);
+}
 static void bt_headset_vol(int up)
 {
     const char *mac = bt_status()->cur_mac;
     if (!mac[0]) return;
     int r = btbus_volume(mac, up);
     L("bt : volume du casque %s -> %d", up ? "+" : "-", r);
-    ui_toast(r ? tr("Le casque ne répond pas") : up ? tr("Volume du casque +") : tr("Volume du casque −"));
+    int v = btfreq_volume();
+    hv_ask = !r; hv_t = lv_tick_get();
+    if (!r && v == (up ? 127 : 0)) hv_toast(v);                /* already at the end: nothing will change */
+    else ui_toast(r ? tr("Le casque ne répond pas") : up ? tr("Volume du casque +") : tr("Volume du casque −"));
 }
 static void codec_set(int c)
 {
@@ -5346,6 +5361,11 @@ static void bt_sheet_act(int id)
 void ui_bt_event(void)
 {
     const bstat_t *s = bt_status();
+    int hv = btfreq_volume();
+    if (hv != hv_last) {
+        hv_last = hv;
+        if (hv >= 0 && hv_ask && lv_tick_elaps(hv_t) < 2000) hv_toast(hv);      /* not when the change was made on the headset */
+    }
     /* audio output: follows the connected device */
     if (strcmp(s->cur_mac, bt_routed)) {
         int had = bt_routed[0];

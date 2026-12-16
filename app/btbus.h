@@ -10,6 +10,8 @@ int  btbus_sink(const char *mac);       /* one-off question (300 ms at most per 
 int  btbus_sink_text(const char *mac, char *out, size_t cap);      /* same, with the word of the service ("connected", "playing"...) */
 int  btbus_volume(const char *mac, int up);                          /* one step on the headset itself; 0 sent, 1 refused, -1 no service */
 void btbus_watch_start(void);           /* subscribes to the state changes of the audio streams */
+int  btbus_player(void);                /* 1: this player is declared to bluetoothd (done by btbus_watch_start) */
+void btbus_player_state(int playing);   /* to call often: tells the headset when it changes */
 int  btbus_watch_fd(void);              /* to watch with poll; -1 if not subscribed */
 int  btbus_watch_poll(void);            /* reads what is waiting; 1 if an audio stream changed state */
 #endif

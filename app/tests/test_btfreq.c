@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <sys/socket.h>
 static int checks, fails;
 #define CHECK(c) do { checks++; if (!(c)) { fails++; printf("ECHEC %s:%d : %s\n", __FILE__, __LINE__, #c); } } while (0)
 void L(const char *f, ...) { (void)f; }
@@ -20,6 +21,22 @@ static int parse(const char *hex, char *t)
     for (unsigned v; *hex && sscanf(hex, "%2x", &v) == 1; hex += 2) { b[n++] = v; while (hex[2] == ' ') hex++; }
     t[0] = 0;
     return btfreq_parse(b, n, t, 80);
+}
+static int level(const char *hex)
+{
+    uint8_t b[128];
+    size_t n = 0;
+    for (unsigned v; *hex && sscanf(hex, "%2x", &v) == 1; hex += 2) { b[n++] = v; while (hex[2] == ' ') hex++; }
+    return btfreq_level(b, n);
+}
+static int sv[2];
+static int passes(const char *hex, int extra)                              /* through the real filter, run by the kernel */
+{
+    uint8_t b[256] = {0};
+    size_t n = 0;
+    for (unsigned v; *hex && sscanf(hex, "%2x", &v) == 1; hex += 2) { b[n++] = v; while (hex[2] == ' ') hex++; }
+    if (send(sv[0], b, n + (size_t)extra, 0) < 0) { /* refused by the filter: nothing arrives */ }
+    return recv(sv[1], b, sizeof b, MSG_DONTWAIT) > 0;
 }
 int main(void)
 {
@@ -50,6 +67,22 @@ int main(void)
     CHECK(!parse("02 0b20 1400 1000 4100 12 03 04 04 0100 0708 0002 8000 8c 84e200", t));       /* an answer */
     CHECK(!parse("02 0b20 1400 1000 4100 10 02 04 04 0100 0708 0002 8000 8c 84e200", t));       /* another command */
     CHECK(!parse("02 0b20 1400 1000 4100 10 03 04 04 0100 0708 0002", t) && !parse("02 0b20", t) && !parse("", t));
+
+    /* volume told by the headset: current one, then a change; not the question itself, nor another event */
+    CHECK(level("02 0b20 1300 0f00 4200 02 110e 0f 48 00 001958 31 00 0002 0d 40") == 64);
+    CHECK(level("02 0b20 1300 0f00 4200 12 110e 0d 48 00 001958 31 00 0002 0d 7f") == 127);
+    CHECK(level("02 0b20 1300 0f00 4200 12 110e 0d 48 00 001958 31 00 0002 0d 00") == 0);
+    CHECK(level("02 0b20 1600 1200 4200 00 110e 03 48 00 001958 31 00 0005 0d 00000000") == -1);
+    CHECK(level("02 0b20 1300 0f00 4200 02 110e 0d 48 00 001958 31 00 0002 01 01") == -1);
+    CHECK(level("02 0b20 1300 0f00 4200 02 110e 0d 48 00 001958 31 00 0002 0d") == -1 && level("") == -1);
+    CHECK(!socketpair(AF_UNIX, SOCK_DGRAM, 0, sv) && !btfreq_filter(sv[1]));
+    CHECK(passes("02 0b20 1400 1000 4100 10 03 04 04 0100 0708 0002 8000 8c 84e200", 0));
+    CHECK(passes("02 0b20 0f00 0b00 4100 10 05 04 0706 0000 2115 0235", 0));
+    CHECK(passes("02 0b20 1300 0f00 4200 12 110e 0d 48 00 001958 31 00 0002 0d 7f", 0));
+    CHECK(!passes("02 0b20 1300 0f00 4200 12 110e 0d 48 00 001958 30 00 0002 0d 7f", 0));       /* another AVRCP command */
+    CHECK(!passes("02 0b20 0c00 0800 4200 00 110e 00 48 7c 44 00", 0));                         /* a button */
+    CHECK(!passes("02 0b20 1400 1000 4100 12 03 04 04", 0) && !passes("02 0b20 1400 1000 4100 10 02 04", 0));
+    CHECK(!passes("02 0b20 1400 1000 4100 10 03 04 04", 100) && !passes("02 0b20 1300 0f00 4200 12 110e 0d 48 00 001958 31", 100));   /* long: the music */
     srand(1);
     for (int i = 0; i < 200000; i++) {                                     /* any data: no read out of bounds */
         size_t n = rand() % 129;

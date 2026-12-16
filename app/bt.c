@@ -194,6 +194,7 @@ static void refresh_lists(void)
         if (known[i].connected && known[i].sink) { snprintf(st.cur_mac, sizeof st.cur_mac, "%s", known[i].mac); snprintf(st.cur_name, sizeof st.cur_name, "%s", known[i].name); last_set(known[i].mac); break; }
     if (fake_mac[0] && !st.cur_mac[0]) { snprintf(st.cur_mac, sizeof st.cur_mac, "%s", fake_mac); snprintf(st.cur_name, sizeof st.cur_name, "%s", fake_name); }
     if (strcmp(om, st.cur_mac) || strcmp(on, st.cur_name)) g_dirty = 1;
+    if (om[0] && strcmp(om, st.cur_mac)) btfreq_volume_forget();
 }
 
 /* ------------------------------------------------------------- tasks */
@@ -297,7 +298,12 @@ int bt_power(int on)
     if (st.state == BTS_NA) return -1;
     recall_yield();
     if (!on) g_recall = 0;
-    if (on) freq_fix(); else btfreq_watch(0);
+    if (on) {
+        static int said;
+        freq_fix();
+        btbus_watch_start();                         /* the player must be declared before the headphones connect */
+        if (said != btbus_player() + 1) { said = btbus_player() + 1; L("bt : player %s to bluetoothd", btbus_player() ? "declared" : "not declared"); }
+    } else btfreq_watch(0);
     jwant_on = on;
     if (on) return run(BTJ_POWER, "bt-adapter --set Powered On; N=$(cat /usr/resource/bt_name 2>/dev/null); [ -n \"$N\" ] && bt-adapter --set Name \"$N\"; bt-adapter --set Pairable On; bt-adapter --set DiscoverType BR_EDR; bt-adapter --set DiscoverableTimeout 0; bt-adapter --set Discoverable On; " REFRESH);   /* visible as long as Bluetooth is on, like the original /usr/bin/bt_enable: a car or a phone can pair with the R3 */
     return run(BTJ_POWER, "bt-adapter --set Powered Off; " REFRESH);
@@ -346,6 +352,7 @@ int bt_forget(const char *mac)
 int bt_tick(void)
 {
     btfreq_poll();
+    if (btfreq_volume_new()) g_dirty = 1;
     if (btbus_watch_poll()) g_stale = 1;            /* headphones connected or left, whatever screen is shown */
     if (g_stale && !jpid && st.state != BTS_NA) { g_stale = 0; btbus_watch_start(); bt_refresh(); }
     boot_step();
