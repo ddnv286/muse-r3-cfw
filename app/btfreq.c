@@ -18,11 +18,19 @@
 
 #define BTD_PATH "/usr/sbin/bluetoothd"
 #define BTD_SIZE 1018052                         /* firmware 3.7 */
-/* instructions that fill in the capabilities of the player (position in the file = position from the start of the program) */
+/* position in the file = position from the start of the program.
+ * Rates: instructions that fill in the capabilities of the player.
+ * Labels: bluetoothd numbers its AVCTP commands with one counter that runs to 255, when the packet only holds 4 bits: from the 17th
+ * command the answers are not recognized any more, and it stops asking the headset for its volume. A volume key takes two numbers, the next
+ * request one: 7 presses after a start, then one per connection. Now: keys 0 to 7, requests always 8 (never two at the same time). */
 static const struct { uint32_t off, was, now; } patch[] = {
     {0x288f4, 0xa3a20023, 0xa3a30023},           /* aac_getcap_ind: rates 8 to 44.1 kHz (0xff) -> 44.1 kHz only (v1 = 1) */
     {0x288f8, 0x240204fc, 0x2402040c},           /* aac_getcap_ind: rates 48 to 96 kHz -> none, channels unchanged */
     {0x2811c, 0x2402fcff, 0x2402fc2f},           /* sbc_getcap_ind: 16 to 48 kHz -> 44.1 kHz only, channel modes unchanged */
+    {0x1d710, 0x7c433904, 0x7c433104},           /* avctp_send_passthrough, key pressed: label on 3 bits instead of 4 */
+    {0x1d79c, 0x7c433904, 0x7c433104},           /* same, key released */
+    {0x1d88c, 0x9205e738, 0x24050008},           /* avctp_send_vendordep_req: label sent = 8 */
+    {0x1d8d4, 0x9203e738, 0x24030008},           /* same, label expected in the answer = 8 */
 };
 #define NP ((int)(sizeof patch / sizeof patch[0]))
 
@@ -132,6 +140,13 @@ int btfreq_level(const uint8_t *p, size_t n)
 static int level = -1, level_new;
 int btfreq_volume(void) { return level; }
 int btfreq_volume_new(void) { int r = level_new; level_new = 0; return r; }
+/* a key changed nothing although the headset had time to answer, near the end of the scale: some headsets stop before 127 */
+int btfreq_volume_end(int v, int up, int last_v, int last_up, unsigned ms)
+{
+    if (v < 0) return 0;
+    if (v == (up ? 127 : 0)) return 1;
+    return v == last_v && up == last_up && ms >= 400 && (up ? v >= 112 : v <= 15);
+}
 void btfreq_volume_forget(void) { level = -1; level_new = 0; }
 
 int btfreq_filter(int fd)

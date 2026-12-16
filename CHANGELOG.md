@@ -4,9 +4,16 @@ M.U.S.E. has its own version number and a sequential build number. Builds 001 to
 
 "Run on the device" means the build was flashed and used on one HiBy R3 Gen 1 (Bar). It does not mean every function was tested.
 
+## 0.2.0, build 015 (2026-12-17)
+
+*Built, host tests pass. Not run on the device yet.*
+
+- **Headset volume level shown every time.** With build 014 the level appeared for the first 7 presses after a start, then once per connection, and the old "+" / "−" message came back. The cause is in the official `bluetoothd`: it numbers its commands with a counter that runs to 255, while the packet only has room for 16 values, so it stopped recognizing the answers of the headset. Corrected in memory, like the rates of build 009: no system file is modified
+- "Maximum" and "minimum" are also shown with a headset whose scale stops before the last value
+
 ## 0.2.0, build 014 (2026-12-16)
 
-*Run on the device over Bluetooth, in two sessions: no send error, and the test headset tells its volume, in steps of 8 out of 127. Its maximum and minimum are not in the logs yet.*
+*Run on the device over Bluetooth, in two sessions: no send error, and the test headset tells its volume, in steps of 8 out of 127. The level stops being shown after a few presses, see build 015.*
 
 - **Headset volume**: the message now gives the level reached, and says when it is at maximum or minimum, instead of only "+" or "−". This needs a headset that tells its volume (AVRCP 1.4 or later); with the others, the old message stays
 - For that, the player declares itself to `bluetoothd`, which then asks the headset for its volume, and tells the headset whether music is playing or paused. Nothing is modified in the system

@@ -11,7 +11,9 @@ static int checks, fails;
 #define CHECK(c) do { checks++; if (!(c)) { fails++; printf("ECHEC %s:%d : %s\n", __FILE__, __LINE__, #c); } } while (0)
 void L(const char *f, ...) { (void)f; }
 #define BASE 0x1000
-static const uint32_t W[3][3] = {{0x288f4, 0xa3a20023, 0xa3a30023}, {0x288f8, 0x240204fc, 0x2402040c}, {0x2811c, 0x2402fcff, 0x2402fc2f}};
+#define NW 7
+static const uint32_t W[NW][3] = {{0x288f4, 0xa3a20023, 0xa3a30023}, {0x288f8, 0x240204fc, 0x2402040c}, {0x2811c, 0x2402fcff, 0x2402fc2f},
+    {0x1d710, 0x7c433904, 0x7c433104}, {0x1d79c, 0x7c433904, 0x7c433104}, {0x1d88c, 0x9205e738, 0x24050008}, {0x1d8d4, 0x9203e738, 0x24030008}};
 static void put(int fd, int i, uint32_t v) { if (pwrite(fd, &v, 4, BASE + W[i][0]) != 4) abort(); }
 static uint32_t get(int fd, int i) { uint32_t v = 0; if (pread(fd, &v, 4, BASE + W[i][0]) != 4) abort(); return v; }
 static int parse(const char *hex, char *t)
@@ -43,13 +45,15 @@ int main(void)
     char p[] = "/tmp/btfreqXXXXXX", t[80];
     int fd = mkstemp(p);
     CHECK(btfreq_apply(fd, BASE) == BTF_FAIL);                             /* nothing to read */
-    for (int i = 0; i < 3; i++) put(fd, i, W[i][1]);
+    for (int i = 0; i < NW; i++) put(fd, i, W[i][1]);
     CHECK(btfreq_apply(fd, BASE) == 0);
-    for (int i = 0; i < 3; i++) CHECK(get(fd, i) == W[i][2]);
+    for (int i = 0; i < NW; i++) CHECK(get(fd, i) == W[i][2]);
     CHECK(btfreq_apply(fd, BASE) == 0 && get(fd, 0) == W[0][2]);           /* again: nothing changes */
-    for (int i = 0; i < 3; i++) put(fd, i, W[i][1]);
+    for (int i = 0; i < NW; i++) put(fd, i, W[i][1]);
     put(fd, 2, 0x12345678);                                                /* another version: not one word written */
     CHECK(btfreq_apply(fd, BASE) == BTF_OTHER && get(fd, 0) == W[0][1] && get(fd, 1) == W[1][1] && get(fd, 2) == 0x12345678);
+    put(fd, 2, W[2][1]); put(fd, 6, 0);
+    CHECK(btfreq_apply(fd, BASE) == BTF_OTHER && get(fd, 0) == W[0][1] && get(fd, 3) == W[3][1]);
     close(fd); unlink(p);
 
     uint64_t a = 0;
@@ -75,6 +79,11 @@ int main(void)
     CHECK(level("02 0b20 1600 1200 4200 00 110e 03 48 00 001958 31 00 0005 0d 00000000") == -1);
     CHECK(level("02 0b20 1300 0f00 4200 02 110e 0d 48 00 001958 31 00 0002 01 01") == -1);
     CHECK(level("02 0b20 1300 0f00 4200 02 110e 0d 48 00 001958 31 00 0002 0d") == -1 && level("") == -1);
+    CHECK(btfreq_volume_end(127, 1, 120, 1, 50) && btfreq_volume_end(0, 0, 8, 0, 50));
+    CHECK(!btfreq_volume_end(127, 0, 127, 1, 900) && !btfreq_volume_end(0, 1, 0, 0, 900) && !btfreq_volume_end(-1, 1, -1, 1, 900));
+    CHECK(btfreq_volume_end(120, 1, 120, 1, 900) && btfreq_volume_end(8, 0, 8, 0, 900));                 /* scale that stops before the end */
+    CHECK(!btfreq_volume_end(120, 1, 120, 1, 100) && !btfreq_volume_end(120, 1, 112, 1, 900) && !btfreq_volume_end(120, 1, 120, 0, 900));
+    CHECK(!btfreq_volume_end(64, 1, 64, 1, 900) && !btfreq_volume_end(64, 0, 64, 0, 900));               /* headset that stopped telling: no guess */
     CHECK(!socketpair(AF_UNIX, SOCK_DGRAM, 0, sv) && !btfreq_filter(sv[1]));
     CHECK(passes("02 0b20 1400 1000 4100 10 03 04 04 0100 0708 0002 8000 8c 84e200", 0));
     CHECK(passes("02 0b20 0f00 0b00 4100 10 05 04 0706 0000 2115 0235", 0));

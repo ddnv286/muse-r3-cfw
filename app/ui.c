@@ -5272,11 +5272,11 @@ static void codec_sheet(void)
  * The result is only known if the headset tells its volume: it comes a moment later, through ui_bt_event. */
 static uint32_t hv_t;
 static int hv_ask, hv_last = -1;
-static void hv_toast(int v)
+static void hv_toast(int v, int end)                           /* end: 1 maximum, -1 minimum */
 {
     char t[96];
-    if (v == 127) snprintf(t, sizeof t, "%s", tr("Volume du casque : maximum"));
-    else if (v == 0) snprintf(t, sizeof t, "%s", tr("Volume du casque : minimum"));
+    if (end > 0 || v == 127) snprintf(t, sizeof t, "%s", tr("Volume du casque : maximum"));
+    else if (end < 0 || v == 0) snprintf(t, sizeof t, "%s", tr("Volume du casque : minimum"));
     else { int p = (v * 100 + 63) / 127; snprintf(t, sizeof t, tr("Volume du casque : %d %%"), p < 1 ? 1 : p > 99 ? 99 : p); }
     ui_toast(t);
 }
@@ -5286,9 +5286,11 @@ static void bt_headset_vol(int up)
     if (!mac[0]) return;
     int r = btbus_volume(mac, up);
     L("bt : volume du casque %s -> %d", up ? "+" : "-", r);
-    int v = btfreq_volume();
+    static int last_v = -1, last_up;
+    int v = btfreq_volume(), end = !r && btfreq_volume_end(v, up, last_v, last_up, lv_tick_elaps(hv_t));
+    last_v = v; last_up = up;
     hv_ask = !r; hv_t = lv_tick_get();
-    if (!r && v == (up ? 127 : 0)) hv_toast(v);                /* already at the end: nothing will change */
+    if (end) hv_toast(v, up ? 1 : -1);                /* already at the end: nothing will change */
     else ui_toast(r ? tr("Le casque ne répond pas") : up ? tr("Volume du casque +") : tr("Volume du casque −"));
 }
 static void codec_set(int c)
@@ -5364,7 +5366,7 @@ void ui_bt_event(void)
     int hv = btfreq_volume();
     if (hv != hv_last) {
         hv_last = hv;
-        if (hv >= 0 && hv_ask && lv_tick_elaps(hv_t) < 2000) hv_toast(hv);      /* not when the change was made on the headset */
+        if (hv >= 0 && hv_ask && lv_tick_elaps(hv_t) < 2000) hv_toast(hv, 0);      /* not when the change was made on the headset */
     }
     /* audio output: follows the connected device */
     if (strcmp(s->cur_mac, bt_routed)) {
