@@ -37,6 +37,7 @@ int  bt_list(bdev_t *v, int max);                       /* known ones (audio) th
 int  bt_scanning(void);
 int  bt_event_fd(void);                                 /* state changes of the audio streams (poll); -1 if unavailable */
 int  bt_tick(void);                                     /* collects the running task; 1 if the state changed */
+void bt_sleep_cancel(void);                             /* the sleep will not happen: undoes bt_sleep_ready; no effect otherwise */
 int  bt_sleep_ready(void);                              /* deep sleep: turns the adapter off (takes over by hand); 1 when done */
 void bt_debug_fake(const char *mac, const char *name);   /* test bench: simulates a connected device (empty mac: removed) */
 int  bt_mac_ok(const char *m);                          /* strict AA:BB:CC:DD:EE:FF */

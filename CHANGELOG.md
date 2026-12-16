@@ -4,6 +4,16 @@ M.U.S.E. has its own version number and a sequential build number. Builds 001 to
 
 "Run on the device" means the build was flashed and used on one HiBy R3 Gen 1 (Bar). It does not mean every function was tested.
 
+## 0.2.0, build 013 (2026-12-16)
+
+*Built, host tests pass. Not run on the device yet.*
+
+- **Pausing from the headphones cut Bluetooth at once**: the deep sleep delay ran from the moment the screen went off, even while music was playing. After two minutes of listening with the screen off, the first instant without playback turned Bluetooth off and put the player to sleep. The delay now runs from the last thing that happened: music, screen, cable, download, or a button, those of the headphones included. A button also starts the auto power off delay again
+- **Headphones called back sooner after deep sleep**: the player waited 5 seconds for them to come back by themselves, although it had cut the link itself. It now calls them half a second after Bluetooth is on
+- Sleep given up at the last moment (screen back on, music started) while Bluetooth was turning off: Bluetooth stayed off. It now comes back
+- Bluetooth log: buttons of the headphones and deep sleep, missing until now
+- New host test: sleep delay, and the real Bluetooth module with a simulated adapter
+
 ## 0.2.0, build 012 (2026-12-16)
 
 *Run on the device, no problem reported so far.*

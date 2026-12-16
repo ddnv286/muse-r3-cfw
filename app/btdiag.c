@@ -31,7 +31,7 @@ void btdiag_mask(char *s)
 }
 int btdiag_wants(const char *f)
 {
-    static const char *const P[] = {"bt ", "btcaps", "sortie audio", "sortie Bluetooth", "telecommande Bluetooth", "avrcp"};
+    static const char *const P[] = {"bt ", "btcaps", "sortie audio", "sortie Bluetooth", "telecommande Bluetooth", "%s : touche", "avrcp", "veille"};
     for (unsigned i = 0; i < sizeof P / sizeof *P; i++) if (!strncmp(f, P[i], strlen(P[i]))) return 1;
     return 0;
 }

@@ -48,7 +48,7 @@ $(OUT)/ca_der.h: tools/gen_ca.py $(CABUNDLE)
 	python3 -I tools/gen_ca.py $(CABUNDLE) $@
 $(OUT)/web.o: $(OUT)/ca_der.h
 
-$(OUT)/%.o: %.c app.h ui.h theme.h themes.h themeuser.h lv_conf.h dsp.h ffdec.h net.h bt.h btbus.h btcaps.h btlow.h btfreq.h btdiag.h jpg.h fwupd.h web.h stream.h radio.h json.h browse.h netfile.h netcache.h jamendo.h jmdl.h dlna.h dac.h subsonic.h reach.h i18n.h wgapp.h tagutil.h lyrics.h volscale.h mp3idx.h hang.h pwrlog.h batgauge.h picfit.h pngrow.h ui_saver.inc
+$(OUT)/%.o: %.c app.h ui.h theme.h themes.h themeuser.h lv_conf.h dsp.h ffdec.h net.h bt.h btbus.h btcaps.h btlow.h btfreq.h btdiag.h slpgate.h jpg.h fwupd.h web.h stream.h radio.h json.h browse.h netfile.h netcache.h jamendo.h jmdl.h dlna.h dac.h subsonic.h reach.h i18n.h wgapp.h tagutil.h lyrics.h volscale.h mp3idx.h hang.h pwrlog.h batgauge.h picfit.h pngrow.h ui_saver.inc
 	@mkdir -p $(OUT)
 	$(CC) $(CFLAGS) -Wextra -Wno-unused-parameter -c $< -o $@
 
@@ -88,6 +88,8 @@ test-host:
 	    tests/test_btout.c volscale.c -lm -o $(OUT)/host/test_btout && $(OUT)/host/test_btout
 	gcc -std=gnu11 -O1 -g -w -pthread -fsanitize=address,undefined -I. -I$(TA)/include -I$(FF)/include \
 	    tests/test_out.c volscale.c -lm -o $(OUT)/host/test_out && $(OUT)/host/test_out
+	gcc -std=gnu11 -O1 -g -Wall -Wextra -Wno-unused-function -Wno-unused-parameter -fsanitize=address,undefined -I. \
+	    tests/test_btsleep.c -o $(OUT)/host/test_btsleep && $(OUT)/host/test_btsleep
 
 # host tool: list of the lyrics read by the tag readers (see tests/lyrics_dump.c)
 lyrics-dump:

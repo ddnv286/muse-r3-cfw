@@ -41,6 +41,8 @@ static char jmac[18];
 static char g_last[18];
 static int g_recall;                     /* tries left */
 static double g_recall_t;
+static int g_slp_cut, g_slp_hp;          /* turned off by us for deep sleep; headphones were connected at that moment */
+static int g_back;                       /* to be turned on again, as soon as the task in progress is over */
 static void last_load(void)
 {
     FILE *f = fopen(BT_LAST, "r");
@@ -252,8 +254,12 @@ static void boot_step(void)
     g_boot = 0;
     if (st.state == BTS_OFF && !access(BT_PREF, F_OK)) { L("bt : rallume comme avant l'arret"); bt_power(1); }
 }
-void bt_wake(void)
+void bt_wake(void) { g_slp_cut = 0; g_back = 1; }
+void bt_sleep_cancel(void) { if (g_slp_cut) { L("bt : veille abandonnee"); bt_wake(); } }
+static void back_step(void)
 {
+    if (!g_back || jpid > 0) return;
+    g_back = 0;
     if (st.state == BTS_OFF && !access(BT_PREF, F_OK)) { L("bt : rallume au reveil"); bt_power(1); }
 }
 const bstat_t *bt_status(void) { return &st; }
@@ -262,7 +268,11 @@ void bt_refresh(void) { if (st.state != BTS_NA && !jpid) run(BTJ_REFRESH, REFRES
 int bt_sleep_ready(void)
 {
     if (jpid > 0) return 0;
-    if (st.state == BTS_ON) { bt_power(0); return 0; }
+    if (st.state == BTS_ON) {
+        int hp = st.cur_mac[0] != 0;
+        if (bt_power(0) == 0) { g_slp_cut = 1; g_slp_hp = hp; }
+        return 0;
+    }
     return 1;
 }
 void bt_debug_fake(const char *mac, const char *name)
@@ -352,7 +362,11 @@ int bt_tick(void)
             st.seq++;
             st.last_ok = 1;
             if (kind == BTJ_POWER) st.last_ok = (st.state == BTS_ON) == (jwant_on != 0);
-            if (kind == BTJ_POWER && st.state == BTS_ON && jwant_on) { g_recall = 2; g_recall_t = mono() + 5; }
+            if (kind == BTJ_POWER && st.state == BTS_ON && jwant_on) {
+                /* 5 s for headphones to come back by themselves; not after a deep sleep: we cut the link, they are waiting for us */
+                g_recall = 2; g_recall_t = mono() + (g_slp_hp ? 0.5 : 5);
+                g_slp_hp = 0;
+            }
             if (kind == BTJ_RECALL) g_recall_t = mono() + 20;
             if (kind == BTJ_CONNECT) {
                 st.last_ok = 0;
@@ -367,6 +381,7 @@ int bt_tick(void)
             L("bt : tache %d trop longue, interrompue", jkind);
         }
     }
+    back_step();
     if (g_recall && !jpid && st.state == BTS_ON && mono() >= g_recall_t) {
         int ok = 0;                                  /* still paired and an audio output? */
         for (int i = 0; i < nknown; i++) if (!strcmp(known[i].mac, g_last) && known[i].paired && known[i].sink) ok = 1;

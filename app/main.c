@@ -24,6 +24,7 @@
 #include "btcaps.h"
 #include "btbus.h"
 #include "btdiag.h"
+#include "slpgate.h"
 #include "dac.h"
 #include "radio.h"
 #include "browse.h"
@@ -154,7 +155,7 @@ static int bl_wait;                      /* backlight delayed until the 1st pict
 static unsigned bl_wait_pres;
 extern unsigned n_present_g;
 static void fb_blank(int on);
-static double screen_off_t, last_wake;
+static double last_wake;
 static void pl_note(void);
 static void saver_off(void);
 static double last_act;
@@ -163,7 +164,6 @@ static void screen_set(int on)
 {
     if (on == screen_on) return;
     screen_on = on;
-    if (!on) screen_off_t = mono();
     if (on && fb_blanked) { fb_blank(0); panel_stale = 1; }   /* LCD controller first, then backlight */
     if (on && panel_stale) { bl_wait = 1; bl_wait_pres = n_present_g; }   /* [V] visible noise when turned on before the 1st picture */
     else bl_write(on ? opt_bl : 0);
@@ -806,12 +806,15 @@ static void vol_apply(int dir)
     ui_vol_flash();
 }
 
+static double boottime(void);
+static double last_key;                  /* last button, headphones included (clock of boottime()) */
 static void keys_drain(int fd)
 {
     struct ev32 e;
     while (fd >= 0 && read(fd, &e, sizeof e) == (ssize_t)sizeof e) {
         if (e.type != EV_KEY || e.value == 2) continue;
         int dn = e.value == 1;
+        last_key = boottime();
         switch (e.code) {
         case KEY_POWER:
             if (dn) { power_down = 1; power_t = mono(); }
@@ -878,6 +881,7 @@ static void remote_drain(int *fd, const char *src)
     while (*fd >= 0 && (r = read(*fd, &e, sizeof e)) == (ssize_t)sizeof e) {
         if (e.type != EV_KEY || e.value == 2) continue;
         int dn = e.value == 1;
+        last_key = boottime();
         L("%s : touche %d %s", src, e.code, dn ? "enfoncee" : "relachee");
         switch (e.code) {
         case KEY_PLAYPAUSE:
@@ -1392,7 +1396,6 @@ int main(int argc, char **argv)
         }
         if (pf[idx_ctl].revents & POLLIN) ctl_read();
         if (net_tick(screen_on)) ui_net_event();
-        if (screen_on) net_wake_restore();             /* sleep given up after the cut: turn everything on again */
         if (bt_tick()) ui_bt_event();
         bt_diag(mono());
         (void)idx_touch; (void)idx_adc; (void)idx_gpio;
@@ -1446,13 +1449,16 @@ int main(int argc, char **argv)
             /* automatic power off: nothing has happened for auto_off minutes, sleep included */
             dlstat_t dl;
             dl_status(&dl);
-            if (screen_on || s.state == AS_PLAYING || bat.usb_online || bat.ac_online || usb_st != U_IDLE || scan_busy() || s.locked || dl.active || power_down) idle_since = boottime();
+            int busy = 0;
+            if (screen_on || s.state == AS_PLAYING || bat.usb_online || bat.ac_online || usb_st != U_IDLE || scan_busy() || s.locked || dl.active || power_down) busy = 1;
+            idle_since = slp_since(idle_since, boottime(), busy, last_key);
+            if (!wake_todo && !slp_due(idle_since, boottime(), sleep_min)) { net_wake_restore(); bt_sleep_cancel(); }   /* sleep given up after the cut: turn everything on again */
             double off_in = auto_off > 0 ? auto_off * 60.0 - (boottime() - idle_since) : 1e9;
             if (off_in <= 0 && now - last_wake >= 3.0 && !quit) power_off_self("auto_off", "idle_timer");      /* 3 s: the button that may have woken the device goes first */
             if (wake_todo && !quit && (screen_on || off_in > 5)) { wake_todo = 0; net_wake_restore(); bt_wake(); }      /* in the end, no power off */
-            /* deep sleep: screen off, nothing playing, no cable, no scan */
+            /* deep sleep: screen off, nothing playing, no cable, no scan, and no button for sleep_min minutes */
             if (sleep_min > 0 && !quit && !(auto_off > 0 && (rtc_ko || off_in < 60)) && !screen_on && usb_st == U_IDLE && s.state != AS_PLAYING && !bat.usb_online && !bat.ac_online &&
-                !scan_busy() && !s.locked && now - screen_off_t >= sleep_min * 60.0 && now - last_wake >= 20.0 && !power_down && bt_sleep_ready() && net_sleep_ready()) {
+                !scan_busy() && !s.locked && slp_due(idle_since, boottime(), sleep_min) && now - last_wake >= 20.0 && !power_down && bt_sleep_ready() && net_sleep_ready()) {
                 double dur = 0;
                 L("veille : echo mem (batterie %d%%)", bat.cap);
                 int alarm = auto_off > 0 ? (int)off_in + 1 : 0;
