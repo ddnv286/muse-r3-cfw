@@ -34,6 +34,8 @@ void ui_search_set(const char *q);     /* test: search text */
 void ui_search_filter(int f);          /* test: chip (0 All, 1 Artists, 2 Albums, 3 Tracks, 4 Radios, 5 Jamendo) */
 void ui_sheet_close(void);
 void ui_power_menu(void);              /* long press on Power: Power off / Restart / Cancel */
+int  ui_jack_ask(void);                /* question after a 3.5 mm cable: headphones or line; 0 if another sheet is open (ask again later) */
+void ui_jack_ask_close(void);          /* cable gone: closes this question only */
 void ui_power_close(void);             /* closes this menu (screen off), without touching the other sheets */
 /* screensaver (ui_saver.inc): instead of turning the screen off after the usual inactivity, shows it for `min` minutes */
 enum { SV_OFF, SV_COVER, SV_IMAGES, SV_N };      /* off; current cover, title and artist; pictures of the card */

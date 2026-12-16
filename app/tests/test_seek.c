@@ -49,11 +49,12 @@ int pcm_writei(struct pcm *p, const void *b, unsigned n)
 struct mixer { int x; };
 struct mixer_ctl { int mute; };
 static struct mixer the_mixer;
-static struct mixer_ctl ctl_mute = {1}, ctl_other;
+static struct mixer_ctl ctl_mute = {1}, ctl_port = {2}, ctl_left = {3}, ctl_other;
+static int c_port, c_vol;                  /* last port and left level written to the card */
 struct mixer *mixer_open(unsigned c) { (void)c; return &the_mixer; }
 void mixer_close(struct mixer *m) { (void)m; }
-struct mixer_ctl *mixer_get_ctl_by_name(struct mixer *m, const char *n) { (void)m; return strcmp(n, "Hardware Mute") ? &ctl_other : &ctl_mute; }
-int mixer_ctl_set_value(struct mixer_ctl *c, unsigned id, int v) { (void)id; if (c->mute) { C.muted = v; if (v) quiet(); else sound(); } return 0; }
+struct mixer_ctl *mixer_get_ctl_by_name(struct mixer *m, const char *n) { (void)m; return !strcmp(n, "Hardware Mute") ? &ctl_mute : !strcmp(n, "Output Port Switch") ? &ctl_port : !strcmp(n, "Left Playback Volume") ? &ctl_left : &ctl_other; }
+int mixer_ctl_set_value(struct mixer_ctl *c, unsigned id, int v) { (void)id; if (c->mute == 2) c_port = v; if (c->mute == 3) c_vol = v; if (c->mute == 1) { C.muted = v; if (v) quiet(); else sound(); } return 0; }
 
 /* ------------------------------------------------------------ rest of the program */
 void lib_ref(lib_t *l) { __sync_fetch_and_add(&l->refs, 1); }

@@ -662,24 +662,53 @@ static long snk_delay(void)
 
 /* ------------------------------------------------------------------- PCM */
 /* Wired output from the jack in use. Driver table: 0 S/PDIF, 1 LineOut, 2 Headset (3.5 mm), 3 Balance (2.5 mm balanced).
- * Both jacks in use: the 3.5 mm one (lower voltage). */
+ * Both jacks in use: the last one plugged; plugged together or before the start: the 3.5 mm one (lower voltage). */
+#ifndef JACK_DIR
+#define JACK_DIR "/sys/class/switch"
+#endif
 static int jack_in(const char *name)
 {
     char p[64];
-    snprintf(p, sizeof p, "/sys/class/switch/%s/state", name);
+    snprintf(p, sizeof p, JACK_DIR "/%s/state", name);
     FILE *f = fopen(p, "r");
     if (!f) return 0;
     int v = fgetc(f);
     fclose(f);
     return v > '0';
 }
-int audio_out_port(void) { return jack_in("balance") && !jack_in("headset") ? 3 : 2; }
+static pthread_mutex_t jmx = PTHREAD_MUTEX_INITIALIZER;
+static struct { int hs, bal, last, ask; double t; } J = {.last = 2};     /* jacks as last seen, last one plugged, question due for the 3.5 mm cable plugged at t */
+static int jack_scan(void)               /* called by the engine, the main loop and the USB DAC mode; returns the port to use */
+{
+    pthread_mutex_lock(&jmx);
+    int h = jack_in("headset"), b = jack_in("balance");
+    if (h && !J.hs) { J.last = 2; J.ask = 1; J.t = mono(); }
+    else if (b && !J.bal) J.last = 3;
+    J.hs = h; J.bal = b;
+    int p = b && (!h || J.last == 3) ? 3 : 2;
+    if (!h || p == 3) J.ask = 0;
+    pthread_mutex_unlock(&jmx);
+    return p;
+}
+static void jack_line(void) { pthread_mutex_lock(&jmx); J.last = 2; J.ask = 0; pthread_mutex_unlock(&jmx); }     /* line output chosen: the 3.5 mm jack */
+int audio_out_port(void) { return jack_scan(); }
+int audio_jack_ask(void)
+{
+    int p = jack_scan();
+    pthread_mutex_lock(&smx); int ok = !S.bt && !S.locked && S.outm == AOUT_PHONES; pthread_mutex_unlock(&smx);
+    pthread_mutex_lock(&jmx);
+    int r = !ok || p != 2 || !J.hs ? 0 : J.ask ? (mono() - J.t >= 0.4 ? 2 : 0) : 1;      /* 0.4 s: a plug going in bounces */
+    pthread_mutex_unlock(&jmx);
+    return r;
+}
+void audio_jack_asked(void) { pthread_mutex_lock(&jmx); J.ask = 0; pthread_mutex_unlock(&jmx); }
 int audio_line_ready(void) { return jack_in("headset"); }
 static int cur_port;
 static const char *port_name(int p) { return p == 3 ? "symetrique 2,5 mm" : p == 2 ? "casque 3,5 mm" : p == 1 ? "ligne 3,5 mm" : "coaxial"; }
 static void dac_silent(void) { ctl("Left Playback Volume", 255); ctl("Right Playback Volume", 255); }
 static void out_apply(int m, int pause);
-/* jacks: on line output, the slightest removal of the cable goes back to headphones (usual volume); on coaxial, so does plugging headphones in.
+/* jacks: on line output, the slightest removal of the cable goes back to headphones (usual volume), and so does plugging balanced
+ * headphones in, without stopping; on coaxial, so does plugging headphones in.
  * In headphone mode, a jack changed while the output is open switches the port, with the sound cut. */
 static void port_check(void)
 {
@@ -687,7 +716,9 @@ static void port_check(void)
     if (bt_on || mono() - t < (outm == AOUT_PHONES ? 0.5 : 0.2)) return;
     t = mono();
     if (outm == AOUT_LINE) {
+        int p = jack_scan();
         if (!jack_in("headset")) { out_apply(AOUT_PHONES, 1); g_out_msg = 1; notify(); }
+        else if (p == 3) { out_apply(AOUT_PHONES, 0); g_out_msg = 2; notify(); }
         return;
     }
     if (outm == AOUT_COAX) {
@@ -1663,6 +1694,7 @@ static void out_apply(int m, int pause)
     int was = st, was_open = SNK_OK();
     if (was_open) close_pcm();
     if (mxr) dac_silent();
+    if (m == AOUT_LINE) jack_line();
     outm = m;
     jack_ref = jack_in("headset") || jack_in("balance");
     L("mode de sortie : %s", m == AOUT_LINE ? "ligne" : m == AOUT_COAX ? "coaxial" : "casque");
@@ -1930,6 +1962,13 @@ static void *engine(void *arg)
 void audio_set_filter(int f) { g_dfilter = f < 0 || f > 2 ? 1 : f; simple(C_FILTER, g_dfilter, 0); }
 int audio_get_filter(void) { return g_dfilter; }
 void audio_set_out(int m) { simple(C_OUT, m, 0); }
+void audio_woken(void)
+{
+    pthread_mutex_lock(&smx); int line = S.outm == AOUT_LINE; pthread_mutex_unlock(&smx);
+    if (!line) return;
+    pthread_mutex_lock(&jmx); J.hs = 0; pthread_mutex_unlock(&jmx);        /* seen as a new cable */
+    audio_set_out(AOUT_PHONES);                                            /* before any command that would resume */
+}
 /* changing the gain only changes the scale: the sound level stays the same (or drops to the 100 % of the new one) */
 void audio_set_gain(int g) { g_gain = g < 0 || g >= VG_N ? VG_LOW : g; simple(C_VOL, 0, 0); }
 int audio_get_gain(void) { return g_gain; }

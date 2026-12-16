@@ -1399,6 +1399,13 @@ int main(int argc, char **argv)
         now = mono();
         if (vol_dir && now >= vol_next) { vol_apply(vol_dir); vol_next = now + 0.12; }
         if (power_down && now - power_t >= 1.0) { power_down = 0; L("Power long : menu"); wake(); ui_power_menu(); }
+        static double t_jack;
+        if (now - t_jack >= 0.4) {                        /* new 3.5 mm cable: headphones or line output? not while woken by the alarm */
+            t_jack = now;
+            int a = usb_st != U_IDLE ? 0 : power_down || wake_todo ? 1 : audio_jack_ask();
+            if (a == 2 && ui_jack_ask()) { audio_jack_asked(); wake(); L("prise 3,5 : question"); }
+            else if (!a) ui_jack_ask_close();
+        }
         if (screen_on && !ui_saver_on()) lock_on = 0;
         if (screen_on && opt_idle > 0 && now - last_act > opt_idle) {
             if (ui_saver_on()) { if (lock_on || now - last_act > opt_idle + ui_saver_cfg()->min * 60) screen_set(0); }
@@ -1464,6 +1471,7 @@ int main(int argc, char **argv)
                 wake_todo = by_rtc;
                 if (!by_rtc) { net_wake_restore(); bt_wake(); }
                 last_wake = mono();
+                audio_woken();
                 panel_stale = 1;
                 if (!opt_blank) fb_blank(0);
                 bat_refresh();

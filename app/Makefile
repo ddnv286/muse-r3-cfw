@@ -86,6 +86,8 @@ test-host:
 	    tests/test_seek.c volscale.c -lm -o $(OUT)/host/test_seek && $(OUT)/host/test_seek
 	gcc -std=gnu11 -O1 -g -w -pthread -fsanitize=address,undefined -I. -I$(TA)/include -I$(FF)/include \
 	    tests/test_btout.c volscale.c -lm -o $(OUT)/host/test_btout && $(OUT)/host/test_btout
+	gcc -std=gnu11 -O1 -g -w -pthread -fsanitize=address,undefined -I. -I$(TA)/include -I$(FF)/include \
+	    tests/test_out.c volscale.c -lm -o $(OUT)/host/test_out && $(OUT)/host/test_out
 
 # host tool: list of the lyrics read by the tag readers (see tests/lyrics_dump.c)
 lyrics-dump:

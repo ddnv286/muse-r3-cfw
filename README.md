@@ -40,6 +40,7 @@ Firmware images are not published here until source, dependency and redistributi
 - **Native DSD** on the wired outputs (DSD64 to DSD512); converted to PCM over Bluetooth and coaxial (DSD64 only)
 - ReplayGain, 6-band equalizer with presets, and an optional "magic" mode that picks a preset from the genre
 - Outputs: headphones (3.5 mm and 2.5 mm balanced), line out, coaxial (S/PDIF), Bluetooth
+- The jack in use is picked by itself (the last one plugged); a cable in the 3.5 mm jack plays as headphones and asks whether it is a line cable, because the hardware cannot tell them apart
 - DAC digital filter choice, and an adjustable **volume limit** to protect your ears
 - **Bluetooth codec menu** (SBC, AAC, aptX, LDAC, and LDAC at its maximum bitrate): shows what your headset supports and which codec is in use with its approximate bitrate, or lets you force one
 - **USB DAC** mode (tested with Windows 10, 44.1 to 384 kHz) and USB mass storage

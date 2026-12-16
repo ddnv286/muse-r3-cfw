@@ -18,7 +18,7 @@
  * their names: changing them would lose the existing settings and playlists. */
 #define HIBYUI_NAME    "M.U.S.E."
 #define HIBYUI_VERSION "0.2.0"
-#define HIBYUI_BUILD_NO "011"
+#define HIBYUI_BUILD_NO "012"
 #define HIBYUI_UPSTREAM "Tierce CF 3.9.0"
 #define COVER_PX   248                   /* cached cover: 248x248 RGB565 (123 KB) */
 
@@ -188,7 +188,12 @@ typedef struct {
 enum { AOUT_PHONES, AOUT_LINE, AOUT_COAX };
 void audio_set_out(int m);
 int  audio_line_ready(void);         /* a cable is in the 3.5 mm jack */
-int  audio_out_msg(void);            /* 1 line left (cable removed), 2 coaxial left (headphones), 3 line left (Vol-); once */
+/* The jack only says "plugged": headphones and a line cable look the same, so each new 3.5 mm cable plays as headphones
+ * and a question is due. 2: to be asked now, 1: 3.5 mm cable in use and already asked, 0: no question to show */
+int  audio_jack_ask(void);
+void audio_jack_asked(void);
+void audio_woken(void);              /* after deep sleep: the cable may have been swapped, line output is left and asked again */
+int  audio_out_msg(void);            /* 1 line left (cable removed), 2 coaxial or line left (headphones plugged), 3 line left (Vol-); once */
 void audio_set_filter(int f);        /* 0 sharp, 1 slow, 2 minimum phase */
 int  audio_get_filter(void);
 void audio_set_bt_att(int a);                    /* Bluetooth volume kept from the last time; before any connection */

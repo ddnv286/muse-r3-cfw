@@ -1250,7 +1250,7 @@ static void q_refresh(int reset_scroll)
 }
 
 /* ====================================================================== milestone 3: actions, action sheet, playlists */
-enum { S_PLAY = 1, S_NEXT, S_END, S_TOPL, S_UP, S_DN, S_RM, S_EDIT, S_REN, S_DEL, S_DELOK, S_SAVEQ, S_CLEARQ, S_WF_CONN, S_WF_FORGET, S_WF_FORGETOK, S_BT_CONN, S_BT_DISC, S_BT_FORGET, S_BT_FORGETOK, S_PWROFF, S_REBOOT, S_FW_GO, S_HIBY_GO, S_R_PLAY, S_R_UP, S_R_DN, S_R_PIN, S_R_UNPIN, S_L_PLAY, S_L_ADD, S_L_DEL, S_T15, S_T30, S_T45, S_T60, S_TOFF, S_JM_DL, S_JA_PLAY, S_JA_NEXT, S_JA_END, S_JA_DL, S_JM_DLSTOP, S_Q_MAX, S_Q_HIGH, S_Q_ECO, S_CC_CLEAR, S_BC_0, S_BC_1, S_BC_2, S_BC_3, S_BC_4, S_BC_5, S_SORT0, S_SORT1, S_SORT2, S_SORT3, S_SORT4, S_SORT5, S_TH_BLANK, S_TH_DUP, S_TH_DROP, S_TH_DELOK, S_JA_PL, S_PLRM, S_LINE_GO, S_COAX_GO };
+enum { S_PLAY = 1, S_NEXT, S_END, S_TOPL, S_UP, S_DN, S_RM, S_EDIT, S_REN, S_DEL, S_DELOK, S_SAVEQ, S_CLEARQ, S_WF_CONN, S_WF_FORGET, S_WF_FORGETOK, S_BT_CONN, S_BT_DISC, S_BT_FORGET, S_BT_FORGETOK, S_PWROFF, S_REBOOT, S_FW_GO, S_HIBY_GO, S_R_PLAY, S_R_UP, S_R_DN, S_R_PIN, S_R_UNPIN, S_L_PLAY, S_L_ADD, S_L_DEL, S_T15, S_T30, S_T45, S_T60, S_TOFF, S_JM_DL, S_JA_PLAY, S_JA_NEXT, S_JA_END, S_JA_DL, S_JM_DLSTOP, S_Q_MAX, S_Q_HIGH, S_Q_ECO, S_CC_CLEAR, S_BC_0, S_BC_1, S_BC_2, S_BC_3, S_BC_4, S_BC_5, S_SORT0, S_SORT1, S_SORT2, S_SORT3, S_SORT4, S_SORT5, S_TH_BLANK, S_TH_DUP, S_TH_DROP, S_TH_DELOK, S_JA_PL, S_PLRM, S_LINE_GO, S_COAX_GO, S_PHONES_GO };
 enum { NM_NEW, NM_RENAME, NM_DLDIR, NM_THEME, NM_NVURL, NM_NVUSER, NM_NVPASS, NM_JMKEY };
 static void thm_sheet_act(int id);
 static void ted_set_name(const char *s);
@@ -1374,6 +1374,14 @@ static void cells_set(cell_t *c, const gc_t *it, int n)
                 if (ldachq) lv_obj_align(im, LV_ALIGN_TOP_MID, 0, 6); else lv_obj_center(im);
             }
         }
+        else if (it[k].icon[0] == 3) {             /* icon {3, SI_ + 1}: the ones of the settings */
+            set_txt(c[k].ic, "");
+            lv_obj_t *im = lv_image_create(c[k].ib);
+            lv_image_set_src(im, sicon_dsc(it[k].icon[1] - 1));
+            lv_obj_set_style_image_recolor(im, lv_obj_get_style_text_color(c[k].lb, LV_PART_MAIN), 0);
+            lv_obj_set_style_image_recolor_opa(im, LV_OPA_COVER, 0);
+            lv_obj_align(im, LV_ALIGN_TOP_MID, 0, 5);
+        }
         else if (it[k].icon[0] == 1) { set_txt(c[k].ic, ""); icon_at(c[k].ib, it[k].icon[1], 54, 17, role); }
         else set_txt(c[k].ic, it[k].icon);
         if (it[k].off) lv_obj_clear_flag(c[k].b, LV_OBJ_FLAG_CLICKABLE); else lv_obj_add_flag(c[k].b, LV_OBJ_FLAG_CLICKABLE);
@@ -1385,6 +1393,8 @@ static lv_obj_t *sh_ov, *sh_card, *sh_title, *sh_sub;
 static cell_t sh_c[6];
 static int sh_power;                                             /* the open sheet is the power menu */
 static int sh_fw;                                                /* the sheet is waiting for the firmware check */
+static int sh_out;                                               /* the sheet is the question after a 3.5 mm cable */
+static uint32_t sh_out_t;
 static void sheet_act(int id);
 static void sheet_close(void) { if (sh_ov) lv_obj_add_flag(sh_ov, LV_OBJ_FLAG_HIDDEN); }
 static int sheet_up(void) { return sh_ov && !lv_obj_has_flag(sh_ov, LV_OBJ_FLAG_HIDDEN); }
@@ -1393,6 +1403,7 @@ static void sheet_open(const char *title, const char *sub, const gc_t *it, int n
     if (n > 6) n = 6;
     sh_power = 0;
     sh_fw = 0;
+    sh_out = 0;
     set_txt(sh_title, title);
     set_txt(sh_sub, sub);
     cells_set(sh_c, it, n);
@@ -1405,6 +1416,7 @@ static void sheet_open(const char *title, const char *sub, const gc_t *it, int n
 static void sheet_cell_cb(lv_event_t *e)
 {
     int id = sh_c[(int)(intptr_t)lv_event_get_user_data(e)].id;
+    if (sh_out && lv_tick_elaps(sh_out_t) < 600) return;          /* it opens by itself: a finger already on its way must not choose the line output */
     sheet_close();
     sheet_act(id);
 }
@@ -2148,6 +2160,7 @@ static void sheet_act(int id)
     case S_HIBY_GO: app_power(PW_HIBY); break;
     case S_LINE_GO: audio_set_out(AOUT_LINE); break;
     case S_COAX_GO: audio_set_out(AOUT_COAX); break;
+    case S_PHONES_GO: audio_set_out(AOUT_PHONES); break;
     case S_FW_GO:
         if (!sd_mounted()) fw_message(tr("Pas de carte SD"));
         else if (!fw_power_ok()) fw_message(tr("Batterie sous 30 % : branchez l'appareil"));
@@ -4833,6 +4846,17 @@ static void out_ask(int m)
     if (m == AOUT_LINE) sheet_open(tr("Sortie ligne : volume au maximum"), tr("Aucun casque sur cette prise ?"), it, 2);
     else sheet_open(tr("Coaxial : signal à plein niveau"), tr("Baissez d'abord l'appareil relié"), it, 2);
 }
+int ui_jack_ask(void)
+{
+    static const char HP[] = {3, SI_HEAD + 1, 0}, LN[] = {3, SI_LINE + 1, 0};
+    if (sheet_up()) return 0;
+    gc_t it[2] = {{HP, tr("Casque"), S_PHONES_GO, 0, 0}, {LN, tr("Ligne"), S_LINE_GO, 1, 0}};
+    sheet_open(tr("Câble branché (3,5 mm)"), tr("Ligne : volume au maximum, jamais un casque"), it, 2);
+    sh_out = 1;
+    sh_out_t = lv_tick_get();
+    return 1;
+}
+void ui_jack_ask_close(void) { if (sh_out) { sh_out = 0; sheet_close(); } }
 static void build_eq(void)
 {
     scr_eq = new_screen();
@@ -6456,7 +6480,7 @@ void ui_scan_tick(void)
 void ui_set_lib(lib_t *l)
 {
     lib_t *old = lib;
-    sheet_close();
+    if (!sh_out) sheet_close();            /* that question does not depend on the library (scan finished just after the start) */
     cx_clear();
     search_reset();
     lib = l;
