@@ -312,7 +312,7 @@ static unsigned pcm_rate, pcm_period;
 static int pcm_dsd;                        /* DSD output open: one engine frame = 2 ALSA frames */
 static int dsd_sil[MAXBLK * 2];            /* DSD silence (pattern 0x69): zeros would be a DC voltage */
 static int att = 160, cap = 90, st = AS_IDLE;
-static int att_alt = 50;                   /* volume of the output not in use: Bluetooth and the jacks each keep their own */
+static int att_alt = -1;                   /* volume of the output not in use: Bluetooth and the jacks each keep their own */
 void audio_set_bt_att(int a) { if (a >= 0 && a <= 255) att_alt = a; }
 static volatile int g_gain = VG_LOW;       /* volume scale (volscale.h), read by the interface */
 static int dfilter = 1;                    /* DAC filter: 0 sharp, 1 slow, 2 minimum phase */
@@ -1959,6 +1959,7 @@ int audio_init(int start_att, int att_cap, int use_rt)
     tailbuf = malloc(sizeof(int) * 2 * HIST_FR);
     mxr = mixer_open(0);
     if (!mxr) { L("mixer_open(0) a echoue"); return -1; }
+    if (att_alt < 0) att_alt = vs_bt_att(50, cap);      /* Bluetooth never used: half of its scale, whatever the cap */
     S.att = att; S.att_alt = att_alt; S.att_cap = cap;
     g_started = 1;
     pthread_create(&th, NULL, engine, NULL);
