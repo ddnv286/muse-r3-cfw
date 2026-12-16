@@ -6,7 +6,7 @@ M.U.S.E. has its own version number and a sequential build number. Builds 001 to
 
 ## 0.2.0, build 014 (2026-12-16)
 
-*Run on the device for 17 minutes over Bluetooth: no send error, and the test headset tells its volume, in steps of 8 out of 127. Its maximum and minimum were not reached during that session.*
+*Run on the device over Bluetooth, in two sessions: no send error, and the test headset tells its volume, in steps of 8 out of 127. Its maximum and minimum are not in the logs yet.*
 
 - **Headset volume**: the message now gives the level reached, and says when it is at maximum or minimum, instead of only "+" or "−". This needs a headset that tells its volume (AVRCP 1.4 or later); with the others, the old message stays
 - For that, the player declares itself to `bluetoothd`, which then asks the headset for its volume, and tells the headset whether music is playing or paused. Nothing is modified in the system
@@ -14,7 +14,7 @@ M.U.S.E. has its own version number and a sequential build number. Builds 001 to
 
 ## 0.2.0, build 013 (2026-12-16)
 
-*Run on the device for 40 minutes. The log of build 012 shows the fault: Bluetooth turned off 1.3 s after the pause button of the headphones. A pause after more than two minutes with the screen off has not been confirmed since.*
+*Run on the device for 40 minutes. The log of build 012 shows the fault: Bluetooth turned off 1.3 s after the pause button of the headphones. Confirmed with build 014: after more than two minutes with the screen off, pause, next and play from the headphones keep the connection; the player slept two minutes after the last button, and the headphones were connected again about 3 s after waking.*
 
 - **Pausing from the headphones cut Bluetooth at once**: the deep sleep delay ran from the moment the screen went off, even while music was playing. After two minutes of listening with the screen off, the first instant without playback turned Bluetooth off and put the player to sleep. The delay now runs from the last thing that happened: music, screen, cable, download, or a button, those of the headphones included. A button also starts the auto power off delay again
 - **Headphones called back sooner after deep sleep**: the player waited 5 seconds for them to come back by themselves, although it had cut the link itself. It now calls them half a second after Bluetooth is on
