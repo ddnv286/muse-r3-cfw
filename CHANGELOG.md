@@ -6,7 +6,7 @@ M.U.S.E. has its own version number and a sequential build number. Builds 001 to
 
 ## 0.2.0, build 010 (2026-12-16)
 
-*Not tested on the device yet.*
+*Run on the device: 20 minutes over Bluetooth with Wi-Fi off, steady and without send errors. Slight stutter was heard in an earlier session with Wi-Fi on; the cause is not established. Only the low gain was used. The update from the M.U.S.E. menu was also used for real.*
 
 - **Gain now acts on Bluetooth**: the setting was ignored. 100 % stays the full digital level, which nothing can exceed without clipping; medium and high gain make every level below it louder (50 % = -25, -19 or -12.5 dB). As with the jacks, changing the gain keeps the current loudness and moves the percentage
 - Bluetooth log: gain setting and ReplayGain applied to the track
