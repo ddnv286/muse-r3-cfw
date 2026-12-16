@@ -4,9 +4,19 @@ M.U.S.E. has its own version number and a sequential build number. Builds 001 to
 
 "Run on the device" means the build was flashed and used on one HiBy R3 Gen 1 (Bar). It does not mean every function was tested.
 
+## 0.2.0, build 009 (2026-12-16)
+
+*Not tested on the device yet.*
+
+- **Bluetooth played too fast, with a gap every few seconds**: the HiBy audio driver only encodes SBC and AAC at 44.1 kHz, but `bluetoothd` tells the headphones that every rate is accepted, and keeps their choice even when the driver asks for another one. Headphones that chose 48 kHz played the music 8.8 % too fast. The player now corrects the running `bluetoothd` in memory before turning Bluetooth on, so that only 44.1 kHz is announced; no system file is modified, and nothing is done if `bluetoothd` is not the expected version
+- **Bluetooth volume**: the scale went down by 127 dB, so everything below about 60 % was close to silence. It now follows the scale of the headphone output (60 % = -20 dB, 30 % = -42 dB)
+- Bluetooth and the jacks each keep their own volume. Before, a Bluetooth volume of 100 % was also applied to wired headphones after a disconnection
+- Lock screen: with the volume panel open, sliding a finger changes the volume instead of unlocking
+- Bluetooth log: codec and rate really agreed with the headphones, and who chose them
+
 ## 0.2.0, build 008 (2026-12-16)
 
-*Not tested on the device yet. Test build for the report "a Bluetooth headset is connected, but nothing is heard": the cause is not proven yet.*
+*Run on the device: its log showed that the player sent the music at the right pace, and led to build 009.*
 
 - **Headset volume** (Bluetooth screen, when a headset is connected): − and + ask the headset to change its own volume, as the HiBy player does. Until now the player could only change the level of the signal it sends
 - The Bluetooth audio driver is opened with the profile the HiBy player uses (`a2dp`) instead of `auto`

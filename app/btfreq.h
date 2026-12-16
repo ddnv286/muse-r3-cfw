@@ -1,0 +1,20 @@
+/* btfreq.h: sample rate agreed with the headphones.
+ * The HiBy audio driver only encodes SBC and AAC at 44.1 kHz, but bluetoothd tells the headphones that the player accepts every rate.
+ * Headphones that connect by themselves may then choose 48 kHz, and bluetoothd keeps that choice when the driver asks for 44.1 kHz:
+ * the music is heard 8.8 % too fast, with a gap every few seconds.
+ * The running bluetoothd is corrected in memory before the adapter is turned on; no file is modified. */
+#ifndef BTFREQ_H
+#define BTFREQ_H
+#include <stddef.h>
+#include <stdint.h>
+
+enum { BTF_NONE = -1, BTF_OTHER = -2, BTF_FAIL = -3 };   /* bluetoothd not running / not the expected version / memory not writable */
+int  btfreq_fix(void);                                   /* 0: announces 44.1 kHz only (also if already done), else BTF_* */
+int  btfreq_apply(int fd, uint64_t base);                /* same on an open /proc/<pid>/mem (separate for the tests) */
+int  btfreq_base(const char *maps, uint64_t *base);      /* text of /proc/<pid>/maps -> address of the start of the program; 0 ok */
+
+/* codec and rate really agreed at the connection, for the Bluetooth log */
+int  btfreq_parse(const uint8_t *p, size_t n, char *out, size_t cap);   /* HCI packet -> text if it sets the configuration of a stream; 0 otherwise */
+void btfreq_watch(int on);
+void btfreq_poll(void);
+#endif

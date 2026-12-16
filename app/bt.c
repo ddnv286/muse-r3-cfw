@@ -15,6 +15,7 @@
 #include "btbus.h"
 #include "app.h"
 #include "btcaps.h"
+#include "btfreq.h"
 
 #define F_LIST "/tmp/hibyui_bt_list.json"
 #define F_SCAN "/tmp/hibyui_bt_scan.json"
@@ -220,9 +221,20 @@ static int run(int kind, const char *cmd)
     return 0;
 }
 
+/* before headphones can connect: the player must announce only the rate its driver can encode */
+static void freq_fix(void)
+{
+    static int said = 1;
+    btfreq_watch(1);
+    int r = btfreq_fix();
+    if (r == said) return;
+    said = r;
+    L("bt : %s", r == 0 ? "44.1 kHz only announced to the headphones (SBC, AAC)" : r == BTF_NONE ? "bluetoothd not running, rates not corrected" :
+                 r == BTF_OTHER ? "bluetoothd is not the expected version, rates not corrected" : "memory of bluetoothd not writable, rates not corrected");
+}
 static void probe(void)
 {
-    if (access("/sys/class/bluetooth/hci0", F_OK) == 0 && access("/usr/bin/bt-adapter", X_OK) == 0) { st.state = BTS_OFF; btbus_watch_start(); bt_refresh(); }
+    if (access("/sys/class/bluetooth/hci0", F_OK) == 0 && access("/usr/bin/bt-adapter", X_OK) == 0) { st.state = BTS_OFF; freq_fix(); btbus_watch_start(); bt_refresh(); }
     else st.state = BTS_NA;
 }
 void bt_init(void) { last_load(); probe(); g_boot = 1; g_boot_t = mono(); }
@@ -275,6 +287,7 @@ int bt_power(int on)
     if (st.state == BTS_NA) return -1;
     recall_yield();
     if (!on) g_recall = 0;
+    if (on) freq_fix(); else btfreq_watch(0);
     jwant_on = on;
     if (on) return run(BTJ_POWER, "bt-adapter --set Powered On; N=$(cat /usr/resource/bt_name 2>/dev/null); [ -n \"$N\" ] && bt-adapter --set Name \"$N\"; bt-adapter --set Pairable On; bt-adapter --set DiscoverType BR_EDR; bt-adapter --set DiscoverableTimeout 0; bt-adapter --set Discoverable On; " REFRESH);   /* visible as long as Bluetooth is on, like the original /usr/bin/bt_enable: a car or a phone can pair with the R3 */
     return run(BTJ_POWER, "bt-adapter --set Powered Off; " REFRESH);
@@ -322,6 +335,7 @@ int bt_forget(const char *mac)
 
 int bt_tick(void)
 {
+    btfreq_poll();
     if (btbus_watch_poll()) g_stale = 1;            /* headphones connected or left, whatever screen is shown */
     if (g_stale && !jpid && st.state != BTS_NA) { g_stale = 0; btbus_watch_start(); bt_refresh(); }
     boot_step();

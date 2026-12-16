@@ -6268,22 +6268,17 @@ static int vol_touch, vol_moved, vol_y0, vol_p0, vol_out;   /* finger down, has 
 static uint32_t vol_t_last;
 
 static void vol_hide_cb(lv_timer_t *t) { (void)t; if (vol_touch) return; lv_obj_add_flag(vol_ov, LV_OBJ_FLAG_HIDDEN); lv_timer_pause(vol_tmr); }
-static int vol_bt;                                           /* Bluetooth: no DAC, linear scale below the cap */
+static int vol_bt;                                           /* Bluetooth: no DAC, own scale (volscale.h) */
 static int vol_top(void) { return vol_bt ? 1000 : vs_max(audio_get_gain(), cur.att_cap) * 10; }
 static int vol_pct10(void)
 {
     if (!vol_bt) return vs_pct(audio_get_gain(), cur.att, cur.att_cap) * 10;
-    int span = 255 - cur.att_cap;
-    if (span <= 0) return 0;
-    int v = (255 - cur.att) * 1000 / span;
-    return v < 0 ? 0 : v > 1000 ? 1000 : v;
+    return vs_bt_pct(cur.att, cur.att_cap) * 10;
 }
 static int vol_att_of(int p10)
 {
     if (!vol_bt) return vs_att_cap(audio_get_gain(), (p10 + 5) / 10, cur.att_cap);
-    int span = 255 - cur.att_cap;
-    int a = 255 - (p10 * span + 500) / 1000;
-    return a < cur.att_cap ? cur.att_cap : a > 255 ? 255 : a;
+    return vs_bt_att((p10 + 5) / 10, cur.att_cap);
 }
 static void vol_draw(int p10)
 {
@@ -6330,6 +6325,7 @@ static void vol_cb(lv_event_t *e)
         lv_timer_pause(vol_tmr);
     }
 }
+int ui_vol_shown(void) { return !lv_obj_has_flag(vol_ov, LV_OBJ_FLAG_HIDDEN); }
 void ui_vol_flash(void)
 {
     astatus_t s;

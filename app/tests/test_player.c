@@ -16,6 +16,16 @@ static int fails, checks;
 static void t_volume(void)
 {
     /* read from ot_devices.json: HDB 35 = 74, MDB = +12, LDB = +24 */
+    for (int cap = 0; cap <= 90; cap += 30) {                          /* Bluetooth */
+        CHECK(vs_bt_att(100, cap) == cap && vs_bt_att(0, cap) == 255 && vs_bt_pct(255, cap) == 0 && vs_bt_pct(cap, cap) == 100, "bornes Bluetooth, plafond %d", cap);
+        for (int p = 1; p <= 100; p++) CHECK(vs_bt_att(p, cap) <= vs_bt_att(p - 1, cap) && vs_bt_att(p, cap) < 255, "Bluetooth %d", p);
+        int a = 255, n = 0;
+        while (a > cap && n < 200) { int b = vs_bt_step(a, cap, 1); CHECK(b < a, "Vol+ Bluetooth bloque a %d", a); if (b >= a) break; a = b; n++; }
+        CHECK(a == cap, "Vol+ Bluetooth jusqu'a 100 %%");
+        while (a < 255 && n < 400) { int b = vs_bt_step(a, cap, -1); CHECK(b > a, "Vol- Bluetooth bloque a %d", a); if (b <= a) break; a = b; n++; }
+        CHECK(a == 255, "Vol- Bluetooth jusqu'au silence");
+    }
+    CHECK(vs_bt_att(60, 0) == 40 && vs_bt_att(30, 0) == 84, "Bluetooth 60 %% = -20 dB, 30 %% = -42 dB");
     CHECK(vs_att(VG_HIGH, 35) == 74, "HDB 35 = %d", vs_att(VG_HIGH, 35));
     CHECK(vs_att(VG_MID, 35) == 86, "MDB 35 = %d", vs_att(VG_MID, 35));
     CHECK(vs_att(VG_LOW, 35) == 98, "LDB 35 = %d", vs_att(VG_LOW, 35));

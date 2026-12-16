@@ -49,3 +49,30 @@ int vs_step(int gain, int att, int cap, int n)
     int mx = vs_max(gain, cap), p = vs_pct(gain, att, cap) + n;
     return vs_att_cap(gain, p < 0 ? 0 : p > mx ? mx : p, cap);
 }
+
+int vs_bt_att(int pct, int cap)
+{
+    if (pct <= 0) return 255;
+    int a = vs_att(VG_HIGH, pct) + (cap > 0 ? cap : 0);
+    return a > 254 ? 254 : a;                    /* 255 is silence */
+}
+int vs_bt_pct(int att, int cap)
+{
+    if (att >= 255) return 0;
+    int best = 100, bd = 1 << 20;
+    for (int p = 100; p > 0; p--) {
+        int d = vs_bt_att(p, cap) - att;
+        if (d < 0) d = -d;
+        if (d < bd) { bd = d; best = p; }
+    }
+    return best;
+}
+int vs_bt_step(int att, int cap, int n)
+{
+    int p = vs_bt_pct(att, cap) + n, a = att;
+    for (; n; p += n < 0 ? -1 : 1) {             /* with a high cap, several low % share the same level: go on to the next one */
+        a = vs_bt_att(p < 0 ? 0 : p > 100 ? 100 : p, cap);
+        if (a != att || p <= 0 || p >= 100) break;
+    }
+    return a;
+}

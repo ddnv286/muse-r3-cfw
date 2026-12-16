@@ -312,6 +312,8 @@ static unsigned pcm_rate, pcm_period;
 static int pcm_dsd;                        /* DSD output open: one engine frame = 2 ALSA frames */
 static int dsd_sil[MAXBLK * 2];            /* DSD silence (pattern 0x69): zeros would be a DC voltage */
 static int att = 160, cap = 90, st = AS_IDLE;
+static int att_alt = 50;                   /* volume of the output not in use: Bluetooth and the jacks each keep their own */
+void audio_set_bt_att(int a) { if (a >= 0 && a <= 255) att_alt = a; }
 static volatile int g_gain = VG_LOW;       /* volume scale (volscale.h), read by the interface */
 static int dfilter = 1;                    /* DAC filter: 0 sharp, 1 slow, 2 minimum phase */
 static int outm = AOUT_PHONES;             /* headphones, line output or coaxial; never remembered */
@@ -1766,12 +1768,13 @@ static void handle(cmd_t *c)
         int was = st, was_open = SNK_OK();
         if (was_open) close_pcm();                                   /* closes on the old output (cuts the DAC) */
         if (outm != AOUT_PHONES) { dac_silent(); outm = AOUT_PHONES; pthread_mutex_lock(&smx); S.outm = outm; pthread_mutex_unlock(&smx); }
+        if (want != bt_on) { int o = att; att = att_alt < cap ? cap : att_alt; att_alt = o; }
         bt_on = want;
         snprintf(bt_mac, sizeof bt_mac, "%s", m);
         snprintf(bt_dev, sizeof bt_dev, "%s", !strcmp(m, "TEST") ? "plughw:0,0" : "hibybt");
         bt_att = 255;
         L("sortie audio : %s", want ? "Bluetooth" : "locale (DAC)");
-        pthread_mutex_lock(&smx); S.bt = bt_on; S.rev++; pthread_mutex_unlock(&smx);
+        pthread_mutex_lock(&smx); S.bt = bt_on; S.att = att; S.att_alt = att_alt; S.rev++; pthread_mutex_unlock(&smx);
         notify();
         if (radio_on >= 0) { radio_idle = 0; publish_state(); }       /* the stream goes on, the output reopens by itself */
         else if (was != AS_IDLE && was_open) start_track(aud_qpos, pos, was == AS_PAUSED);
@@ -1842,7 +1845,7 @@ static void handle(cmd_t *c)
             break;
         }
         int lo = bt_on ? cap : vs_floor(g_gain, cap);
-        int n = c->type == C_VOLSET ? c->a : bt_on ? att - 2 * c->a : c->a ? vs_step(g_gain, att, cap, c->a) : att;   /* jacks: 1 % of the HiBy scale per step */
+        int n = c->type == C_VOLSET ? c->a : bt_on ? vs_bt_step(att, cap, c->a) : c->a ? vs_step(g_gain, att, cap, c->a) : att;   /* jacks: 1 % of the HiBy scale per step */
         if (n < lo) n = lo;
         if (n > 255) n = 255;
         att = n;
@@ -1956,7 +1959,7 @@ int audio_init(int start_att, int att_cap, int use_rt)
     tailbuf = malloc(sizeof(int) * 2 * HIST_FR);
     mxr = mixer_open(0);
     if (!mxr) { L("mixer_open(0) a echoue"); return -1; }
-    S.att = att; S.att_cap = cap;
+    S.att = att; S.att_alt = att_alt; S.att_cap = cap;
     g_started = 1;
     pthread_create(&th, NULL, engine, NULL);
     return 0;

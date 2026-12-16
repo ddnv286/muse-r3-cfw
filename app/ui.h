@@ -13,6 +13,7 @@ void ui_audio_event(void);
 void ui_cover_event(void);
 void ui_scan_tick(void);
 void ui_vol_flash(void);
+int  ui_vol_shown(void);                         /* volume panel on the screen: it takes the finger, even over the screensaver */
 int  ui_swipe_guard(void);             /* 1: a swipe has just changed the screen, a new contact is a bounce */
 lib_t *ui_lib(void);
 void ui_open_np(void);

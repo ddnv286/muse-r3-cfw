@@ -60,7 +60,8 @@ int main(void)
     tr[0].path = 1; strcpy(pool + 1, A);
     tr[1].path = 60; strcpy(pool + 60, B);
     for (int i = 0; i < 2; i++) { tr[i].dur_ms = SECS * 1000; tr[i].fmt = FMT_WAV; tr[i].rate = RATE; }
-    CHECK(!audio_init(128, 90, 0), "audio_init");             /* 20 % of the low gain scale: the case of the report */
+    audio_set_bt_att(128);
+    CHECK(!audio_init(150, 90, 0), "audio_init");
     /* headset connected first, then a track started */
     audio_set_bt(MAC); usleep(100000);
     audio_play_queue(&lib, idx, 2, 0); usleep(300000);
@@ -73,7 +74,7 @@ int main(void)
     audio_set_bt_codec(0); usleep(300000); heard("retour en automatique", 20000);
     /* connected while a track is playing on the jack */
     audio_set_bt(NULL); usleep(300000);
-    { astatus_t s; audio_get_status(&s); CHECK(!s.bt && s.state == AS_PLAYING, "retour a la prise"); }
+    { astatus_t s; audio_get_status(&s); CHECK(!s.bt && s.state == AS_PLAYING && s.att == 150 && s.att_alt == 90, "retour a la prise : volume %d / %d", s.att, s.att_alt); }
     audio_set_bt(MAC); usleep(300000); heard("connecte pendant la lecture", 20000);
     int alive, att, c, pk; unsigned fr;
     audio_bt_diag(&alive, &att, &c, &fr, &pk);

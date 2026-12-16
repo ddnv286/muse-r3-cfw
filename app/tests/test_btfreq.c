@@ -1,0 +1,64 @@
+/* test_btfreq.c: correction of the rates announced by bluetoothd, reading of the configuration agreed with the headphones (make test-host) */
+#define _GNU_SOURCE
+#include "btfreq.h"
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+static int checks, fails;
+#define CHECK(c) do { checks++; if (!(c)) { fails++; printf("ECHEC %s:%d : %s\n", __FILE__, __LINE__, #c); } } while (0)
+void L(const char *f, ...) { (void)f; }
+#define BASE 0x1000
+static const uint32_t W[3][3] = {{0x288f4, 0xa3a20023, 0xa3a30023}, {0x288f8, 0x240204fc, 0x2402040c}, {0x2811c, 0x2402fcff, 0x2402fc2f}};
+static void put(int fd, int i, uint32_t v) { if (pwrite(fd, &v, 4, BASE + W[i][0]) != 4) abort(); }
+static uint32_t get(int fd, int i) { uint32_t v = 0; if (pread(fd, &v, 4, BASE + W[i][0]) != 4) abort(); return v; }
+static int parse(const char *hex, char *t)
+{
+    uint8_t b[128];
+    size_t n = 0;
+    for (unsigned v; *hex && sscanf(hex, "%2x", &v) == 1; hex += 2) { b[n++] = v; while (hex[2] == ' ') hex++; }
+    t[0] = 0;
+    return btfreq_parse(b, n, t, 80);
+}
+int main(void)
+{
+    char p[] = "/tmp/btfreqXXXXXX", t[80];
+    int fd = mkstemp(p);
+    CHECK(btfreq_apply(fd, BASE) == BTF_FAIL);                             /* nothing to read */
+    for (int i = 0; i < 3; i++) put(fd, i, W[i][1]);
+    CHECK(btfreq_apply(fd, BASE) == 0);
+    for (int i = 0; i < 3; i++) CHECK(get(fd, i) == W[i][2]);
+    CHECK(btfreq_apply(fd, BASE) == 0 && get(fd, 0) == W[0][2]);           /* again: nothing changes */
+    for (int i = 0; i < 3; i++) put(fd, i, W[i][1]);
+    put(fd, 2, 0x12345678);                                                /* another version: not one word written */
+    CHECK(btfreq_apply(fd, BASE) == BTF_OTHER && get(fd, 0) == W[0][1] && get(fd, 1) == W[1][1] && get(fd, 2) == 0x12345678);
+    close(fd); unlink(p);
+
+    uint64_t a = 0;
+    CHECK(!btfreq_base("77000000-77010000 r-xp 00000000 b3:01 12   /lib/libc.so\n"
+                       "55550000-55608000 r-xp 00000000 00:0c 345        /usr/sbin/bluetoothd\n55618000-5561f000 rw-p 000b8000 00:0c 345 /usr/sbin/bluetoothd\n", &a) && a == 0x55550000);
+    CHECK(btfreq_base("55618000-5561f000 rw-p 000b8000 00:0c 345 /usr/sbin/bluetoothd\n", &a));
+    CHECK(btfreq_base("55550000-55608000 r-xp 00000000 00:0c 345 /tmp/bluetoothd\n", &a) && btfreq_base("", &a));
+
+    /* HCI ACL, L2CAP, AVDTP: set configuration with transport + codec */
+    CHECK(parse("02 0b20 1400 1000 4100 10 03 04 04 0100 0708 0002 8000 8c 84e200", t) && !strcmp(t, "AAC 48000 Hz 320000 bit/s max"));
+    CHECK(parse("02 0b20 1400 1000 4100 10 03 04 04 0100 0708 0002 8001 0c 81f400", t) && !strcmp(t, "AAC 44100 Hz 128000 bit/s max"));
+    CHECK(parse("02 0b20 1200 0e00 4100 10 03 04 04 0100 0706 0000 1115 0227", t) && !strcmp(t, "SBC 48000 Hz bitpool 2-39"));
+    CHECK(parse("02 0b20 1200 0e00 4100 10 03 04 04 0100 0706 0000 2115 0235", t) && !strcmp(t, "SBC 44100 Hz bitpool 2-53"));
+    CHECK(parse("02 0b20 0f00 0b00 4100 10 05 04 0706 0000 2115 0235", t));                     /* reconfigure: one stream number only */
+    CHECK(!parse("02 0b20 1400 1000 4100 12 03 04 04 0100 0708 0002 8000 8c 84e200", t));       /* an answer */
+    CHECK(!parse("02 0b20 1400 1000 4100 10 02 04 04 0100 0708 0002 8000 8c 84e200", t));       /* another command */
+    CHECK(!parse("02 0b20 1400 1000 4100 10 03 04 04 0100 0708 0002", t) && !parse("02 0b20", t) && !parse("", t));
+    srand(1);
+    for (int i = 0; i < 200000; i++) {                                     /* any data: no read out of bounds */
+        size_t n = rand() % 129;
+        uint8_t *b = malloc(n ? n : 1);
+        for (size_t k = 0; k < n; k++) b[k] = rand() % 4 ? rand() % 9 : rand();
+        if (n > 10) { b[0] = 2; b[9] &= 0xf0; b[10] = rand() % 2 ? 3 : 5; }
+        btfreq_parse(b, n, t, sizeof t);
+        free(b);
+    }
+    printf("test_btfreq : %d controles, %d echec(s)\n", checks, fails);
+    return fails != 0;
+}

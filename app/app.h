@@ -18,7 +18,7 @@
  * their names: changing them would lose the existing settings and playlists. */
 #define HIBYUI_NAME    "M.U.S.E."
 #define HIBYUI_VERSION "0.2.0"
-#define HIBYUI_BUILD_NO "008"
+#define HIBYUI_BUILD_NO "009"
 #define HIBYUI_UPSTREAM "Tierce CF 3.9.0"
 #define COVER_PX   248                   /* cached cover: 248x248 RGB565 (123 KB) */
 
@@ -165,6 +165,7 @@ enum { AS_IDLE = 0, AS_PLAYING = 1, AS_PAUSED = 2 };
 typedef struct {
     int state, qpos, qlen;
     uint32_t pos_ms, dur_ms;
+    int att_alt;                    /* volume of the output not in use (Bluetooth / jacks) */
     int att, att_cap;               /* attenuation 255 = silence; cap = smallest allowed value */
     uint32_t rate; int bits;
     int fmt;                        /* FMT_* of the current track */
@@ -190,6 +191,7 @@ int  audio_line_ready(void);         /* a cable is in the 3.5 mm jack */
 int  audio_out_msg(void);            /* 1 line left (cable removed), 2 coaxial left (headphones), 3 line left (Vol-); once */
 void audio_set_filter(int f);        /* 0 sharp, 1 slow, 2 minimum phase */
 int  audio_get_filter(void);
+void audio_set_bt_att(int a);                    /* Bluetooth volume kept from the last time; before any connection */
 int  audio_init(int start_att, int att_cap, int use_rt);
 void audio_shutdown(void);
 void audio_play_queue(lib_t *l, const int *idx, int n, int start);   /* copies idx, takes a ref on l */
@@ -271,6 +273,7 @@ void     usb_gadget_init(void);          /* sets the port to storage if nobody d
 int      sys_suspend(double *dur);       /* echo mem > /sys/power/state; dur = seconds spent asleep */
 
 typedef struct {
+    int att_bt;                                     /* Bluetooth volume (-1: never set); att: jacks */
     int valid, qpos, att, cap, tab, shuffle, repeat, sleep_min, qn, theme, skip_the;
     int tz, ntp_auto, bl;                           /* time zone (index), automatic NTP sync, backlight (-1 = default) */
     int wf_slp;                                     /* turn Wi-Fi off in deep sleep */

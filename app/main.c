@@ -488,7 +488,7 @@ static void persist(int force)
         p.qpos = s.qpos; p.pos_ms = s.pos_ms;
         snprintf(p.cur, sizeof p.cur, "%s", s.path);
     }
-    p.att = s.att; p.cap = s.att_cap; p.shuffle = s.shuffle; p.repeat = s.repeat; p.tab = ui_get_tab(); p.sleep_min = sleep_min; p.theme = ui_get_theme(); p.skip_the = lib_get_skip_the();
+    p.att = s.bt ? s.att_alt : s.att; p.att_bt = s.bt ? s.att : s.att_alt; p.cap = s.att_cap; p.shuffle = s.shuffle; p.repeat = s.repeat; p.tab = ui_get_tab(); p.sleep_min = sleep_min; p.theme = ui_get_theme(); p.skip_the = lib_get_skip_the();
     { int c[6]; dsp_get_eq(&p.eq_on, &p.eq_pre, c); memcpy(p.eq_c, c, sizeof c); p.rg_mode = dsp_get_rg_mode(); p.eq_magic = dsp_magic_get(); dsp_magic_state(&p.eqm_on, &p.eqm_pre); }
     p.tz = clk_get_tz(); p.ntp_auto = net_get_auto_ntp(); p.bl = opt_bl;
     p.wf_slp = net_get_sleep_off();
@@ -738,7 +738,7 @@ static void touch_read(lv_indev_t *i, lv_indev_data_t *d)
 static int sg_on, sg_x, sg_y;                    /* 1: down, position not known yet; 2: tracking */
 static void saver_down(void)
 {
-    if (ui_saver_on() == 2) { touch_ignore = 1; sg_on = 1; }
+    if (ui_saver_on() == 2) { if (!ui_vol_shown()) { touch_ignore = 1; sg_on = 1; } }   /* volume panel above it: normal touch */
     else ui_saver_stop();                        /* not shown yet: normal touch, the screensaver is cancelled */
 }
 static void saver_gest(int up)
@@ -1161,6 +1161,7 @@ int main(int argc, char **argv)
     if (opt_cap < 0) opt_cap = ps.valid && ps.cap >= 0 ? ps.cap : DEFAULT_CAP;
     if (opt_cap > 255) opt_cap = 255;
     if (ps.valid && ps.att >= 0 && !opt_norestore) opt_start = ps.att;       /* saved volume (never louder than the cap) */
+    if (ps.valid && ps.att_bt < 0 && opt_start < 90) opt_start = 90;         /* up to build 008 it could be the Bluetooth volume: once, not louder than 90 on the jacks */
     if (opt_start > 255) opt_start = 255;
     if (opt_start < opt_cap) opt_start = opt_cap;
     sleep_min = opt_sleep >= 0 ? opt_sleep : ps.valid ? ps.sleep_min : 0;
@@ -1212,6 +1213,7 @@ int main(int argc, char **argv)
 
     /* audio */
     if (audio_init(opt_start, opt_cap, opt_rt)) { L("audio_init a echoue"); bl_write(bl_orig); return 1; }
+    if (ps.valid) audio_set_bt_att(ps.att_bt);
     audio_set_bt_low(ps.valid ? ps.bt_low : 0);
     wgapp_init(ps.valid ? ps.wg : 0);
     audio_set_bt_codec(ps.valid ? ps.btcodec : 0);
