@@ -4,6 +4,15 @@ M.U.S.E. has its own version number and a sequential build number. Builds 001 to
 
 "Run on the device" means the build was flashed and used on one HiBy R3 Gen 1 (Bar). It does not mean every function was tested.
 
+## 0.2.0, build 012 (2026-12-16)
+
+*Run on the device, no problem reported so far.*
+
+- **Output picked from the jack**: the last cable plugged in is used; before, the 3.5 mm jack always won. Balanced headphones plugged in during line output take over at their own volume, without stopping the music
+- **Question for each 3.5 mm cable**: the hardware only says "plugged", so a new cable plays as headphones and a sheet offers the line output. Without an answer, it stays on headphones. Touches are ignored for the first 0.6 second, and nothing is asked during Bluetooth playback
+- The line output is left after deep sleep, and the question comes back: the cable may have been swapped meanwhile. Before, the full level was still there on waking
+- New host test: the real audio engine with simulated jacks
+
 ## 0.2.0, build 011 (2026-12-16)
 
 *Run on the device. Over Bluetooth, one earbud now and then goes silent for about a quarter of a second, with Wi-Fi on or off; the log shows nothing wrong and the cause is not established.*

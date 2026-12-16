@@ -13,4 +13,4 @@ The official HiBy firmware is **not** part of this repository and is not covered
 
 - redistribution rights for every component of the HiBy firmware
 - LGPL obligations (FFmpeg, glibc) for a statically linked binary
-- screenshots in `docs/screenshots/`, which come from Tierce CF and show third-party station logos
+- screenshots in `docs/screenshots/`: those whose name does not start with `muse_` come from Tierce CF, and some show third-party station logos

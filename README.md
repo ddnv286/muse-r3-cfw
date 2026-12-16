@@ -15,20 +15,39 @@ M.U.S.E. is based on [Tierce CF](https://github.com/kjostuff/tierce-cf) and the 
 
 | | |
 |---|---|
-| Version | 0.2.0, build 007 |
+| Version | 0.2.0, build 012 |
 | Upstream base | Tierce CF 3.9.0 |
 | Stock base | HiBy 3.7 (Bar) |
 | Status | experimental; see the [changelog](CHANGELOG.md) for what was tested on the device |
 
 ## What M.U.S.E. adds to Tierce CF 3.9.0
 
+**Listening**
+- **Output picked from the jack**: the last cable plugged in is used. The 2.5 mm balanced jack is automatic, also when it takes over from the line output. A cable in the 3.5 mm jack plays as headphones, at your volume, and a question offers the line output: the hardware cannot tell headphones from a line cable
 - **Lyrics** on the Now Playing screen: synced (LRC) and plain, read from the tags of MP3, FLAC, WAV, M4A, OGG, APE, WMA and DSF files
+- **The stock volume scale**, with Low / Medium / High gain, on the jacks and over Bluetooth
+
+**Bluetooth**
+- Music plays at the right speed with headsets that chose 48 kHz (it was 8.8 % too fast, with gaps)
+- A usable volume scale, kept apart from the volume of the jacks
+- **Headset volume**: − and + in the Bluetooth screen change the headset's own volume
+
+**Library and display**
+- Library menu in this order: Songs, Playlists, Albums, Artists, Genres, Recently played, Folders, Recently added
 - **A–Z index** to scroll long lists quickly, with Vietnamese names sorted by their base letter
 - **Korean text**, using the Hangul font already present in the official firmware
-- **The stock volume scale**, with Low / Medium / High gain
+- **Screensaver and lock screen** with clock and battery: cover, title and artist of the current track, or your own pictures. Swipe up to open
+- **M.U.S.E. theme** and boot logo; large PNG covers and pictures (up to 40 megapixels)
+
+**Power**
+- **Battery level** worked out from the voltage, and "full" taken from the charger instead of the kernel's percentage
 - **Auto power off**, deep sleep by default, and a clean shutdown on a nearly empty battery
-- **Power log**: power events, 75/50/25/10 % milestones and one battery reading per minute, written to the SD card only if the folder `R3_RESCUE/Diagnostics` exists
-- **Fixes**: exFAT cards are mounted again after USB storage mode, playlists made by the stock player open, MP3 seeking no longer decodes from the start of the file, the swipe-back gesture fires once
+- **Power and Bluetooth logs** on the SD card, only if the folder `R3_RESCUE/Diagnostics` exists
+
+**Fixes**
+- exFAT cards are mounted again after USB storage mode, and playlists made by the stock player open
+- MP3 seeking no longer decodes from the start of the file, and the seek bar no longer jumps back
+- The swipe-back gesture fires once
 
 Firmware images are not published here until source, dependency and redistribution requirements have been reviewed.
 
@@ -40,7 +59,6 @@ Firmware images are not published here until source, dependency and redistributi
 - **Native DSD** on the wired outputs (DSD64 to DSD512); converted to PCM over Bluetooth and coaxial (DSD64 only)
 - ReplayGain, 6-band equalizer with presets, and an optional "magic" mode that picks a preset from the genre
 - Outputs: headphones (3.5 mm and 2.5 mm balanced), line out, coaxial (S/PDIF), Bluetooth
-- The jack in use is picked by itself (the last one plugged); a cable in the 3.5 mm jack plays as headphones and asks whether it is a line cable, because the hardware cannot tell them apart
 - DAC digital filter choice, and an adjustable **volume limit** to protect your ears
 - **Bluetooth codec menu** (SBC, AAC, aptX, LDAC, and LDAC at its maximum bitrate): shows what your headset supports and which codec is in use with its approximate bitrate, or lets you force one
 - **USB DAC** mode (tested with Windows 10, 44.1 to 384 kHz) and USB mass storage
@@ -61,14 +79,23 @@ Firmware images are not published here until source, dependency and redistributi
 ### Device
 - Wi-Fi and Bluetooth setup on the device, automatic headset reconnection
 - Headset buttons: wired remote (centre button) and Bluetooth play, pause, next, previous
-- 23 themes (one is M.U.S.E.'s own) plus your own custom themes
-- **Screensaver** with clock and battery: cover, title and artist of the current track, or your own pictures
+- 22 themes, plus your own custom themes
 - **8 languages**: English, Français, Deutsch, Español, Italiano, Nederlands, 中文, 日本語, with matching keyboards
 - Firmware update from the menu, with checks before anything is written
 
 ## Screenshots
 
-From Tierce CF; the layout is the same.
+### M.U.S.E.
+
+| | | | |
+|:-:|:-:|:-:|:-:|
+| <img src="docs/screenshots/muse_library.png" width="180"><br>Library menu | <img src="docs/screenshots/muse_output_question.png" width="180"><br>3.5 mm cable plugged in | <img src="docs/screenshots/muse_saver_cover.png" width="180"><br>Lock screen, cover | <img src="docs/screenshots/muse_saver_picture.png" width="180"><br>Lock screen, your picture |
+
+*Drawn on a PC by the M.U.S.E. interface code, with made-up tracks and pictures: these are not captures of a player.*
+
+### Tierce CF
+
+The screens below come from Tierce CF. M.U.S.E. keeps their layout; small details differ, such as the M.U.S.E. theme at the top of the theme list.
 
 | | | |
 |:-:|:-:|:-:|
@@ -87,17 +114,20 @@ Please read these before flashing.
 - Translations were written by the AI and have not been reviewed by native speakers.
 - Wired remote: volume + and − do not work (disabled in the stock kernel).
 - Bluetooth: aptX HD and aptX Low Latency are not available (the stock Bluetooth stack cannot send them). The codec menu has been verified with two headsets.
+- Bluetooth: one earbud now and then went silent for about a quarter of a second on the test unit, with Wi-Fi on or off. The cause is not established.
 - Wi-Fi: 2.4 GHz only; no WPA3, no hidden networks, no channels 12 or 13.
 - WireGuard is **not a system-wide VPN** (the stock kernel cannot do that): only the connection to your Navidrome server goes through the tunnel; radios and everything else go out directly. IPv4, one peer. Tested with one server (wg-easy).
 - Not verified yet: Bluetooth with a car, headset reconnection after deep sleep, DLNA with a real server, native DSD with real-world files (test signals only).
 - Boot fallbacks: see [recovery and safety](docs/recovery-and-safety.md) for what was checked on a real device.
 - DSD512 shows a slight noise at high volume.
 - Battery life has not been measured against the stock firmware. The battery percentage is an estimate from the voltage, tuned on a single unit with a replaced battery; the original HiBy interface still shows its own value.
-- Line out and coaxial play at full level: **never** use line out with headphones.
+- Line out and coaxial play at full level: **never** use line out with headphones. Volume − leaves it; unplugging the cable does too, and pauses.
+- No audio output to a USB DAC and no MQA decoding (MQA files play as ordinary FLAC). The original HiBy interface can send audio to a USB DAC.
 - The interface texts in the code and the messages of some development scripts are in French: the French text is the translation key (see `app/i18n/strings.txt`).
 
 ## Settings you may want
 
+- **Output**: Settings → Output changes the answer given when the 3.5 mm cable was plugged in. The line output is never remembered: you are asked again for each new cable, after a restart with a cable already in, and after a deep sleep during which the cable may have been swapped.
 - **Station logos**: Radio France, KEXP and NTS logos are not included. Put your own images in `radio_logos/<id>.png` (or `.jpg`) on the SD card; the ids are in [`app/radio.c`](app/radio.c).
 - **Screensaver** (off by default): Settings → Display. For your own pictures, create a `screensavers` folder at the root of the SD card and put JPG or PNG files in it (360 × 480 fits the screen exactly). It starts after 30 seconds without a touch and turns the screen off after the time you choose. It is also shown when Power wakes the screen; swipe up to open. The screen stays lit meanwhile, so it uses more battery.
 - **Jamendo** needs a free `client_id` from [devportal.jamendo.com](https://devportal.jamendo.com): Settings → Online.
