@@ -6,7 +6,7 @@ M.U.S.E. has its own version number and a sequential build number. Builds 001 to
 
 ## 0.2.0, build 015 (2026-12-17)
 
-*Built, host tests pass. Not run on the device yet.*
+*Run on the device. In the log, 32 presses: the 28 that could change the level all showed it, the 4 others were at the maximum (127) or the minimum (0). It also works after Bluetooth is turned off and on again.*
 
 - **Headset volume level shown every time.** With build 014 the level appeared for the first 7 presses after a start, then once per connection, and the old "+" / "−" message came back. The cause is in the official `bluetoothd`: it numbers its commands with a counter that runs to 255, while the packet only has room for 16 values, so it stopped recognizing the answers of the headset. Corrected in memory, like the rates of build 009: no system file is modified
 - "Maximum" and "minimum" are also shown with a headset whose scale stops before the last value

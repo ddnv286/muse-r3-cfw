@@ -15,7 +15,7 @@ M.U.S.E. is based on [Tierce CF](https://github.com/kjostuff/tierce-cf) and the 
 
 | | |
 |---|---|
-| Version | 0.2.0, build 014 |
+| Version | 0.2.0, build 015 |
 | Upstream base | Tierce CF 3.9.0 |
 | Stock base | HiBy 3.7 (Bar) |
 | Status | experimental; see the [changelog](CHANGELOG.md) for what was tested on the device |
