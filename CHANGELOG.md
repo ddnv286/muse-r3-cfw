@@ -4,6 +4,15 @@ M.U.S.E. has its own version number and a sequential build number. Builds 001 to
 
 "Run on the device" means the build was flashed and used on one HiBy R3 Gen 1 (Bar). It does not mean every function was tested.
 
+## 0.2.0, build 008 (2026-12-16)
+
+*Not tested on the device yet. Test build for the report "a Bluetooth headset is connected, but nothing is heard": the cause is not proven yet.*
+
+- **Headset volume** (Bluetooth screen, when a headset is connected): − and + ask the headset to change its own volume, as the HiBy player does. Until now the player could only change the level of the signal it sends
+- The Bluetooth audio driver is opened with the profile the HiBy player uses (`a2dp`) instead of `auto`
+- **Bluetooth log**: with the folder `R3_RESCUE/Diagnostics` on the SD card, `bluetooth.log` tells every 10 seconds how far the sound goes (level sent, messages of the driver, state of the stream, data sent by the radio). Device addresses are masked
+- New host test: the real audio engine connected to a simulated Bluetooth output
+
 ## 0.2.0, build 007 (2026-12-15)
 
 *Not tested on the device yet.*

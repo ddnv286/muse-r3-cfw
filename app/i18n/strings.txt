@@ -355,6 +355,10 @@ AAC : débit réduit · ~200 kbit/s|AAC: reduced bitrate · ~200 kbit/s|AAC: red
 Automatique : le meilleur disponible|Automatic: the best available|Automatisch: das Beste verfügbare|Automático: el mejor disponible|Automatico: il migliore disponibile|Automatisch: de beste beschikbare|自动：选用最佳编码|自動：最適なものを選択
 Codecs du casque non lus : tous proposés|Headset codecs not read: all offered|Codecs nicht gelesen: alle angeboten|Códecs no leídos: se ofrecen todos|Codec non letti: mostrati tutti|Codecs niet gelezen: alles aangeboden|未读到耳机编码：全部列出|対応不明：すべて表示
 Codec Bluetooth|Bluetooth codec|Bluetooth-Codec|Códec Bluetooth|Codec Bluetooth|Bluetooth-codec|蓝牙编码|Bluetoothコーデック
+Volume du casque|Headset volume|Kopfhörerlautstärke|Volumen del auricular|Volume della cuffia|Volume koptelefoon|耳机音量|ヘッドホンの音量
+Volume du casque +|Headset volume +|Kopfhörerlautstärke +|Volumen del auricular +|Volume della cuffia +|Volume koptelefoon +|耳机音量 +|ヘッドホンの音量 +
+Volume du casque −|Headset volume −|Kopfhörerlautstärke −|Volumen del auricular −|Volume della cuffia −|Volume koptelefoon −|耳机音量 −|ヘッドホンの音量 −
+Le casque ne répond pas|The headset does not answer|Der Kopfhörer antwortet nicht|El auricular no responde|La cuffia non risponde|De koptelefoon reageert niet|耳机没有响应|ヘッドホンが応答しません
 Codec imposé|Codec forced|Codec fest gewählt|Códec forzado|Codec imposto|Codec vastgezet|已指定编码|コーデック固定
 Codec automatique|Codec automatic|Codec automatisch|Códec automático|Codec automatico|Codec automatisch|编码自动|コーデック自動
 Association…|Pairing…|Wird gekoppelt…|Vinculando…|Associazione…|Koppelen…|正在配对…|ペアリング中…

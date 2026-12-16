@@ -305,6 +305,8 @@ static pid_t bt_pid;
 static double bt_end, bt_t0;
 static unsigned bt_rate_o;
 static uint32_t bt_rng = 0x2468ace1u;
+static volatile unsigned bt_frames;       /* what was really sent to aplay, for the Bluetooth log */
+static volatile int bt_peak;
 #define SNK_OK() (pcm || bt_open)
 static unsigned pcm_rate, pcm_period;
 static int pcm_dsd;                        /* DSD output open: one engine frame = 2 ALSA frames */
@@ -549,7 +551,7 @@ static int bt_start(unsigned rate)
     FILE *f = fopen("/tmp/hibyui_home/.asoundrc", "w");
     if (!f) return -1;
     if (own) fprintf(f, "pcm_type.bluetooth { lib \"%s\" }\n", mod);
-    fprintf(f, "pcm.hibybt {\n  type plug\n  slave.pcm { type bluetooth device \"%s\" profile \"auto\" }\n}\n", bt_mac);
+    fprintf(f, "pcm.hibybt {\n  type plug\n  slave.pcm { type bluetooth device \"%s\" profile \"a2dp\" }\n}\n", bt_mac);
     fclose(f);
     int p[2];
     if (pipe(p)) return -1;
@@ -614,6 +616,9 @@ static int bt_write(const int *b, unsigned n)
         long v = lrintf((float)b[i] * g + (float)(r1 - r2) * (1.0f / 65536.0f));
         o[i] = v > 32767 ? 32767 : v < -32768 ? -32768 : (int16_t)v;
     }
+    int pk = bt_peak;
+    for (unsigned i = 0; i < 2 * n; i++) { int a = abs(o[i]); if (a > pk) pk = a; }
+    bt_peak = pk;
     const char *p = (const char *)o;
     size_t left = (size_t)n * 4;
     double t0 = mono();
@@ -634,7 +639,16 @@ static int bt_write(const int *b, unsigned n)
     double now = mono();
     if (bt_end < now) bt_end = now;
     bt_end += (double)n / bt_rate_o;
+    bt_frames += n;
     return 0;
+}
+/* main thread; approximate on purpose (no lock): only for the log */
+void audio_bt_diag(int *alive, int *a, int *c, unsigned *frames, int *peak)
+{
+    static unsigned last;
+    unsigned f = bt_frames;
+    *alive = bt_pid > 0; *a = bt_att; *c = cap; *frames = f - last; *peak = bt_peak;
+    last = f; bt_peak = 0;
 }
 static long snk_delay(void)
 {

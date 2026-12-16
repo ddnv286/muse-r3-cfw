@@ -143,27 +143,54 @@ static const char *state_value(const uint8_t *b, int len)
     return NULL;
 }
 
-int btbus_sink(const char *mac)
+/* D-Bus path of a device on the default adapter; 0 ok */
+static int dev_path(int fd, const char *mac, char *path, size_t cap)
 {
-    int fd = bus_open();
-    if (fd < 0) return SINK_UNKNOWN;
-    uint8_t body[1024];
-    int len, res = SINK_UNKNOWN;
+    uint8_t body[256];
+    int len;
     uint32_t n;
-    char path[96];
-    if (call(fd, 2, "org.bluez", "/", "org.bluez.Manager", "DefaultAdapter", NULL, body, sizeof body, &len) || len < 5) goto out;
+    if (call(fd, 2, "org.bluez", "/", "org.bluez.Manager", "DefaultAdapter", NULL, body, sizeof body, &len) || len < 5) return -1;
     memcpy(&n, body, 4);
-    if (n > 60 || (int)n + 5 > len) goto out;
-    int o = snprintf(path, sizeof path, "%.*s/dev_%s", (int)n, (const char *)body + 4, mac);
+    if (n > 60 || (int)n + 5 > len) return -1;
+    int o = snprintf(path, cap, "%.*s/dev_%s", (int)n, (const char *)body + 4, mac);
+    if (o < 0 || (size_t)o >= cap) return -1;
     for (int i = o - (int)strlen(mac); i < o; i++) if (path[i] == ':') path[i] = '_';
-    int r = call(fd, 3, "org.bluez", path, "org.bluez.AudioSink", "GetProperties", NULL, body, sizeof body, &len);
+    return 0;
+}
+int btbus_sink_text(const char *mac, char *out, size_t cap)
+{
+    int fd = bus_open(), res = SINK_UNKNOWN;
+    snprintf(out, cap, "?");
+    if (fd < 0) return res;
+    uint8_t body[1024];
+    int len, r;
+    char path[96];
+    if (dev_path(fd, mac, path, sizeof path)) goto out;
+    r = call(fd, 3, "org.bluez", path, "org.bluez.AudioSink", "GetProperties", NULL, body, sizeof body, &len);
     if (r < 0) goto out;
     res = SINK_NONE;                                  /* error from the service: no audio output on this device */
     const char *s = r ? NULL : state_value(body, len);
-    if (s) res = !strcmp(s, "connected") || !strcmp(s, "playing") ? SINK_UP : !strcmp(s, "connecting") ? SINK_PENDING : SINK_NONE;
+    if (s) {
+        snprintf(out, cap, "%s", s);
+        res = !strcmp(s, "connected") || !strcmp(s, "playing") ? SINK_UP : !strcmp(s, "connecting") ? SINK_PENDING : SINK_NONE;
+    } else snprintf(out, cap, "none");
 out:
     close(fd);
     return res;
+}
+int btbus_sink(const char *mac) { char t[16]; return btbus_sink_text(mac, t, sizeof t); }
+
+/* Volume of the headset itself: the "volume up / down" keys of AVRCP, as in the HiBy player. bluetoothd also has an absolute volume
+ * (Control.SetProperties, AbsVolume), but it cannot be called: the table declares a{sv} and the function only reads s + v. */
+int btbus_volume(const char *mac, int up)
+{
+    int fd = bus_open(), r = -1, len;
+    if (fd < 0) return -1;
+    uint8_t body[256];
+    char path[96];
+    if (!dev_path(fd, mac, path, sizeof path)) r = call(fd, 3, "org.bluez", path, "org.bluez.Control", up ? "VolumeUp" : "VolumeDown", NULL, body, sizeof body, &len);
+    close(fd);
+    return r;
 }
 
 void btbus_watch_start(void)

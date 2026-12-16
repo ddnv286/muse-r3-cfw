@@ -10,6 +10,7 @@
 #include "net.h"
 #include "btlow.h"
 #include "btcaps.h"
+#include "btbus.h"
 #include "volscale.h"
 #include "bt.h"
 #include "fwupd.h"
@@ -79,6 +80,7 @@ enum {
     A_RQ_OPEN, A_RSHOW_OPEN, A_RSHOW0, A_RSHOW1, A_RSHOW2, A_RSHOW3, A_RSHOW4, A_LANG_OPEN, A_NB_M, A_NB_P, A_CC_M, A_CC_P, A_CC_CLEAR, A_DL_DIR, A_BT_CODEC,
     A_GAIN = 201, A_PO_M = 202, A_PO_P = 203,
     A_SV_OPEN = 204, A_SV_BACK, A_SV0, A_SV1, A_SV2, A_SV_M, A_SV_P, A_SV_FILE, A_SV_TEST,      /* screensaver */
+    A_BT_VM = 213, A_BT_VP,                            /* volume of the Bluetooth headset itself */
     A_LYRICS = 200,                                    /* A_BT_CODEC is already 99: free room between A_BTN0 + BT_MAX (150) and A_RG0 */
     A_WFN0 = 100, A_BTN0 = 140, A_TZ0 = 120, A_RG0 = 220, A_PRE0 = 230, A_LANG0 = 240, A_LANG_LAST = A_LANG0 + LANG_N - 1, A_SRC0 = 260, A_AZ0 = 300, A_SH0 = 450, A_KEY0 = 500
 };
@@ -86,7 +88,7 @@ enum { SA_URL = SRC_N, SA_USER, SA_PASS, SA_TEST, SA_JMKEY, SA_OPEN, SA_NPFAV, S
 
 _Static_assert(A_BT_CODEC < A_WFN0, "identifiants d'action : A_WFN0 est reserve");
 _Static_assert(A_TZ0 + TZ_MAX <= A_BTN0, "identifiants d'action : fuseaux horaires");
-_Static_assert(A_SV_TEST < A_RG0, "identifiants d'action : economiseur d'ecran");
+_Static_assert(A_SV_TEST < A_BT_VM && A_BT_VP < A_RG0, "identifiants d'action : economiseur d'ecran");
 _Static_assert(A_GAIN < A_RG0 && A_GAIN != A_LYRICS, "identifiants d'action : A_GAIN");
 _Static_assert(A_LYRICS >= A_BTN0 + 10 && A_LYRICS < A_RG0, "identifiants d'action : A_LYRICS hors des plages A_BTN0..A_RG0");
 typedef struct vlist {
@@ -5126,7 +5128,7 @@ static void man_cb(lv_event_t *e) { int id = (int)(intptr_t)lv_event_get_user_da
 #define BT_MAX 10
 static bdev_t bt_dv[BT_MAX];
 static int bt_n, bt_sel;
-static lv_obj_t *bt_stat1, *bt_stat2, *bt_trk, *bt_knob, *bt_box, *bt_msg, *bt_hdr, *bt_scanb, *bt_scanl, *bt_icon, *bt_codrow, *bt_codval, *bt_list_sc;
+static lv_obj_t *bt_stat1, *bt_stat2, *bt_trk, *bt_knob, *bt_box, *bt_msg, *bt_hdr, *bt_scanb, *bt_scanl, *bt_icon, *bt_codrow, *bt_codval, *bt_volrow, *bt_list_sc;
 static lv_obj_t *bt_row[BT_MAX], *bt_rt[BT_MAX], *bt_rs[BT_MAX], *bt_bar[BT_MAX][4];
 static uint32_t bt_poll_t;
 static int bt_autoscan;
@@ -5159,15 +5161,16 @@ static void bt_rows(void)
     else lv_obj_add_flag(bt_msg, LV_OBJ_FLAG_HIDDEN);
 }
 static const char *const BTC_LABEL[BTC_N] = {N_("Automatique"), "SBC", "AAC", "aptX", "LDAC", "LDAC Max"};
-static void bt_layout(int conn)                        /* the "Codec" line is inserted below the state when headphones are connected */
+static void bt_layout(int conn)                        /* the "Codec" and "Headset volume" lines are inserted below the state when headphones are connected */
 {
-    int dy = conn ? 56 : 0;
+    int dy = conn ? 112 : 0;
     lv_obj_set_y(bt_hdr, 158 + dy);
     lv_obj_set_y(bt_scanb, 148 + dy);
     lv_obj_set_y(bt_msg, 200 + dy);
     lv_obj_set_y(bt_list_sc, 182 + dy);
     lv_obj_set_height(bt_list_sc, SH - 182 - dy);
-    if (conn) lv_obj_clear_flag(bt_codrow, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(bt_codrow, LV_OBJ_FLAG_HIDDEN);
+    if (conn) { lv_obj_clear_flag(bt_codrow, LV_OBJ_FLAG_HIDDEN); lv_obj_clear_flag(bt_volrow, LV_OBJ_FLAG_HIDDEN); }
+    else { lv_obj_add_flag(bt_codrow, LV_OBJ_FLAG_HIDDEN); lv_obj_add_flag(bt_volrow, LV_OBJ_FLAG_HIDDEN); }
 }
 static int btc_base(int c) { return c == BTC_LDACHQ ? BTC_LDAC : c; }     /* the codec of the link, whatever the bitrate */
 static void bt_status_refresh(void)
@@ -5239,6 +5242,15 @@ static void codec_sheet(void)
     snprintf(sub, sizeof sub, "%s", tr(info));
     cx_clear();
     sheet_open(tr("Codec Bluetooth"), sub, it, BTC_N);
+}
+/* the volume keys of the player only change the signal; this one asks the headset to change its own volume, by one step */
+static void bt_headset_vol(int up)
+{
+    const char *mac = bt_status()->cur_mac;
+    if (!mac[0]) return;
+    int r = btbus_volume(mac, up);
+    L("bt : volume du casque %s -> %d", up ? "+" : "-", r);
+    ui_toast(r ? tr("Le casque ne répond pas") : up ? tr("Volume du casque +") : tr("Volume du casque −"));
 }
 static void codec_set(int c)
 {
@@ -5362,6 +5374,11 @@ static void build_bt(void)
     bt_codval = lbl(bt_codrow, f16, T_ACC, 120, 12, 170, RIGHT);
     ico(bt_codrow, LV_SYMBOL_RIGHT, S14, T_TX2, 300, 0, 34, 48);
     lv_obj_add_flag(bt_codrow, LV_OBJ_FLAG_HIDDEN);
+    bt_volrow = fbox(scr_bt, 8, 206, 344, 48, F_SF, 12);
+    lbt(bt_volrow, f16, T_TX, 14, 12, 210, LEFT, tr("Volume du casque"));
+    b = tap(bt_volrow, 232, 0, 52, 48, -1, 12, A_BT_VM); ico(b, LV_SYMBOL_MINUS, S14, T_TX, 0, 0, 52, 48);
+    b = tap(bt_volrow, 288, 0, 52, 48, -1, 12, A_BT_VP); ico(b, LV_SYMBOL_PLUS, S14, T_TX, 0, 0, 52, 48);
+    lv_obj_add_flag(bt_volrow, LV_OBJ_FLAG_HIDDEN);
     lv_obj_t *sc = lv_obj_create(scr_bt);
     bt_list_sc = sc;
     lv_obj_remove_style_all(sc);
@@ -5441,6 +5458,7 @@ static int m5_act(int id)
     case A_FW_HIBY: hiby_ask(); return 1;
     case A_BT: bt_open_screen(); return 1;
     case A_BT_CODEC: codec_sheet(); return 1;
+    case A_BT_VM: case A_BT_VP: bt_headset_vol(id == A_BT_VP); return 1;
     case A_BT_TOG: bt_toggle(); return 1;
     case A_BT_SCAN: bt_scan_tap(); return 1;
     }

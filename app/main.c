@@ -22,6 +22,8 @@
 #include "net.h"
 #include "bt.h"
 #include "btcaps.h"
+#include "btbus.h"
+#include "btdiag.h"
 #include "dac.h"
 #include "radio.h"
 #include "browse.h"
@@ -61,6 +63,14 @@ static int pwr_dry;                       /* trial: logs the final command witho
 #define LOG_MAX (512 * 1024)              /* the log is in RAM (/tmp): beyond this it starts again from zero */
 void L(const char *f, ...)
 {
+    if (btdiag_wants(f)) {                /* also kept for the card, see btdiag.h */
+        char b[400];
+        va_list v;
+        va_start(v, f);
+        vsnprintf(b, sizeof b, f, v);
+        va_end(v);
+        btdiag_add(b);
+    }
     if (!lg) return;
     struct stat st;
     if (!fstat(fileno(lg), &st) && st.st_size > LOG_MAX && ftruncate(fileno(lg), 0)) { /* harmless */ }
@@ -382,6 +392,37 @@ static const pl_sample_t *pl_now(void)
                       .out = s.bt ? "bluetooth" : s.outm == AOUT_LINE ? "line" : s.outm == AOUT_COAX ? "coax" : "phones"};
     return &p;
 }
+/* Bluetooth log: every 10 s while a headset is the output */
+static void bt_diag(double now)
+{
+    static double t, t_fl;
+    static bthci_t h0;
+    static char said[300];
+    astatus_t s;
+    audio_get_status(&s);
+    const char *mac = bt_status()->cur_mac;
+    if (s.bt && mac[0] && now - t >= 10) {
+        t = now;
+        int alive, att, cap, peak, act = 0;
+        unsigned fr, mask = 0;
+        bthci_t h = {0};
+        char st[16], e[300] = "";
+        audio_bt_diag(&alive, &att, &cap, &fr, &peak);
+        int hr = btdiag_hci(&h);
+        btbus_sink_text(mac, st, sizeof st);
+        btcaps_get(mac, &mask, &act);
+        char b[400];
+        snprintf(b, sizeof b, "player=%s aplay=%d att=%d cap=%d frames=%u peak=%ddB stream=%s codec=%d/%d hci=%s acl_tx=%u acl_rx=%u sco_tx=%u err_tx=%u bytes_tx=%u",
+                 s.state == AS_PLAYING ? "playing" : s.state == AS_PAUSED ? "paused" : "idle", alive, att, cap, fr, btdiag_db(peak), st, audio_get_bt_codec(), act,
+                 hr ? "?" : "ok", h.acl_tx - h0.acl_tx, h.acl_rx - h0.acl_rx, h.sco_tx - h0.sco_tx, h.err_tx - h0.err_tx, h.byte_tx - h0.byte_tx);
+        h0 = h;
+        btdiag_add(b);
+        FILE *f = fopen("/tmp/hibyui_aplay.log", "re");           /* aplay may complain without stopping */
+        if (f) { size_t n = fread(e, 1, sizeof e - 1, f); e[n] = 0; fclose(f); }
+        if (strcmp(e, said)) { snprintf(said, sizeof said, "%s", e); if (e[0]) { snprintf(b, sizeof b, "aplay: %s", e); btdiag_add(b); } }
+    }
+    if (now - t_fl >= 5) { t_fl = now; btdiag_flush(DIAG_DIR, time(NULL)); }
+}
 static void pl_note(void) { pwrlog_state(mono(), pl_now()); }
 static void pl_start(int relang)
 {
@@ -403,6 +444,7 @@ static void pl_stop(void)
     else if (pwr_req == PW_UPDATE) { why = "firmware_update"; from = "settings"; }
     else if (pwr_req == PW_HIBY) { why = "switch_to_hiby"; from = "settings"; }
     pwrlog_exit(time(NULL), mono(), pl_now(), why, from);
+    btdiag_flush(DIAG_DIR, time(NULL));
 }
 static void power_off_self(const char *why, const char *from)
 {
@@ -1350,6 +1392,7 @@ int main(int argc, char **argv)
         if (net_tick(screen_on)) ui_net_event();
         if (screen_on) net_wake_restore();             /* sleep given up after the cut: turn everything on again */
         if (bt_tick()) ui_bt_event();
+        bt_diag(mono());
         (void)idx_touch; (void)idx_adc; (void)idx_gpio;
         now = mono();
         if (vol_dir && now >= vol_next) { vol_apply(vol_dir); vol_next = now + 0.12; }

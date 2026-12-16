@@ -18,7 +18,7 @@
  * their names: changing them would lose the existing settings and playlists. */
 #define HIBYUI_NAME    "M.U.S.E."
 #define HIBYUI_VERSION "0.2.0"
-#define HIBYUI_BUILD_NO "007"
+#define HIBYUI_BUILD_NO "008"
 #define HIBYUI_UPSTREAM "Tierce CF 3.9.0"
 #define COVER_PX   248                   /* cached cover: 248x248 RGB565 (123 KB) */
 
@@ -226,6 +226,7 @@ int  audio_get_bt_codec(void);
 int  audio_out_port(void);                    /* wanted "Output Port Switch" from the plugged jack: 2 (3.5 mm) or 3 (2.5 mm) */
 int  audio_bt_codec_fell(void);                 /* 1 once if the headphones refused the forced codec (back to automatic) */
 const char *audio_bt_codec_name(int c);         /* "SBC", "AAC", "APTX", "LDAC_ABR"; NULL for automatic */
+void audio_bt_diag(int *alive, int *att, int *cap, unsigned *frames, int *peak);   /* log: aplay running, volume, frames and peak sent since the last call */
 void audio_set_bt(const char *mac);              /* NULL or "": local output (DAC); otherwise address AA:BB:.. of the connected device */
 void audio_lock(int on);                         /* on=1: stops playback, closes the files, refuses every command (waits) */
 /* restores a paused queue (without opening the PCM); takes a ref on l; idx/rank copied */
