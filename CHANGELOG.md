@@ -6,7 +6,7 @@ M.U.S.E. has its own version number and a sequential build number. Builds 001 to
 
 ## 0.2.0, build 011 (2026-12-16)
 
-*Not tested on the device yet.*
+*Run on the device. Over Bluetooth, one earbud now and then goes silent for about a quarter of a second, with Wi-Fi on or off; the log shows nothing wrong and the cause is not established.*
 
 - **Library menu in a new order**: Songs, Playlists, Albums, Artists, Genres, Recently played, Folders, Recently added. The online sources that are shown stay above them
 
