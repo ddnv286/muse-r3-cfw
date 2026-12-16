@@ -52,7 +52,7 @@
 enum { M_ROOT, M_ARTISTS, M_ALBUMS, M_GENRES, M_TRACKS_ALL, M_PLAYLISTS, M_RECENT_ADD, M_RECENT_PLAY, M_FOLDER,
        M_ALBUMS_OF, M_TRACKS_ALBUM, M_ALBUMS_GENRE, M_TRACKS_GALB, M_PLAYLIST, M_JM_HOME, M_JM_GENRES, M_JM_PAGE, M_NW_HOME, M_NW_PAGE };
 enum { R_ART, R_ALB, R_GEN, R_TIT, R_PL, R_NEW, R_HIST, R_DIR, R_JAM, R_AU, R_NET, R_NAVI, R_N };
-static const int ROOT_ORDER[R_N] = {R_NAVI, R_JAM, R_AU, R_NET, R_ART, R_ALB, R_GEN, R_TIT, R_PL, R_NEW, R_HIST, R_DIR};   /* lines of the menu */
+static const int ROOT_ORDER[R_N] = {R_NAVI, R_JAM, R_AU, R_NET, R_TIT, R_PL, R_ALB, R_ART, R_GEN, R_HIST, R_DIR, R_NEW};   /* lines of the menu */
 /* online sources shown or not (Settings › Online sources, ui_src.inc) */
 enum { SRC_NV, SRC_JAM, SRC_AU, SRC_NET, SRC_N };
 static const char *const SRC_KEY[SRC_N] = {"src_navidrome", "src_jamendo", "src_audius", "src_dlna"};

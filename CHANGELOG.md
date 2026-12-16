@@ -4,6 +4,12 @@ M.U.S.E. has its own version number and a sequential build number. Builds 001 to
 
 "Run on the device" means the build was flashed and used on one HiBy R3 Gen 1 (Bar). It does not mean every function was tested.
 
+## 0.2.0, build 011 (2026-12-16)
+
+*Not tested on the device yet.*
+
+- **Library menu in a new order**: Songs, Playlists, Albums, Artists, Genres, Recently played, Folders, Recently added. The online sources that are shown stay above them
+
 ## 0.2.0, build 010 (2026-12-16)
 
 *Run on the device: 20 minutes over Bluetooth with Wi-Fi off, steady and without send errors. Slight stutter was heard in an earlier session with Wi-Fi on; the cause is not established. Only the low gain was used. The update from the M.U.S.E. menu was also used for real.*
