@@ -9,8 +9,9 @@ int vs_max(int gain, int cap);                   /* highest useful % below the c
 int vs_att_cap(int gain, int pct, int cap);      /* % -> attenuation, cap applied */
 int vs_pct(int gain, int att, int cap);          /* attenuation -> nearest %, 0..vs_max() */
 int vs_step(int gain, int att, int cap, int n);  /* n steps of 1 % (positive: louder) */
-/* Bluetooth: same scale at "high" gain, 100 % = full digital level. att - cap = 0.5 dB steps below full level */
-int vs_bt_att(int pct, int cap);
-int vs_bt_pct(int att, int cap);
-int vs_bt_step(int att, int cap, int n);
+/* Bluetooth: 100 % = full digital level at every gain, nothing can be louder without clipping. The gain sets how fast the level
+ * goes down below it: low = HDB table, medium = 3/4 of its dB, high = half. att - cap = 0.5 dB steps below full level */
+int vs_bt_att(int gain, int pct, int cap);
+int vs_bt_pct(int gain, int att, int cap);
+int vs_bt_step(int gain, int att, int cap, int n);
 #endif

@@ -50,28 +50,29 @@ int vs_step(int gain, int att, int cap, int n)
     return vs_att_cap(gain, p < 0 ? 0 : p > mx ? mx : p, cap);
 }
 
-int vs_bt_att(int pct, int cap)
+int vs_bt_att(int gain, int pct, int cap)
 {
     if (pct <= 0) return 255;
-    int a = vs_att(VG_HIGH, pct) + (cap > 0 ? cap : 0);
+    if (gain < 0 || gain >= VG_N) gain = VG_LOW;
+    int a = (vs_att(VG_HIGH, pct) * (4 - gain) + 2) / 4 + (cap > 0 ? cap : 0);
     return a > 254 ? 254 : a;                    /* 255 is silence */
 }
-int vs_bt_pct(int att, int cap)
+int vs_bt_pct(int gain, int att, int cap)
 {
     if (att >= 255) return 0;
     int best = 100, bd = 1 << 20;
     for (int p = 100; p > 0; p--) {
-        int d = vs_bt_att(p, cap) - att;
+        int d = vs_bt_att(gain, p, cap) - att;
         if (d < 0) d = -d;
         if (d < bd) { bd = d; best = p; }
     }
     return best;
 }
-int vs_bt_step(int att, int cap, int n)
+int vs_bt_step(int gain, int att, int cap, int n)
 {
-    int p = vs_bt_pct(att, cap) + n, a = att;
-    for (; n; p += n < 0 ? -1 : 1) {             /* with a high cap, several low % share the same level: go on to the next one */
-        a = vs_bt_att(p < 0 ? 0 : p > 100 ? 100 : p, cap);
+    int p = vs_bt_pct(gain, att, cap) + n, a = att;
+    for (; n; p += n < 0 ? -1 : 1) {             /* several % can share the same level: go on to the next one */
+        a = vs_bt_att(gain, p < 0 ? 0 : p > 100 ? 100 : p, cap);
         if (a != att || p <= 0 || p >= 100) break;
     }
     return a;

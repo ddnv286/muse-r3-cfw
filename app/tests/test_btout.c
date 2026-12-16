@@ -61,7 +61,7 @@ int main(void)
     tr[1].path = 60; strcpy(pool + 60, B);
     for (int i = 0; i < 2; i++) { tr[i].dur_ms = SECS * 1000; tr[i].fmt = FMT_WAV; tr[i].rate = RATE; }
     CHECK(!audio_init(150, 90, 0), "audio_init");
-    { astatus_t s; audio_get_status(&s); CHECK(vs_bt_pct(s.att_alt, 90) == 50, "premiere connexion : %d %%", vs_bt_pct(s.att_alt, 90)); }
+    { astatus_t s; audio_get_status(&s); CHECK(vs_bt_pct(VG_LOW, s.att_alt, 90) == 50, "premiere connexion : %d %%", vs_bt_pct(VG_LOW, s.att_alt, 90)); }
     audio_set_bt_att(128);
     /* headset connected first, then a track started */
     audio_set_bt(MAC); usleep(100000);

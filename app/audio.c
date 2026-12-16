@@ -1845,7 +1845,7 @@ static void handle(cmd_t *c)
             break;
         }
         int lo = bt_on ? cap : vs_floor(g_gain, cap);
-        int n = c->type == C_VOLSET ? c->a : bt_on ? vs_bt_step(att, cap, c->a) : c->a ? vs_step(g_gain, att, cap, c->a) : att;   /* jacks: 1 % of the HiBy scale per step */
+        int n = c->type == C_VOLSET ? c->a : bt_on ? vs_bt_step(g_gain, att, cap, c->a) : c->a ? vs_step(g_gain, att, cap, c->a) : att;   /* jacks: 1 % of the HiBy scale per step */
         if (n < lo) n = lo;
         if (n > 255) n = 255;
         att = n;
@@ -1959,7 +1959,7 @@ int audio_init(int start_att, int att_cap, int use_rt)
     tailbuf = malloc(sizeof(int) * 2 * HIST_FR);
     mxr = mixer_open(0);
     if (!mxr) { L("mixer_open(0) a echoue"); return -1; }
-    if (att_alt < 0) att_alt = vs_bt_att(50, cap);      /* Bluetooth never used: half of its scale, whatever the cap */
+    if (att_alt < 0) att_alt = vs_bt_att(VG_LOW, 50, cap);      /* Bluetooth never used: half of its scale, whatever the cap */
     S.att = att; S.att_alt = att_alt; S.att_cap = cap;
     g_started = 1;
     pthread_create(&th, NULL, engine, NULL);

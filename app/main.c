@@ -412,8 +412,8 @@ static void bt_diag(double now)
         btbus_sink_text(mac, st, sizeof st);
         btcaps_get(mac, &mask, &act);
         char b[400];
-        snprintf(b, sizeof b, "player=%s aplay=%d att=%d cap=%d frames=%u peak=%ddB stream=%s codec=%d/%d hci=%s acl_tx=%u acl_rx=%u sco_tx=%u err_tx=%u bytes_tx=%u",
-                 s.state == AS_PLAYING ? "playing" : s.state == AS_PAUSED ? "paused" : "idle", alive, att, cap, fr, btdiag_db(peak), st, audio_get_bt_codec(), act,
+        snprintf(b, sizeof b, "player=%s aplay=%d att=%d cap=%d gain=%d rg=%.1fdB frames=%u peak=%ddB stream=%s codec=%d/%d hci=%s acl_tx=%u acl_rx=%u sco_tx=%u err_tx=%u bytes_tx=%u",
+                 s.state == AS_PLAYING ? "playing" : s.state == AS_PAUSED ? "paused" : "idle", alive, att, cap, audio_get_gain(), s.rg_db, fr, btdiag_db(peak), st, audio_get_bt_codec(), act,
                  hr ? "?" : "ok", h.acl_tx - h0.acl_tx, h.acl_rx - h0.acl_rx, h.sco_tx - h0.sco_tx, h.err_tx - h0.err_tx, h.byte_tx - h0.byte_tx);
         h0 = h;
         btdiag_add(b);

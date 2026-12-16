@@ -6273,12 +6273,12 @@ static int vol_top(void) { return vol_bt ? 1000 : vs_max(audio_get_gain(), cur.a
 static int vol_pct10(void)
 {
     if (!vol_bt) return vs_pct(audio_get_gain(), cur.att, cur.att_cap) * 10;
-    return vs_bt_pct(cur.att, cur.att_cap) * 10;
+    return vs_bt_pct(audio_get_gain(), cur.att, cur.att_cap) * 10;
 }
 static int vol_att_of(int p10)
 {
     if (!vol_bt) return vs_att_cap(audio_get_gain(), (p10 + 5) / 10, cur.att_cap);
-    return vs_bt_att((p10 + 5) / 10, cur.att_cap);
+    return vs_bt_att(audio_get_gain(), (p10 + 5) / 10, cur.att_cap);
 }
 static void vol_draw(int p10)
 {

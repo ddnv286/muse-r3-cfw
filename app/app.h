@@ -18,7 +18,7 @@
  * their names: changing them would lose the existing settings and playlists. */
 #define HIBYUI_NAME    "M.U.S.E."
 #define HIBYUI_VERSION "0.2.0"
-#define HIBYUI_BUILD_NO "009"
+#define HIBYUI_BUILD_NO "010"
 #define HIBYUI_UPSTREAM "Tierce CF 3.9.0"
 #define COVER_PX   248                   /* cached cover: 248x248 RGB565 (123 KB) */
 

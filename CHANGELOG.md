@@ -4,9 +4,16 @@ M.U.S.E. has its own version number and a sequential build number. Builds 001 to
 
 "Run on the device" means the build was flashed and used on one HiBy R3 Gen 1 (Bar). It does not mean every function was tested.
 
-## 0.2.0, build 009 (2026-12-16)
+## 0.2.0, build 010 (2026-12-16)
 
 *Not tested on the device yet.*
+
+- **Gain now acts on Bluetooth**: the setting was ignored. 100 % stays the full digital level, which nothing can exceed without clipping; medium and high gain make every level below it louder (50 % = -25, -19 or -12.5 dB). As with the jacks, changing the gain keeps the current loudness and moves the percentage
+- Bluetooth log: gain setting and ReplayGain applied to the track
+
+## 0.2.0, build 009 (2026-12-16)
+
+*Run on the device: the log shows the headset now agreeing on 44.1 kHz. The Gain setting had no effect on Bluetooth.*
 
 - **Bluetooth played too fast, with a gap every few seconds**: the HiBy audio driver only encodes SBC and AAC at 44.1 kHz, but `bluetoothd` tells the headphones that every rate is accepted, and keeps their choice even when the driver asks for another one. Headphones that chose 48 kHz played the music 8.8 % too fast. The player now corrects the running `bluetoothd` in memory before turning Bluetooth on, so that only 44.1 kHz is announced; no system file is modified, and nothing is done if `bluetoothd` is not the expected version
 - **Bluetooth volume**: the scale went down by 127 dB, so everything below about 60 % was close to silence. It now follows the scale of the headphone output (60 % = -20 dB, 30 % = -42 dB)
@@ -25,7 +32,7 @@ M.U.S.E. has its own version number and a sequential build number. Builds 001 to
 
 ## 0.2.0, build 007 (2026-12-15)
 
-*Not tested on the device yet.*
+*Run on the device; the full battery is detected from the charger.*
 
 - **Battery level** worked out from the voltage. The kernel's percentage was far too high on the test unit, whose battery was replaced: 48 % shown with about 10 % left. The table comes from one logged charge and discharge of that unit; below 3.63 V it is an estimate. The level no longer jumps when the player restarts.
 - **Full** now means that the charger has stopped by itself. The kernel says "Full" as soon as its own percentage reaches 100, which can be well before the end of the charge. The level stays at 99 % at most until then.
