@@ -6,7 +6,7 @@ M.U.S.E. has its own version number and a sequential build number. Builds 001 to
 
 ## 0.2.0, build 014 (2026-12-16)
 
-*Built, host tests pass. Not run on the device yet.*
+*Run on the device for 17 minutes over Bluetooth: no send error, and the test headset tells its volume, in steps of 8 out of 127. Its maximum and minimum were not reached during that session.*
 
 - **Headset volume**: the message now gives the level reached, and says when it is at maximum or minimum, instead of only "+" or "−". This needs a headset that tells its volume (AVRCP 1.4 or later); with the others, the old message stays
 - For that, the player declares itself to `bluetoothd`, which then asks the headset for its volume, and tells the headset whether music is playing or paused. Nothing is modified in the system
@@ -14,7 +14,7 @@ M.U.S.E. has its own version number and a sequential build number. Builds 001 to
 
 ## 0.2.0, build 013 (2026-12-16)
 
-*Built, host tests pass. Not run on the device yet.*
+*Run on the device for 40 minutes. The log of build 012 shows the fault: Bluetooth turned off 1.3 s after the pause button of the headphones. A pause after more than two minutes with the screen off has not been confirmed since.*
 
 - **Pausing from the headphones cut Bluetooth at once**: the deep sleep delay ran from the moment the screen went off, even while music was playing. After two minutes of listening with the screen off, the first instant without playback turned Bluetooth off and put the player to sleep. The delay now runs from the last thing that happened: music, screen, cable, download, or a button, those of the headphones included. A button also starts the auto power off delay again
 - **Headphones called back sooner after deep sleep**: the player waited 5 seconds for them to come back by themselves, although it had cut the link itself. It now calls them half a second after Bluetooth is on
@@ -24,7 +24,7 @@ M.U.S.E. has its own version number and a sequential build number. Builds 001 to
 
 ## 0.2.0, build 012 (2026-12-16)
 
-*Run on the device, no problem reported so far.*
+*Run on the device. Pausing from the headphones after two minutes with the screen off cut Bluetooth, see build 013.*
 
 - **Output picked from the jack**: the last cable plugged in is used; before, the 3.5 mm jack always won. Balanced headphones plugged in during line output take over at their own volume, without stopping the music
 - **Question for each 3.5 mm cable**: the hardware only says "plugged", so a new cable plays as headphones and a sheet offers the line output. Without an answer, it stays on headphones. Touches are ignored for the first 0.6 second, and nothing is asked during Bluetooth playback

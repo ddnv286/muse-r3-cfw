@@ -15,7 +15,7 @@ M.U.S.E. is based on [Tierce CF](https://github.com/kjostuff/tierce-cf) and the 
 
 | | |
 |---|---|
-| Version | 0.2.0, build 012 |
+| Version | 0.2.0, build 014 |
 | Upstream base | Tierce CF 3.9.0 |
 | Stock base | HiBy 3.7 (Bar) |
 | Status | experimental; see the [changelog](CHANGELOG.md) for what was tested on the device |
@@ -30,7 +30,8 @@ M.U.S.E. is based on [Tierce CF](https://github.com/kjostuff/tierce-cf) and the 
 **Bluetooth**
 - Music plays at the right speed with headsets that chose 48 kHz (it was 8.8 % too fast, with gaps)
 - A usable volume scale, kept apart from the volume of the jacks
-- **Headset volume**: − and + in the Bluetooth screen change the headset's own volume
+- **Headset volume**: − and + in the Bluetooth screen change the headset's own volume and show the level reached, maximum and minimum included, if the headset tells it
+- Pausing from the headphones no longer puts the player to sleep at once, and they are called back sooner after deep sleep
 
 **Library and display**
 - Library menu in this order: Songs, Playlists, Albums, Artists, Genres, Recently played, Folders, Recently added
@@ -114,10 +115,10 @@ Please read these before flashing.
 - Translations were written by the AI and have not been reviewed by native speakers.
 - Wired remote: volume + and − do not work (disabled in the stock kernel).
 - Bluetooth: aptX HD and aptX Low Latency are not available (the stock Bluetooth stack cannot send them). The codec menu has been verified with two headsets.
-- Bluetooth: one earbud now and then went silent for about a quarter of a second on the test unit, with Wi-Fi on or off. The cause is not established.
+- Bluetooth: one earbud now and then went silent for about a quarter of a second on the test unit, with Wi-Fi on or off. The cause is not established. The same headset and file had no dropout on a PC. *Lower Bluetooth bitrate*, and a high volume on the player with a low one on the headset, made it clearly rarer.
 - Wi-Fi: 2.4 GHz only; no WPA3, no hidden networks, no channels 12 or 13.
 - WireGuard is **not a system-wide VPN** (the stock kernel cannot do that): only the connection to your Navidrome server goes through the tunnel; radios and everything else go out directly. IPv4, one peer. Tested with one server (wg-easy).
-- Not verified yet: Bluetooth with a car, headset reconnection after deep sleep, DLNA with a real server, native DSD with real-world files (test signals only).
+- Not verified yet: Bluetooth with a car, DLNA with a real server, native DSD with real-world files (test signals only).
 - Boot fallbacks: see [recovery and safety](docs/recovery-and-safety.md) for what was checked on a real device.
 - DSD512 shows a slight noise at high volume.
 - Battery life has not been measured against the stock firmware. The battery percentage is an estimate from the voltage, tuned on a single unit with a replaced battery; the original HiBy interface still shows its own value.
