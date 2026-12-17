@@ -31,6 +31,7 @@ int  bt_scan(void);                                     /* search ~9 s; 0 ok */
 int  bt_connect(const char *mac, int need_pair);        /* pairs if needed, trusts, connects; 0 = started */
 int  bt_disconnect(const char *mac);
 int  bt_forget(const char *mac);
+void bt_boot_hold(void);                                /* charge-only mode: Bluetooth is not turned on at startup */
 void bt_wake(void);                                     /* wake up: turns on again if the user had left it on */
 void bt_refresh(void);                                  /* reads the state (known devices, power) */
 int  bt_list(bdev_t *v, int max);                       /* known ones (audio) then those seen in the search, sorted; returns the count */

@@ -18,6 +18,7 @@ typedef struct {
     int src;                                            /* PB_* */
     int relaunch;                                       /* interface relaunched by itself: not a startup */
     double uptime;                                      /* seconds since the kernel started */
+    const char *relaunch_by;                            /* why the interface relaunched itself (NULL: language_change) */
 } pl_open_t;
 
 void pwrlog_open(const pl_open_t *o, time_t now, double mono, const pl_sample_t *s);
@@ -26,4 +27,8 @@ void pwrlog_state(double mono, const pl_sample_t *s);                   /* scree
 void pwrlog_sleep(time_t now, double mono, const pl_sample_t *s, int alarm_s);
 void pwrlog_wake(time_t now, double mono, const pl_sample_t *s, double slept, int ok, const char *by);
 void pwrlog_exit(time_t now, double mono, const pl_sample_t *s, const char *reason, const char *from);
+/* before pwrlog_open: the previous run, as saved. Returns 1 same boot (interface restarted), 0 new boot, -1 nothing saved.
+ * reason: how the previous run stopped ("" if the original HiBy interface ran in between: the reason is stale) */
+int  pwrlog_peek(const pl_open_t *o, char *reason, size_t n);
+void pwrlog_note(time_t now, const char *name, const char *fmt, ...) __attribute__((format(printf, 3, 4)));   /* one line in power-events.log */
 #endif

@@ -90,6 +90,8 @@ test-host:
 	    tests/test_out.c volscale.c -lm -o $(OUT)/host/test_out && $(OUT)/host/test_out
 	gcc -std=gnu11 -O1 -g -Wall -Wextra -Wno-unused-function -Wno-unused-parameter -fsanitize=address,undefined -I. \
 	    tests/test_btsleep.c -o $(OUT)/host/test_btsleep && $(OUT)/host/test_btsleep
+	gcc -std=gnu11 -O1 -g -Wall -Wextra -fsanitize=address,undefined -I. \
+	    tests/test_usbchg.c -o $(OUT)/host/test_usbchg && $(OUT)/host/test_usbchg
 
 # host tool: list of the lyrics read by the tag readers (see tests/lyrics_dump.c)
 lyrics-dump:

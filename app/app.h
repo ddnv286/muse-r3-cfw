@@ -18,7 +18,7 @@
  * their names: changing them would lose the existing settings and playlists. */
 #define HIBYUI_NAME    "M.U.S.E."
 #define HIBYUI_VERSION "0.2.0"
-#define HIBYUI_BUILD_NO "015"
+#define HIBYUI_BUILD_NO "016"
 #define HIBYUI_UPSTREAM "Tierce CF 3.9.0"
 #define COVER_PX   248                   /* cached cover: 248x248 RGB565 (123 KB) */
 
@@ -252,6 +252,7 @@ typedef struct {
     int usb_online, ac_online;
     char status[24];                     /* text of the driver (Charging/Discharging/...) */
     char usb_state[16];                  /* android_usb: DISCONNECTED/CONNECTED/CONFIGURED */
+    int left_min;                        /* minutes left at the current use (usbchg.h), -1 unknown; set by main.c */
 } bat_t;
 #define EVT_POWER 1
 #define EVT_USB 2
@@ -274,7 +275,9 @@ int      usb_storage_on(void);           /* exposes /dev/mmcblk0 to the host (th
 int      usb_storage_off(void);
 int      usb_dac_on(void);               /* USB functions = uac_sa (DAC mode) */
 int      usb_dac_off(void);              /* USB functions = mass_storage */
-void     usb_gadget_init(void);          /* sets the port to storage if nobody did */
+void     usb_gadget_init(void);          /* sets the port to storage if nobody did, and makes sure it is enabled */
+void     usb_gadget_state(char *b, size_t n);   /* "functions=... enable=... state=..." for the logs */
+int      usb_reconnect(void);            /* port off then on again: the host enumerates again (like plugging the cable again); 0 ok */
 int      sys_suspend(double *dur);       /* echo mem > /sys/power/state; dur = seconds spent asleep */
 
 typedef struct {

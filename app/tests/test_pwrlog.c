@@ -100,7 +100,7 @@ int main(void)
     CHECK(line_has(last("CYCLE_START"), "why=level_rose_while_off note=not_full"), "recharge eteint : nouvelle decharge");
     /* crash: same kernel boot */
     boot("g", PB_USB, 1); CHECK(1, "");
-    use(300, 89); { double u = up; pl_open_t o = {D, D "/diag", NULL, "g", "test", PB_USB, 0, u}; pwrlog_open(&o, now, u, &s); }
+    use(300, 89); { double u = up; pl_open_t o = {D, D "/diag", NULL, "g", "test", PB_USB, 0, u, NULL}; pwrlog_open(&o, now, u, &s); }
     CHECK(line_has(last("APP_RESTART"), "by=crash"), "plantage de l'application");
     /* measurements: one per minute */
     int rows = count(rd(D "/diag/battery.csv"), "\n"), head = count(text, "time,epoch");

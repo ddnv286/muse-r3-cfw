@@ -32,6 +32,7 @@ static double jt0;
 static int jkind, jwant_on;
 static int g_scanning, g_dirty, g_stale;
 static int g_boot;                      /* startup: waiting for the end of /usr/bin/bt_init */
+static int g_hold;                      /* charge-only mode: the startup leaves Bluetooth off */
 static double g_boot_t;
 #define BT_PREF DATA_DIR "/bt_on"       /* present: the user left Bluetooth on */
 static int g_pending;                    /* the requested device is opening its audio stream */
@@ -241,6 +242,7 @@ static void probe(void)
     else st.state = BTS_NA;
 }
 void bt_init(void) { last_load(); probe(); g_boot = 1; g_boot_t = mono(); }
+void bt_boot_hold(void) { g_hold = 1; }
 void bt_remember(int on)
 {
     if (!on) { unlink(BT_PREF); return; }
@@ -250,7 +252,7 @@ void bt_remember(int on)
 /* /usr/bin/bt_init (started by init) ends by turning the adapter off: wait for its marker before turning it on again */
 static void boot_step(void)
 {
-    if (!g_boot || jpid || (access("/tmp/bt_init_ok", F_OK) && mono() - g_boot_t < 30)) return;
+    if (!g_boot || g_hold || jpid || (access("/tmp/bt_init_ok", F_OK) && mono() - g_boot_t < 30)) return;
     if (st.state == BTS_NA) { probe(); g_boot = st.state != BTS_NA; return; }    /* hci0 arrives after us */
     g_boot = 0;
     if (st.state == BTS_OFF && !access(BT_PREF, F_OK)) { L("bt : rallume comme avant l'arret"); bt_power(1); }

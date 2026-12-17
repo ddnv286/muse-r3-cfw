@@ -21,6 +21,7 @@ void ui_close_np(void);
 void ui_battery(const bat_t *b);       /* status bar icon + Settings screen */
 void ui_usb_prompt(int show);          /* "USB storage?" prompt */
 void ui_usb_mode(int on);              /* full screen "storage mode" screen */
+void ui_charge(const lv_font_t *big);  /* charge-only mode: charging screen, the base screen from now on (big: font of the %, may be NULL) */
 void ui_toast(const char *msg);
 const char *ui_version(void);                      /* "0.1.0 (006-abc1234, 2026-12-15)" */        /* short message (2 s) */
 int  ui_get_tab(void);

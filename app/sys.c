@@ -198,8 +198,15 @@ int sd_umount(int lazy)
 /* ----------------------------------------------------- USB storage mode */
 void usb_gadget_init(void)       /* after a cold start nothing is configured (HiBy did it): the host would see nothing */
 {
-    char f[64];
-    if (rd_str(USBG "functions", f, sizeof f) || (f[0] && f[0] != '\n')) return;     /* missing, or already set */
+    char f[64], en[8];
+    if (rd_str(USBG "functions", f, sizeof f)) return;                                /* no gadget driver */
+    if (f[0] && f[0] != '\n') {                                                       /* already set: is it enabled? */
+        if (!rd_str(USBG "enable", en, sizeof en) && en[0] == '0') {
+            int r = wr_str(USBG "enable", "1");
+            L("USB : port deja configure (%s) mais coupe : active (%s)", f, r ? strerror(errno) : "ok");
+        }
+        return;
+    }
     wr_str(USBG "enable", "0");
     wr_str(USBG "idVendor", "32bb");                            /* same values as the original player */
     wr_str(USBG "idProduct", "0101");
@@ -207,6 +214,22 @@ void usb_gadget_init(void)       /* after a cold start nothing is configured (Hi
     wr_str(USBG "iProduct", "R3");
     int r = wr_str(USBG "functions", "mass_storage") | wr_str(USBG "enable", "1");
     L("USB : port configure en stockage (%s)", r ? strerror(errno) : "ok");
+}
+void usb_gadget_state(char *b, size_t n)
+{
+    char f[64], en[8], st[24];
+    if (rd_str(USBG "functions", f, sizeof f)) snprintf(f, sizeof f, "?");
+    if (rd_str(USBG "enable", en, sizeof en)) snprintf(en, sizeof en, "?");
+    if (rd_str(USBG "state", st, sizeof st)) snprintf(st, sizeof st, "?");
+    snprintf(b, n, "functions=%s enable=%s port=%s", f[0] ? f : "none", en, st);
+}
+int usb_reconnect(void)
+{
+    int r = wr_str(USBG "enable", "0");
+    usleep(300000);
+    r |= wr_str(USBG "enable", "1");
+    L("USB : port reconnecte (%s)", r ? strerror(errno) : "ok");
+    return r;
 }
 int usb_storage_on(void)
 {

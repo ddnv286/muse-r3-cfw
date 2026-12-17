@@ -229,6 +229,26 @@ static int hiby_sessions(void)
 }
 
 /* ---------------------------------------------------------------- interface */
+int pwrlog_peek(const pl_open_t *o, char *reason, size_t n)
+{
+    snprintf(f_state, sizeof f_state, "%s/pwr.state", o->data_dir);
+    snprintf(f_blog, sizeof f_blog, "%s", o->boot_log ? o->boot_log : "");
+    if (n) reason[0] = 0;
+    if (load()) return -1;
+    if (P.boot_id[0] && !strcmp(P.boot_id, o->boot_id)) return 1;
+    if (!hiby_sessions() && n) snprintf(reason, n, "%s", P.reason);
+    return 0;
+}
+void pwrlog_note(time_t now, const char *name, const char *fmt, ...)
+{
+    if (!f_ev[0]) return;                                   /* before pwrlog_open: nowhere to write */
+    char b[700];
+    va_list a;
+    va_start(a, fmt);
+    vsnprintf(b, sizeof b, fmt, a);
+    va_end(a);
+    event(now, name, "%s", b);
+}
 void pwrlog_open(const pl_open_t *o, time_t now, double mono, const pl_sample_t *s)
 {
     snprintf(f_state, sizeof f_state, "%s/pwr.state", o->data_dir);
@@ -245,7 +265,7 @@ void pwrlog_open(const pl_open_t *o, time_t now, double mono, const pl_sample_t 
     int hiby = hiby_sessions();
     if (!known) hiby = 0;                                   /* first launch: the old boot.log does not count */
     int same = known && P.boot_id[0] && !strcmp(P.boot_id, o->boot_id);
-    if (same) event(now, o->relaunch ? "UI_RESTART" : "APP_RESTART", "pct=%d mv=%d by=%s", cur.pct, cur.mv, o->relaunch ? "language_change" : P.reason[0] ? P.reason : "crash");
+    if (same) event(now, o->relaunch ? "UI_RESTART" : "APP_RESTART", "pct=%d mv=%d by=%s", cur.pct, cur.mv, o->relaunch ? o->relaunch_by ? o->relaunch_by : "language_change" : P.reason[0] ? P.reason : "crash");
     else {
         long up = (long)o->uptime, gap = known ? (long)now - up - P.alive : 0;
         if (gap < 0) gap = 0;

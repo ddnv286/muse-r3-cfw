@@ -150,6 +150,8 @@ static void cache_measure(void) { cache_b = app_cache_bytes(); cover_b = app_cov
 static lv_obj_t *set_ver, *set_bat, *set_bat2, *set_cap, *set_sleep, *set_aoff, *set_scan, *set_info, *set_theme_val;
 /* usb / toast / volume */
 static lv_obj_t *usb_prompt, *toast_lbl, *vol_ov;
+static lv_obj_t *scr_chg, *chg_pct, *chg_st;          /* charge-only mode (started by the cable) */
+static void chg_refresh(void);
 static lv_timer_t *toast_tmr, *vol_tmr;
 
 /* covers: 248x248 RGB565 source + reductions (head 108, mini 40) */
@@ -4107,7 +4109,7 @@ static void topdrag_cb(lv_event_t *e)
     lv_obj_t *a = lv_screen_active();
     if (dy < 36 || dy < 2 * (dx < 0 ? -dx : dx)) return;
     armed = 0;
-    if (a == scr_np || a == scr_usb || a == scr_dac) return;
+    if (a == scr_np || a == scr_usb || a == scr_dac || (scr_chg && a == scr_chg)) return;
     if (!cur.path[0] && cur.radio <= 0) { ui_toast(tr("Rien en lecture")); return; }
     swipe_lock();
     go(scr_np);
@@ -6114,7 +6116,13 @@ static void cache_clear_act(void)
 static void settings_refresh(void)
 {
     char b[160];
-    if (g_bat.valid) snprintf(b, sizeof b, "%d %%", g_bat.cap); else snprintf(b, sizeof b, "--");
+    if (!g_bat.valid) snprintf(b, sizeof b, "--");
+    else if (g_bat.left_min < 0) snprintf(b, sizeof b, "%d %%", g_bat.cap);
+    else {                                                              /* remaining time at the current use */
+        char l[48];
+        snprintf(l, sizeof l, tr("~%d h %02d"), g_bat.left_min / 60, g_bat.left_min % 60);
+        snprintf(b, sizeof b, "%d %%  ·  %s", g_bat.cap, l);
+    }
     set_txt(set_bat, b);
     const char *src = (g_bat.usb_online || g_bat.ac_online) ? tr("USB branché") : tr("Sur batterie");
     snprintf(b, sizeof b, "%d.%02d V · %s · %s", g_bat.mv / 1000, (g_bat.mv % 1000) / 10, src, g_bat.status);
@@ -6197,6 +6205,7 @@ void ui_battery(const bat_t *b)
     set_txt(sb_ico, bat_sym(b)); theme_text(sb_ico, role);
     sv_bar_refresh();
     if (lv_screen_active() == scr_set) settings_refresh();
+    if (scr_chg) chg_refresh();
 }
 static void toast_hide_cb(lv_timer_t *t) { (void)t; lv_obj_add_flag(toast_lbl, LV_OBJ_FLAG_HIDDEN); lv_timer_pause(toast_tmr); }
 const char *ui_version(void)
@@ -6219,14 +6228,36 @@ void ui_usb_prompt(int show)
 }
 void ui_usb_mode(int on)
 {
-    lv_screen_load(on ? scr_usb : scr_home);
+    lv_screen_load(on ? scr_usb : scr_chg ? scr_chg : scr_home);
     if (on) ui_usb_prompt(0);
+    sb_refresh();
+}
+/* charge-only mode: the device was turned on by the cable. Big percentage, state of the charge, how to start */
+static void chg_refresh(void)
+{
+    char b[16];
+    if (g_bat.valid) snprintf(b, sizeof b, "%d %%", g_bat.cap); else snprintf(b, sizeof b, "--");
+    set_txt(chg_pct, b);
+    set_txt(chg_st, !strcmp(g_bat.status, "Full") ? tr("Charge terminée") : !strcmp(g_bat.status, "Charging") ? tr("En charge") : tr("USB branché"));
+}
+void ui_charge(const lv_font_t *big)
+{
+    if (!scr_chg) {
+        scr_chg = new_screen();
+        lv_obj_t *s = lbl(scr_chg, &lv_font_montserrat_28, T_ACC, 0, 120, SW, CENTER);
+        lv_label_set_text(s, LV_SYMBOL_CHARGE);
+        chg_pct = lbl(scr_chg, big ? big : f24, T_TX, 0, 170, SW, CENTER);
+        chg_st = lbl(scr_chg, f20, T_TX2, 0, 290, SW, CENTER);
+        lbt(scr_chg, f13, T_TX2, 20, 420, SW - 40, CENTER, tr("Maintenez Power pour démarrer"));
+    }
+    chg_refresh();
+    lv_screen_load(scr_chg);
     sb_refresh();
 }
 void ui_dac_mode(int on)
 {
     if (on) { dac_refresh(); ui_usb_prompt(0); }
-    lv_screen_load(on ? scr_dac : scr_home);
+    lv_screen_load(on ? scr_dac : scr_chg ? scr_chg : scr_home);
     sb_refresh();
 }
 int ui_get_tab(void) { return tab; }
