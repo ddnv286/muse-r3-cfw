@@ -18,7 +18,7 @@
  * their names: changing them would lose the existing settings and playlists. */
 #define HIBYUI_NAME    "M.U.S.E."
 #define HIBYUI_VERSION "0.2.0"
-#define HIBYUI_BUILD_NO "018"
+#define HIBYUI_BUILD_NO "019"
 #define HIBYUI_UPSTREAM "Tierce CF 3.9.0"
 #define COVER_PX   248                   /* cached cover: 248x248 RGB565 (123 KB) */
 
@@ -265,6 +265,9 @@ void     sys_mem(mem_t *m);
 int      sys_drop_caches(void);          /* sync + drop_caches=1: empties the page cache (clean pages); 0 ok */
 void     sys_battery(bat_t *b);
 int      sys_poweron_src(void);          /* PB_* (pwrlog.h) */
+int  sys_light(void);                  /* light of the device: pattern in use (usbchg.h), -1 no such light */
+int  sys_light_set(int pattern);       /* 0 ok */
+int  sys_axp_reg(unsigned reg);        /* one register of the power chip, read only; -1 unreadable */
 int      sys_rtc_alarm(int s);           /* wake from sleep in s seconds; 0: cancel. 0 ok */
 int      sys_uevent_open(void);
 unsigned sys_uevent_read(int fd);        /* empties the socket; returns a mask of EVT_* */

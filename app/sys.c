@@ -87,6 +87,21 @@ void sys_battery(bat_t *b)
     b->valid = b->cap >= 0;
 }
 
+/* light of the device: pattern stored in the kernel, 0 off. -1: not there */
+#define LIGHT "/sys/bus/i2c/devices/i2c-1/1-0030/led_pattern"
+int sys_light(void) { return rd_int(LIGHT, -1); }
+int sys_light_set(int pattern)
+{
+    char b[8];
+    snprintf(b, sizeof b, "%d", pattern);
+    return wr_str(LIGHT, b);
+}
+int sys_axp_reg(unsigned reg)                                  /* one register of the power chip, read only; -1 unreadable */
+{
+    unsigned r[4];
+    return axp_rd4(reg, r) ? -1 : (int)r[0];
+}
+
 int sys_poweron_src(void)
 {
     char b[16];

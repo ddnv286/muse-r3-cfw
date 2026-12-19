@@ -2,6 +2,7 @@
 #ifndef USBCHG_H
 #define USBCHG_H
 #include <string.h>
+#include "batgauge.h"
 
 #define BAT_MAH 1020                     /* measured on the full discharge of 2026-12-19, with the current sensor of the power chip */
 #define BATLEFT_TAU 600.0                /* seconds: the mean current follows a change of use (screen, output) in about 10 minutes */
@@ -18,6 +19,17 @@ static inline int usbchg_charge_start(int src_usb, int same_boot, const char *pr
 {
     if (!src_usb || same_boot || !cable) return 0;
     return !prev || (strcmp(prev, "reboot") && strcmp(prev, "firmware_update") && strcmp(prev, "switch_to_hiby"));
+}
+/* turned off (menu or automatic) with the cable in: the interface goes to charge-only mode instead. Really off, the chip still charges, but
+ * the light has nobody left to drive it. Not from charge-only mode itself, which only turns off without a cable */
+static inline int usbchg_off_to_charge(int off, int in_charge, int cable) { return off && !in_charge && cable; }
+/* patterns of the light (LP5562, table of the original kernel): 1 dim blue-green, set by the kernel at startup; 6 red, rising and falling,
+ * the one of the original firmware while charging */
+enum { LIGHT_OFF = 0, LIGHT_RED = 6 };
+/* light in charge-only mode. state: BG_* (batgauge.h); now: pattern set before, -1 none */
+static inline int usbchg_light(int state, int now)
+{
+    return state == BG_CHARGING ? LIGHT_RED : state == BG_HOLD && now >= 0 ? now : LIGHT_OFF;
 }
 /* charge-only mode: off once the cable has been gone for 2 s (a flicker of the charger does not count) */
 static inline int usbchg_unplug_off(double gone_since, double now)

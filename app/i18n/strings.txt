@@ -362,6 +362,7 @@ Volume du casque : %d %%|Headset volume: %d %%|Kopfhörerlautstärke: %d %%|Volu
 Volume du casque : maximum|Headset volume: maximum|Kopfhörerlautstärke: Maximum|Volumen del auricular: máximo|Volume della cuffia: massimo|Volume koptelefoon: maximum|耳机音量：已到最大|ヘッドホンの音量：最大
 Volume du casque : minimum|Headset volume: minimum|Kopfhörerlautstärke: Minimum|Volumen del auricular: mínimo|Volume della cuffia: minimo|Volume koptelefoon: minimum|耳机音量：已到最小|ヘッドホンの音量：最小
 Le casque ne répond pas|The headset does not answer|Der Kopfhörer antwortet nicht|El auricular no responde|La cuffia non risponde|De koptelefoon reageert niet|耳机没有响应|ヘッドホンが応答しません
+Réglez le volume sur le casque|Set the volume on the headset|Lautstärke am Kopfhörer einstellen|Ajuste el volumen en el auricular|Regola il volume sulla cuffia|Stel het volume in op de koptelefoon|请在耳机上调节音量|音量はヘッドホンで調整してください
 Codec imposé|Codec forced|Codec fest gewählt|Códec forzado|Codec imposto|Codec vastgezet|已指定编码|コーデック固定
 Codec automatique|Codec automatic|Codec automatisch|Códec automático|Codec automatico|Codec automatisch|编码自动|コーデック自動
 Association…|Pairing…|Wird gekoppelt…|Vinculando…|Associazione…|Koppelen…|正在配对…|ペアリング中…

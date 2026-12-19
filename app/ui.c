@@ -5156,7 +5156,8 @@ static void man_cb(lv_event_t *e) { int id = (int)(intptr_t)lv_event_get_user_da
 #define BT_MAX 10
 static bdev_t bt_dv[BT_MAX];
 static int bt_n, bt_sel;
-static lv_obj_t *bt_stat1, *bt_stat2, *bt_trk, *bt_knob, *bt_box, *bt_msg, *bt_hdr, *bt_scanb, *bt_scanl, *bt_icon, *bt_codrow, *bt_codval, *bt_volrow, *bt_vollb, *bt_list_sc;
+static lv_obj_t *bt_stat1, *bt_stat2, *bt_trk, *bt_knob, *bt_box, *bt_msg, *bt_hdr, *bt_scanb, *bt_scanl, *bt_icon, *bt_codrow, *bt_codval, *bt_volrow, *bt_vollb, *bt_volb[2], *bt_list_sc;
+static int hv_own;                                         /* 1: the connected device only obeys its own volume buttons, ours are grey */
 static lv_obj_t *bt_row[BT_MAX], *bt_rt[BT_MAX], *bt_rs[BT_MAX], *bt_bar[BT_MAX][4];
 static uint32_t bt_poll_t;
 static int bt_autoscan;
@@ -5231,6 +5232,10 @@ static void bt_status_refresh(void)
     int hv = s->cur_mac[0] ? btfreq_volume() : -1;
     if (hv >= 0) snprintf(cv, sizeof cv, tr("Volume du casque : %d %%"), (hv * 100 + 63) / 127);
     set_txt(bt_vollb, hv >= 0 ? cv : tr("Volume du casque"));
+    for (int i = 0; i < 2; i++) {
+        lv_obj_set_style_opa(bt_volb[i], hv_own ? LV_OPA_30 : LV_OPA_COVER, 0);
+        if (hv_own) lv_obj_clear_flag(bt_volb[i], LV_OBJ_FLAG_CLICKABLE); else lv_obj_add_flag(bt_volb[i], LV_OBJ_FLAG_CLICKABLE);
+    }
     set_txt(bt_scanl, bt_scanning() ? tr("Recherche…") : tr("Rechercher"));
     theme_text(bt_scanl, bt_scanning() ? T_TX2 : T_ACC);
 }
@@ -5295,22 +5300,36 @@ static int hv_set(const char *mac, int v)
     L("bt : volume du casque = %d -> %d", v, r);
     return r;
 }
+#define HV_FILE DATA_DIR "/bt_novol"                       /* devices that ignore both volume commands (hsvol.h) */
+static void hv_result(const char *mac, int obeys)
+{
+    int n = hsvol_saved(HV_FILE, mac);
+    if (obeys) { if (n) hsvol_save(HV_FILE, mac, 0); return; }
+    if (n < HSV_GIVEUP) hsvol_save(HV_FILE, mac, n + 1);
+    hv_own = 1;
+    L("bt : the headset does not change its volume (%d), buttons disabled", n + 1);
+    ui_toast(tr("Réglez le volume sur le casque"));
+    bt_status_refresh();
+}
 static void hv_tick(lv_timer_t *t)
 {
+    int knew = hv_h.obeys || hv_h.worked;
     const char *mac = bt_status()->cur_mac;
     int v = mac[0] ? hsvol_tick(&hv_h, btfreq_volume(), lv_tick_get()) : HSV_NONE;
     if (v >= 0) {
         L("bt : keys without effect on the headset, level sent instead");
         hv_ask = 1; hv_t = lv_tick_get();
         hv_set(mac, v);
-    } else if (v == HSV_LOST) { L("bt : the headset does not change its volume"); ui_toast(tr("Le casque ne répond pas")); }
+    } else if (v == HSV_LOST) hv_result(mac, 0);
+    if (mac[0] && !knew && (hv_h.obeys || hv_h.worked)) hv_result(mac, 1);
     if (!mac[0] || !hv_h.waiting) lv_timer_pause(t);
 }
 static void bt_headset_vol(int up)
 {
     const char *mac = bt_status()->cur_mac;
-    if (!mac[0]) return;
-    int to = hsvol_press(&hv_h, btfreq_volume(), up, lv_tick_get()), r = 0;
+    if (!mac[0] || hv_own) return;
+    int knew = hv_h.obeys || hv_h.worked, to = hsvol_press(&hv_h, btfreq_volume(), up, lv_tick_get()), r = 0;
+    if (!knew && (hv_h.obeys || hv_h.worked)) hv_result(mac, 1);
     if (hv_h.waiting) {
         if (!hv_tmr) hv_tmr = lv_timer_create(hv_tick, 100, NULL);
         lv_timer_resume(hv_tmr);
@@ -5389,7 +5408,7 @@ static void bt_sheet_act(int id)
         gc_t it[2] = {{IC_RM, tr("Oublier"), S_BT_FORGETOK, 1, 0}, {"↩", tr("Annuler"), 0, 0, 0}};
         sheet_open(t, tr("L'association sera supprimée"), it, 2);
     } else if (id == S_BT_FORGETOK) {
-        if (bt_forget(d->mac) == 0) ui_toast(tr("Appareil oublié")); else ui_toast(tr("Impossible pour l'instant"));
+        if (bt_forget(d->mac) == 0) { hsvol_save(HV_FILE, d->mac, 0); ui_toast(tr("Appareil oublié")); } else ui_toast(tr("Impossible pour l'instant"));
     }
     bt_status_refresh();
 }
@@ -5406,6 +5425,8 @@ void ui_bt_event(void)
     if (strcmp(s->cur_mac, bt_routed)) {
         int had = bt_routed[0];
         memset(&hv_h, 0, sizeof hv_h);
+        hv_own = s->cur_mac[0] && hsvol_saved(HV_FILE, s->cur_mac) >= HSV_GIVEUP;
+        if (hv_own) L("bt : volume buttons disabled, this headset only obeys its own");
         snprintf(bt_routed, sizeof bt_routed, "%s", s->cur_mac);
         int paused = 0;
         if (had && !s->cur_mac[0]) {                    /* headphones gone: pause, so as not to go on through the jack */
@@ -5457,8 +5478,8 @@ static void build_bt(void)
     lv_obj_add_flag(bt_codrow, LV_OBJ_FLAG_HIDDEN);
     bt_volrow = fbox(scr_bt, 8, 206, 344, 48, F_SF, 12);
     bt_vollb = lbt(bt_volrow, f16, T_TX, 14, 12, 210, LEFT, tr("Volume du casque"));
-    b = tap(bt_volrow, 232, 0, 52, 48, -1, 12, A_BT_VM); ico(b, LV_SYMBOL_MINUS, S14, T_TX, 0, 0, 52, 48);
-    b = tap(bt_volrow, 288, 0, 52, 48, -1, 12, A_BT_VP); ico(b, LV_SYMBOL_PLUS, S14, T_TX, 0, 0, 52, 48);
+    b = tap(bt_volrow, 232, 0, 52, 48, -1, 12, A_BT_VM); bt_volb[0] = b; ico(b, LV_SYMBOL_MINUS, S14, T_TX, 0, 0, 52, 48);
+    b = tap(bt_volrow, 288, 0, 52, 48, -1, 12, A_BT_VP); bt_volb[1] = b; ico(b, LV_SYMBOL_PLUS, S14, T_TX, 0, 0, 52, 48);
     lv_obj_add_flag(bt_volrow, LV_OBJ_FLAG_HIDDEN);
     lv_obj_t *sc = lv_obj_create(scr_bt);
     bt_list_sc = sc;

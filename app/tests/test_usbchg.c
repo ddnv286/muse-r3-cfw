@@ -1,5 +1,6 @@
 /* test_usbchg.c: USB cable, charge-only mode, remaining time (make test-host) */
 #include <stdio.h>
+#include "batgauge.h"
 #include "usbchg.h"
 
 static int checks, fails;
@@ -25,6 +26,14 @@ int main(void)
 
     /* charge mode, cable pulled out: off after 2 s, not on a flicker */
     CHECK(!usbchg_unplug_off(0, 100) && !usbchg_unplug_off(100, 101.5) && usbchg_unplug_off(100, 102));
+
+    /* turned off with the cable in: charge mode rather than off, or nothing could light the charge light. Not from charge mode itself */
+    CHECK(usbchg_off_to_charge(1, 0, 1) && !usbchg_off_to_charge(1, 0, 0) && !usbchg_off_to_charge(1, 1, 1) && !usbchg_off_to_charge(0, 0, 1));
+
+    /* charge light: red while it charges, off once full; the pause of the charger before "full" changes nothing */
+    CHECK(usbchg_light(BG_CHARGING, -1) == LIGHT_RED && usbchg_light(BG_CHARGING, LIGHT_OFF) == LIGHT_RED);
+    CHECK(usbchg_light(BG_HOLD, LIGHT_RED) == LIGHT_RED && usbchg_light(BG_HOLD, -1) == LIGHT_OFF && usbchg_light(BG_HOLD, LIGHT_OFF) == LIGHT_OFF);
+    CHECK(usbchg_light(BG_FULL, LIGHT_RED) == LIGHT_OFF && usbchg_light(BG_DISCHARGING, LIGHT_RED) == LIGHT_OFF);
 
     /* remaining time */
     batleft_t b = {0};

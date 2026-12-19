@@ -318,8 +318,11 @@ static void present(void)
 enum { U_IDLE, U_PROMPT, U_STORAGE, U_DAC };
 static int usb_st, usb_dismissed;
 /* charge-only mode, like the original firmware: started by the cable, nothing but the charging screen.
- * Holding Power starts the player (relaunch), pulling the cable out powers off. */
+ * Holding Power starts the player (relaunch), pulling the cable out powers off. Turning off with the cable in comes here too. */
 static int chg_mode, chg_exit;
+static int chg_off;                      /* charge mode entered by turning off with the cable in: 1 from the menu, 2 by itself (screen left off) */
+static int light0 = -1;                  /* pattern of the light before charge mode */
+static int bat_st;                       /* BG_* */
 static double usb_gone;                  /* cable gone since (mono), 0: there */
 static batleft_t bleft;                  /* mean current on battery: remaining time */
 static bat_t bat;
@@ -342,6 +345,17 @@ static double boottime(void)         /* like mono(), sleep included */
     clock_gettime(CLOCK_BOOTTIME, &t);
     return t.tv_sec + t.tv_nsec * 1e-9;
 }
+/* charge mode only: the rest of the time the light is left as it is */
+static void chg_light(void)
+{
+    static int light = -1;
+    int p = usbchg_light(bat_st, light);
+    if (p == light) return;
+    light = p;
+    int r = sys_light_set(p);
+    L("voyant : motif %d -> %d (%s)", p, r, bat.status);
+    pwrlog_note(time(NULL), "CHARGE_LIGHT", "%s pct=%d status=%s result=%s", p == LIGHT_RED ? "red" : "off", bat.cap, bat.status, r ? "error" : "ok");
+}
 static void bat_refresh(void)
 {
     static int saved = -2;               /* level in BAT_FILE, -1: none; -2: not read yet */
@@ -355,6 +369,7 @@ static void bat_refresh(void)
     bat.raw = bat.cap;
     int cable = bat.usb_online || bat.ac_online;
     int st = batgauge_state(boottime(), bat.mv, bat.chip, cable, bat.status);
+    bat_st = st;
     if (cable) snprintf(bat.status, sizeof bat.status, "%s", st == BG_FULL ? "Full" : st == BG_CHARGING ? "Charging" : "Not charging");
     int p = batgauge_update(boottime(), bat.mv, st, screen_on);
     batleft_feed(&bleft, boottime(), bat.ma, cable);
@@ -373,6 +388,7 @@ static void bat_refresh(void)
         }
     }
     ui_battery(&bat);
+    if (chg_mode) chg_light();
 }
 
 /* ------------------------------------------------------------ power log (pwrlog.h) and automatic power off */
@@ -446,7 +462,8 @@ static void pl_start(int relang, int from_chg)
     char id[48];
     boot_id(id);
     pl_open_t o = {.data_dir = DATA_DIR, .diag_dir = DIAG_DIR, .boot_log = DIAG_DIR "/boot.log", .boot_id = id, .version = HIBYUI_BUILD_NO "-" HIBYUI_BUILD,
-                   .src = sys_poweron_src(), .relaunch = relang != 0 || from_chg, .uptime = boottime(), .relaunch_by = from_chg ? "charge_mode_exit" : NULL};
+                   .src = sys_poweron_src(), .relaunch = relang != 0 || from_chg || chg_off, .uptime = boottime(),
+                   .relaunch_by = from_chg ? "charge_mode_exit" : chg_off ? "off_while_plugged" : NULL};
     pwrlog_open(&o, time(NULL), mono(), pl_now());
 }
 static void pl_stop(void)
@@ -1195,6 +1212,7 @@ int main(int argc, char **argv)
     { const char *e = getenv("HIBYUI_RELANG"); if (e) { relang = atoi(e); unsetenv("HIBYUI_RELANG"); } }
     int from_chg = 0;                           /* relaunched by Power held in charge mode: a normal start */
     { const char *e = getenv("HIBYUI_FROMCHG"); if (e) { from_chg = 1; unsetenv("HIBYUI_FROMCHG"); } }
+    { const char *e = getenv("HIBYUI_TOCHG"); if (e) { chg_off = atoi(e); unsetenv("HIBYUI_TOCHG"); } }      /* turned off with the cable in */
     {   /* charge-only mode: turned on by the cable itself (not a restart of the interface, a reboot or an update) */
         char id[48], why[32];
         boot_id(id);
@@ -1204,7 +1222,7 @@ int main(int argc, char **argv)
         memset(&b, 0, sizeof b);
         sys_battery(&b);
         int cable = usbchg_cable(b.usb_online, b.ac_online, b.usb_state);
-        chg_mode = !relang && !from_chg && usbchg_charge_start(src == PB_USB, same == 1, same < 0 ? NULL : why, cable);
+        chg_mode = chg_off || (!relang && !from_chg && usbchg_charge_start(src == PB_USB, same == 1, same < 0 ? NULL : why, cable));
         L("demarrage : source=%s, meme boot=%d, arret precedent=%s, cable=%d (usb=%d ac=%d %s) -> %s", src == PB_USB ? "cable" : src == PB_OTHER ? "bouton" : "?", same,
           same < 0 ? "?" : why[0] ? why : "-", cable, b.usb_online, b.ac_online, b.usb_state, chg_mode ? "MODE CHARGE" : from_chg ? "demarrage normal (sortie du mode charge)" : "demarrage normal");
     }
@@ -1227,7 +1245,8 @@ int main(int argc, char **argv)
     net_set_auto_ntp(ps.valid ? ps.ntp_auto : 1);
     net_set_sleep_off(ps.valid ? ps.wf_slp : 0);
     bt_init();
-    if (chg_mode) bt_boot_hold();
+    if (chg_mode) { bt_boot_hold(); light0 = sys_light(); }
+    if (chg_off) usb_dismissed = 1;                     /* the computer was already there: no question for a device that was just turned off */
     usb_gadget_init();
     char usb_g0[96];
     usb_gadget_state(usb_g0, sizeof usb_g0);            /* as found at startup, for the log */
@@ -1271,7 +1290,8 @@ int main(int argc, char **argv)
     if (!shadow) { L("alloc shadow"); return 1; }
     memcpy(shadow, fbmem, (size_t)SH * stride);
     int bl_orig = bl_read();
-    bl_write(opt_bl);
+    if (chg_off == 2) { bl_write(0); screen_on = 0; panel_stale = 1; }      /* off by itself: no light in the night, Power shows the charging screen */
+    else bl_write(opt_bl);
     L("retroeclairage : origine=%d -> %d", bl_orig, opt_bl);
 
     fd_touch = open("/dev/input/event2", O_RDONLY | O_NONBLOCK);
@@ -1419,7 +1439,8 @@ int main(int argc, char **argv)
     hang_init(opt_log);
     pl_start(relang, from_chg);
     pwrlog_note(time(NULL), "USB_AT_START", "%s usb_online=%d ac_online=%d%s", usb_g0, bat.usb_online, bat.ac_online, chg_mode ? " charge_mode=1" : "");
-    if (chg_mode) pwrlog_note(time(NULL), "CHARGE_MODE", "start pct=%d mv=%d status=%s", bat.cap, bat.mv, bat.status);
+    pwrlog_note(time(NULL), "LIGHT_AT_START", "pattern=%d axp32=%02x", chg_mode ? light0 : sys_light(), (unsigned)sys_axp_reg(0x32) & 0xff);     /* who lights what: not settled yet */
+    if (chg_mode) pwrlog_note(time(NULL), "CHARGE_MODE", "start pct=%d mv=%d status=%s light=%d%s", bat.cap, bat.mv, bat.status, sys_light(), chg_off ? " by=off_while_plugged" : "");
     double idle_since = boottime();
     int rtc_ko = 0, wake_todo = 0;        /* wake_todo: woken by the alarm, network and Bluetooth not turned on again yet */
     while (!quit) {
@@ -1489,6 +1510,8 @@ int main(int argc, char **argv)
         if (chg_mode) {
             static double t_wf;                               /* Wi-Fi: the launch script started it, it stays off while charging */
             if (net_wifi()->state != WF_OFF && now - t_wf >= 20.0) { t_wf = now; wifi_set(0); }
+            static double t_bt;                               /* Bluetooth: normally off already */
+            if (bt_status()->state == BTS_ON && now - t_bt >= 20.0) { t_bt = now; bt_power(0); }
         }
         static double t_gone;                                 /* cable gone: checked every second until the decision (2 s) */
         if (usb_gone > 0 && (chg_mode || usb_st == U_STORAGE || usb_st == U_DAC) && now - t_gone >= 1.0) { t_gone = now; bat_refresh(); usb_check(); }
@@ -1598,6 +1621,10 @@ int main(int argc, char **argv)
 
     static const char *const why[] = {"", " : extinction", " : redemarrage", " : mise a jour du firmware", " : retour a HiBy"};
     L("arret demande%s", why[pwr_req]);
+    bat_t nb;                                   /* is the cable there now? Not in bat: its level is the corrected one, for the log */
+    sys_battery(&nb);
+    int to_chg = !pwr_dry && usbchg_off_to_charge(pwr_req == PW_OFF, chg_mode, usbchg_cable(nb.usb_online, nb.ac_online, nb.usb_state)) ? pwr_why ? 2 : 1 : 0;
+    if (chg_mode && light0 >= 0) sys_light_set(light0);       /* back to how it was found */
     persist(1);
     if (usb_st == U_STORAGE) { usb_storage_off(); sd_mount(); }
     if (usb_st == U_DAC) dac_stop();
@@ -1612,11 +1639,16 @@ int main(int argc, char **argv)
     { double w = present_wait(); if (w > 0) usleep((useconds_t)(w * 1e6) + 500); }
     present();
     usleep(40000);                              /* lets the transfer finish before cutting */
-    if (relaunch && !pwr_req) {                 /* same process, same command line: the launch script sees nothing */
+    if (to_chg) {                               /* headphones released as by a real power off; the choice of the user is kept */
+        double t = mono();
+        while (mono() - t < 3 && !bt_sleep_ready()) { bt_tick(); usleep(50000); }
+    }
+    if (to_chg || (relaunch && !pwr_req)) {     /* same process, same command line: the launch script sees nothing */
         L("relance de l'interface");
         fclose(lg);
         for (int fd = 3; fd < 1024; fd++) close(fd);
-        if (chg_exit) setenv("HIBYUI_FROMCHG", "1", 1);
+        if (to_chg) setenv("HIBYUI_TOCHG", to_chg == 2 ? "2" : "1", 1);
+        else if (chg_exit) setenv("HIBYUI_FROMCHG", "1", 1);
         else setenv("HIBYUI_RELANG", relaunch == 2 ? "2" : "1", 1);
         char self[256];                         /* the real path: the process keeps its name (killall, logs) */
         ssize_t k = readlink("/proc/self/exe", self, sizeof self - 1);

@@ -14,13 +14,13 @@ static int checks, fails;
 void L(const char *f, ...) { (void)f; }
 
 /* a model of the headset; what is sent has its effect lat ms later */
-typedef struct { int vol, top, keys, sets, lat; } hs_t;
+typedef struct { int vol, top, keys, sets, lat, back; } hs_t;         /* back: takes a level, then returns to its own after that many ms */
 static hs_t hs;
 static hsvol_t h;
 static int told, n_key, n_set, lost, ends, maxjump;
 static uint32_t now;
 static struct { uint32_t at; int key, v; } fly[64];
-static int nf;
+static int nf, own, own_t;
 static void sent(int r, int up)
 {
     if (r == HSV_LOST) { lost++; return; }
@@ -36,9 +36,10 @@ static void run(int ms)
         for (int i = 0; i < nf;) {
             if ((int32_t)(now - fly[i].at) < 0) { i++; continue; }
             if (fly[i].key && hs.keys) { int p = hs.vol == 127 ? 16 : hs.vol / 8; p += fly[i].key; hs.vol = p <= 0 ? 0 : p >= 16 ? 127 : p * 8; if (hs.vol > hs.top) hs.vol = hs.top; }
-            if (!fly[i].key && hs.sets) hs.vol = fly[i].v;
+            if (!fly[i].key && hs.sets) { if (hs.back && !own_t) { own = hs.vol; own_t = hs.back; } hs.vol = fly[i].v; }
             memmove(fly + i, fly + i + 1, sizeof *fly * (size_t)(--nf - i));
         }
+        if (own_t && (own_t -= 50) <= 0) { own_t = 0; hs.vol = own; }
         if (told >= 0) told = hs.vol;
         if (h.waiting) sent(hsvol_tick(&h, told, now), 0);
     }
@@ -46,7 +47,8 @@ static void run(int ms)
 static void press(int up, int ms) { sent(hsvol_press(&h, told, up, now), up); run(ms); }
 static void start(int vol, int keys, int sets, int lat)
 {
-    hs = (hs_t){vol, 127, keys, sets, lat};
+    hs = (hs_t){vol, 127, keys, sets, lat, 0};
+    own_t = 0;
     memset(&h, 0, sizeof h);
     told = vol; n_key = n_set = lost = ends = maxjump = nf = 0;
     now = 0xffffff00u;                                                     /* the clock wraps during the test */
@@ -131,6 +133,42 @@ int main(void)
     start(64, 0, 0, 60);
     for (int i = 0; i < 5; i++) press(1, 2500);
     CHECK(lost == 1 && n_set == 1 && h.mode == 2 && hs.vol == 64);
+    /* says the level asked, then goes back to its own (seen on a speaker): the same verdict, however long the detour */
+    for (int b = 50; b <= 800; b += 50) {
+        start(48, 0, 1, 60); hs.back = b;
+        press(1, 2500);
+        CHECK(lost == 1 && n_set == 1 && h.mode == 2 && hs.vol == 48);
+        start(48, 0, 1, 60); hs.back = b;
+        for (int i = 0; i < 10; i++) press(1, 250);                        /* pressed again and again: the verdict does not wait, */
+        if (b < 250) CHECK(lost == 1 && h.mode == 2);                      /* as soon as the return shows between two presses */
+        run(2000);
+        CHECK(lost == 1 && h.mode == 2);
+        CHECK(hs.vol == 48);
+    }
+    /* + then - at once, on a speaker that obeys levels: back to the start is not a refusal */
+    start(64, 0, 1, 60); press(1, 700); press(0, 2500);
+    CHECK(!lost && h.mode == 1 && hs.vol == 64);
+    /* it obeyed, then one level is lost (radio): not given up for that; twice in a row: given up */
+    start(64, 0, 1, 60); press(1, 2500); CHECK(hs.vol == 72);
+    hs.sets = 0; press(1, 1500); CHECK(!lost && h.mode == 1);
+    hs.sets = 1; press(1, 1500); CHECK(!lost && hs.vol == 80);
+    hs.sets = 0; press(1, 1500); press(1, 1500); CHECK(lost == 1 && h.mode == 2);
+
+    /* remembered per device: given up for good after two connections, forgotten as soon as it obeys */
+    char mf[64];
+    snprintf(mf, sizeof mf, "/tmp/hsvolm%d", (int)getpid());
+    unlink(mf);
+    CHECK(hsvol_saved(mf, "02:00:00:00:00:01") == 0);
+    hsvol_save(mf, "02:00:00:00:00:01", 1); hsvol_save(mf, "02:00:00:00:00:02", 2);
+    CHECK(hsvol_saved(mf, "02:00:00:00:00:01") == 1 && hsvol_saved(mf, "02:00:00:00:00:02") == 2 && hsvol_saved(mf, "02:00:00:00:00:03") == 0);
+    hsvol_save(mf, "02:00:00:00:00:01", 2); hsvol_save(mf, "02:00:00:00:00:02", 0);
+    CHECK(hsvol_saved(mf, "02:00:00:00:00:01") == 2 && hsvol_saved(mf, "02:00:00:00:00:02") == 0);
+    for (int i = 10; i < 60; i++) { char m[32]; snprintf(m, sizeof m, "02:00:00:00:00:%02d", i); hsvol_save(mf, m, 2); }
+    CHECK(hsvol_saved(mf, "02:00:00:00:00:59") == 2 && hsvol_saved(mf, "02:00:00:00:00:01") == 0);    /* the file stays small: the oldest go */
+    { FILE *f = fopen(mf, "w"); fputs("garbage\n\n02:00:00:00:00:07 2\nx y z\n", f); fclose(f); }
+    CHECK(hsvol_saved(mf, "02:00:00:00:00:07") == 2 && hsvol_saved(mf, "garbage") == 0);
+    unlink(mf);
+
     /* level unknown: never a level sent */
     start(64, 0, 1, 60); told = -1;
     for (int i = 0; i < 5; i++) press(1, 1500);
