@@ -15,6 +15,11 @@ int main(void)
         for (int mv = 3000; mv < 4400; mv++) CHECK(batgauge_level(mv, c) <= batgauge_level(mv + 1, c), "table goes up with the voltage");
     CHECK(batgauge_level(3300, 0) == 0 && batgauge_level(4200, 0) == 100, "ends of the table");
 
+    /* full discharge of 2026-12-19, level = charge really left (current added up, 1020 mAh) */
+    static const int M[][2] = {{3368, 1}, {3519, 3}, {3580, 5}, {3592, 6}, {3617, 8}, {3651, 14}, {3690, 22}, {3719, 30}, {3743, 38}, {3769, 50}, {3785, 54},
+        {3803, 58}, {3823, 62}, {3850, 66}, {3883, 70}, {3913, 74}, {3957, 78}, {3985, 82}, {4018, 86}, {4048, 90}, {4081, 94}, {4120, 98}};
+    for (unsigned i = 0; i < sizeof M / sizeof *M; i++) CHECK(abs(batgauge_level(M[i][0], 0) - M[i][1]) <= 2, "within 2 points of the measured charge");
+
     /* replay of the log */
     batgauge_init(-1);
     int p = -1, was = -1, full = -1, unplug = -1, end = -1, at50 = -1, jump = 0;
@@ -40,6 +45,7 @@ int main(void)
 
     /* restart: the level shown before comes back; charged or emptied meanwhile: the voltage wins */
     batgauge_init(40); CHECK(batgauge_update(10, 3730, BG_DISCHARGING, 1) == 40, "restart: same level");
+    batgauge_init(42); CHECK(batgauge_update(10, 3766, BG_DISCHARGING, 0) == 42, "a night off: the rested voltage does not push the level up");
     batgauge_init(40); CHECK(batgauge_update(10, 4050, BG_DISCHARGING, 0) > 80, "charged while off");
     batgauge_init(90); CHECK(batgauge_update(10, 3640, BG_DISCHARGING, 0) < 20, "emptied while off");
     batgauge_init(-1); CHECK(batgauge_update(10, 0, BG_DISCHARGING, 0) == -1, "no voltage yet");

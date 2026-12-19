@@ -132,6 +132,7 @@ static void *loop(void *arg)
 fin:
     if (fd >= 0) close(fd);
     vol(255);
+    ctl("Output Port Switch", DAC_PORT_OFF);              /* otherwise the DAC and the amplifier stay powered */
     mixer_close(mxr);
     mxr = NULL;
     set_st(0, 0, 0, 0, 0);

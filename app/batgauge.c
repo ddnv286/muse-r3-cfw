@@ -3,9 +3,10 @@
 #include <string.h>
 
 typedef struct { int mv, pct; } pt_t;
-/* Voltage in use (screen off, music, Wi-Fi), from a logged discharge of the test unit: 7 h at a steady load from 100 % to 3.63 V.
- * The log stops there. 3.63 V is taken as 10 %, and the points below it follow a usual 4.2 V lithium cell. */
-static const pt_t DIS[] = {{3350, 0}, {3450, 2}, {3560, 5}, {3630, 10}, {3694, 23}, {3740, 36}, {3776, 48}, {3847, 61}, {3946, 74}, {4063, 88}, {4140, 100}};
+/* Voltage in use, from the full discharge of 2026-12-19 (100 % to the automatic stop at 3.34 V, screen off, phones then Bluetooth): level = charge
+ * really left, the current of the power chip added up once a minute. Bluetooth alone draws half as much: about 10 mV more, 3 points at mid-scale. */
+static const pt_t DIS[] = {{3350, 0}, {3450, 1}, {3520, 2}, {3555, 4}, {3592, 6}, {3617, 8}, {3630, 10}, {3651, 14}, {3690, 22}, {3729, 34}, {3756, 45},
+    {3785, 54}, {3823, 62}, {3883, 70}, {3957, 78}, {4018, 86}, {4081, 94}, {4130, 100}};
 /* Voltage while charging, from the charge logged just before. Above CV_MV it no longer says anything: time
  * does, slowly, as this last phase usually takes the best part of an hour. */
 static const pt_t CHG[] = {{3500, 0}, {3745, 10}, {3800, 20}, {3835, 30}, {3860, 41}, {3880, 48}, {3898, 53}, {3922, 59}, {3953, 65}, {3986, 70}, {4020, 75}, {4056, 80}, {4092, 84}, {4134, 88}, {4173, 92}, {4184, 94}};
@@ -54,8 +55,9 @@ int batgauge_update(double t, int mv, int state, int screen)
     last = t;
     if (!ready) {
         double est = state == BG_FULL ? 100 : target(x, state == BG_CHARGING || state == BG_HOLD);
-        /* the level shown before the shutdown is better than one reading at boot, unless they disagree: charged while off, for instance */
-        level = saved_pct >= 0 && est - saved_pct <= 5 && saved_pct - est <= 12 ? saved_pct : est;
+        /* the level shown before the shutdown is better than one reading at boot, unless they disagree: charged while off, for instance.
+         * 8 points: a battery that rested reads a few points too high */
+        level = saved_pct >= 0 && est - saved_pct <= 8 && saved_pct - est <= 12 ? saved_pct : est;
         ready = 1;
         v = x;
         prev_state = state;

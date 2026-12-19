@@ -18,7 +18,7 @@
  * their names: changing them would lose the existing settings and playlists. */
 #define HIBYUI_NAME    "M.U.S.E."
 #define HIBYUI_VERSION "0.2.0"
-#define HIBYUI_BUILD_NO "016"
+#define HIBYUI_BUILD_NO "017"
 #define HIBYUI_UPSTREAM "Tierce CF 3.9.0"
 #define COVER_PX   248                   /* cached cover: 248x248 RGB565 (123 KB) */
 
@@ -230,6 +230,7 @@ int  audio_get_bt_low(void);
 enum { BTC_AUTO, BTC_SBC, BTC_AAC, BTC_APTX, BTC_LDAC, BTC_LDACHQ, BTC_N };    /* LDACHQ: LDAC locked at the highest bitrate */
 void audio_set_bt_codec(int c);
 int  audio_get_bt_codec(void);
+#define DAC_PORT_OFF 5                                  /* "Output Port Switch": DAC and amplifier powered off, as the driver does before sleep */
 int  audio_out_port(void);                    /* wanted "Output Port Switch" from the plugged jack: 2 (3.5 mm) or 3 (2.5 mm) */
 int  audio_bt_codec_fell(void);                 /* 1 once if the headphones refused the forced codec (back to automatic) */
 const char *audio_bt_codec_name(int c);         /* "SBC", "AAC", "APTX", "LDAC_ABR"; NULL for automatic */

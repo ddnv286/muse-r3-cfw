@@ -1,6 +1,6 @@
 /* batgauge.h: battery level worked out from the voltage.
  * The kernel's own percentage (CW2015 gauge) relies on a model of the original battery. On the test unit, whose battery was replaced, it
- * still said 48 % when about 10 % was left. The current reported by the driver is no help: one value, frozen for hours. Its "Full" is no help either, see batgauge_state. */
+ * still said 48 % when about 10 % was left. Its "Full" is no help either, see batgauge_state. */
 #ifndef BATGAUGE_H
 #define BATGAUGE_H
 enum { BG_DISCHARGING, BG_CHARGING, BG_FULL, BG_HOLD };         /* BG_HOLD: cable in but not charging, the level stays */

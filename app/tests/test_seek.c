@@ -50,11 +50,11 @@ struct mixer { int x; };
 struct mixer_ctl { int mute; };
 static struct mixer the_mixer;
 static struct mixer_ctl ctl_mute = {1}, ctl_port = {2}, ctl_left = {3}, ctl_other;
-static int c_port, c_vol;                  /* last port and left level written to the card */
+static int c_port, c_vol, n_off;           /* last port and left level written to the card; times the DAC was powered off (port 5) */
 struct mixer *mixer_open(unsigned c) { (void)c; return &the_mixer; }
 void mixer_close(struct mixer *m) { (void)m; }
 struct mixer_ctl *mixer_get_ctl_by_name(struct mixer *m, const char *n) { (void)m; return !strcmp(n, "Hardware Mute") ? &ctl_mute : !strcmp(n, "Output Port Switch") ? &ctl_port : !strcmp(n, "Left Playback Volume") ? &ctl_left : &ctl_other; }
-int mixer_ctl_set_value(struct mixer_ctl *c, unsigned id, int v) { (void)id; if (c->mute == 2) c_port = v; if (c->mute == 3) c_vol = v; if (c->mute == 1) { C.muted = v; if (v) quiet(); else sound(); } return 0; }
+int mixer_ctl_set_value(struct mixer_ctl *c, unsigned id, int v) { (void)id; if (c->mute == 2) { c_port = v; if (v == 5) { n_off++; CHECK(!C.open, "DAC eteint avec la sortie ouverte"); } } if (c->mute == 3) c_vol = v; if (c->mute == 1) { C.muted = v; if (v) quiet(); else sound(); } return 0; }
 
 /* ------------------------------------------------------------ rest of the program */
 void lib_ref(lib_t *l) { __sync_fetch_and_add(&l->refs, 1); }
@@ -189,6 +189,34 @@ int main(void)
     { astatus_t s; audio_get_status(&s); int q = s.qpos; audio_seek_ms(5000); usleep(400000); audio_get_status(&s);
       CHECK(s.qpos == q && s.pos_ms >= 5000 && s.pos_ms < 5700, "saut pres de la fin : piste %d (avant %d) a %u ms", s.qpos, q, s.pos_ms); }
     CHECK(!xruns, "%d coupures", xruns);
+
+    /* DAC power: never cut between tracks or in a short pause, cut once the wired output is closed for good, back on at the next play */
+    CHECK(!n_off && c_port == 2, "DAC eteint %d fois pendant la lecture (port %d)", n_off, c_port);
+    audio_pause(); usleep(300000);
+    CHECK(C.open && !n_off, "pause courte : sortie %d, DAC eteint %d fois", C.open, n_off);
+    paused_since = mono() - PAUSE_CLOSE_S - 1; usleep(1500000);
+    CHECK(!C.open && !n_off, "pause longue : sortie %d, DAC eteint %d fois", C.open, n_off);
+    usleep((useconds_t)((DAC_OFF_S + 0.8) * 1e6));
+    CHECK(n_off == 1 && c_port == 5, "pause longue : DAC eteint %d fois (port %d)", n_off, c_port);
+    usleep(1500000);
+    CHECK(n_off == 1, "DAC deja eteint : %d coupures", n_off);
+    audio_resume(); usleep(400000);
+    CHECK(pos(&st) > 0 && st == AS_PLAYING && c_port == 2 && C.open && !C.muted && c_vol < 255, "reprise : etat %d, port %d, muet %d, volume %d", st, c_port, C.muted, c_vol);
+    audio_stop(); usleep((useconds_t)((DAC_OFF_S + 1.3) * 1e6));
+    CHECK(n_off == 2 && c_port == 5, "arret : DAC eteint %d fois (port %d)", n_off, c_port);
+    /* USB DAC mode owns the card while the engine is locked */
+    audio_jump(0); usleep(400000);
+    CHECK(c_port == 2, "nouvelle lecture : port %d", c_port);
+    audio_lock(1); usleep((useconds_t)((DAC_OFF_S + 1.3) * 1e6));
+    CHECK(n_off == 2 && c_port == 2, "moteur verrouille : DAC eteint %d fois", n_off);
+    audio_lock(0); usleep(1500000);
+    CHECK(n_off == 3 && c_port == 5, "moteur deverrouille : DAC eteint %d fois", n_off);
+    /* to Bluetooth: at once, as nothing is written to the card afterwards */
+    audio_jump(0); usleep(400000); audio_stop(); usleep(200000);
+    audio_set_bt("TEST"); usleep(300000);
+    CHECK(n_off == 4 && c_port == 5, "vers Bluetooth : DAC eteint %d fois (port %d)", n_off, c_port);
+    audio_set_bt(""); usleep(300000); audio_jump(0); usleep(400000);
+    CHECK(c_port == 2 && C.open && !C.muted, "retour du Bluetooth : port %d", c_port);
     audio_shutdown();
     remove(A); remove(B);
     printf("test_seek : %d controles, %d echec(s)\n", checks, fails);

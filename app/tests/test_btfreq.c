@@ -31,6 +31,15 @@ static int level(const char *hex)
     for (unsigned v; *hex && sscanf(hex, "%2x", &v) == 1; hex += 2) { b[n++] = v; while (hex[2] == ' ') hex++; }
     return btfreq_level(b, n);
 }
+static const char *avrcp(const char *hex, int in)
+{
+    static char t[80];
+    uint8_t b[128];
+    size_t n = 0;
+    for (unsigned v; *hex && sscanf(hex, "%2x", &v) == 1; hex += 2) { b[n++] = v; while (hex[2] == ' ') hex++; }
+    t[0] = 0;
+    return btfreq_avrcp(b, n, in, t, sizeof t) ? t : "";
+}
 static int sv[2];
 static int passes(const char *hex, int extra)                              /* through the real filter, run by the kernel */
 {
@@ -79,6 +88,21 @@ int main(void)
     CHECK(level("02 0b20 1600 1200 4200 00 110e 03 48 00 001958 31 00 0005 0d 00000000") == -1);
     CHECK(level("02 0b20 1300 0f00 4200 02 110e 0d 48 00 001958 31 00 0002 01 01") == -1);
     CHECK(level("02 0b20 1300 0f00 4200 02 110e 0d 48 00 001958 31 00 0002 0d") == -1 && level("") == -1);
+    /* remote control: buttons and their answers, what the headset wants to be told */
+    CHECK(!strcmp(avrcp("02 0b20 0c00 0800 4200 00 110e 00 48 7c 4b 00", 1), "headset: next pressed"));
+    CHECK(!strcmp(avrcp("02 0b20 0c00 0800 4200 00 110e 00 48 7c cc 00", 1), "headset: previous released"));
+    CHECK(!strcmp(avrcp("02 0b20 0c00 0800 4200 00 110e 00 48 7c 42 00", 0), "player: volume - pressed"));
+    CHECK(!strcmp(avrcp("02 0b20 0c00 0800 4200 02 110e 09 48 7c 42 00", 1), "headset: volume - pressed, accepted"));
+    CHECK(!strcmp(avrcp("02 0b20 0c00 0800 4200 02 110e 0a 48 7c 41 00", 1), "headset: volume + pressed, rejected"));
+    CHECK(!strcmp(avrcp("02 0b20 0c00 0800 4200 02 110e 08 48 7c 41 00", 1), "headset: volume + pressed, not implemented"));
+    CHECK(!strcmp(avrcp("02 0b20 0c00 0800 4200 00 110e 00 48 7c 33 00", 1), "headset: button 33 pressed"));
+    CHECK(!strcmp(avrcp("02 0b20 1600 1200 4200 00 110e 03 48 00 001958 31 00 0005 01 00000000", 1), "headset: asks for event 01"));
+    CHECK(!strcmp(avrcp("02 0b20 1300 0f00 4200 02 110e 0f 48 00 001958 31 00 0002 01 01", 0), "player: event 01 is 01"));
+    CHECK(!strcmp(avrcp("02 0b20 1300 0f00 4200 02 110e 0d 48 00 001958 31 00 0002 01 02", 0), "player: event 01 becomes 02"));
+    CHECK(!strcmp(avrcp("02 0b20 1200 0e00 4200 02 110e 0a 48 00 001958 31 00 0001 11", 0), "player: event refused"));
+    CHECK(!avrcp("02 0b20 1300 0f00 4200 02 110e 0d 48 00 001958 31 00 0002 0d 40", 1)[0]);      /* volume: has its own line */
+    CHECK(!avrcp("02 0b20 1100 0d00 4200 00 110e 01 48 00 001958 30 00 0000", 1)[0]);            /* asked every second by some headsets */
+    CHECK(!avrcp("02 0b20 0c00 0800 4200 00 110e 00 48 7c", 1)[0] && !avrcp("", 1)[0]);
     CHECK(btfreq_volume_end(127, 1, 120, 1, 50) && btfreq_volume_end(0, 0, 8, 0, 50));
     CHECK(!btfreq_volume_end(127, 0, 127, 1, 900) && !btfreq_volume_end(0, 1, 0, 0, 900) && !btfreq_volume_end(-1, 1, -1, 1, 900));
     CHECK(btfreq_volume_end(120, 1, 120, 1, 900) && btfreq_volume_end(8, 0, 8, 0, 900));                 /* scale that stops before the end */
@@ -88,8 +112,8 @@ int main(void)
     CHECK(passes("02 0b20 1400 1000 4100 10 03 04 04 0100 0708 0002 8000 8c 84e200", 0));
     CHECK(passes("02 0b20 0f00 0b00 4100 10 05 04 0706 0000 2115 0235", 0));
     CHECK(passes("02 0b20 1300 0f00 4200 12 110e 0d 48 00 001958 31 00 0002 0d 7f", 0));
-    CHECK(!passes("02 0b20 1300 0f00 4200 12 110e 0d 48 00 001958 30 00 0002 0d 7f", 0));       /* another AVRCP command */
-    CHECK(!passes("02 0b20 0c00 0800 4200 00 110e 00 48 7c 44 00", 0));                         /* a button */
+    CHECK(passes("02 0b20 1600 1200 4200 00 110e 03 48 00 001958 31 00 0005 01 00000000", 0));
+    CHECK(passes("02 0b20 0c00 0800 4200 00 110e 00 48 7c 44 00", 0));                          /* a button */
     CHECK(!passes("02 0b20 1400 1000 4100 12 03 04 04", 0) && !passes("02 0b20 1400 1000 4100 10 02 04", 0));
     CHECK(!passes("02 0b20 1400 1000 4100 10 03 04 04", 100) && !passes("02 0b20 1300 0f00 4200 12 110e 0d 48 00 001958 31", 100));   /* long: the music */
     srand(1);
@@ -99,6 +123,8 @@ int main(void)
         for (size_t k = 0; k < n; k++) b[k] = rand() % 4 ? rand() % 9 : rand();
         if (n > 10) { b[0] = 2; b[9] &= 0xf0; b[10] = rand() % 2 ? 3 : 5; }
         btfreq_parse(b, n, t, sizeof t);
+        if (n > 14) { b[10] = 0x11; b[11] = 0x0e; b[14] = rand() % 2 ? 0x7c : 0; }
+        btfreq_avrcp(b, n, rand() % 2, t, sizeof t);
         free(b);
     }
     printf("test_btfreq : %d controles, %d echec(s)\n", checks, fails);

@@ -50,6 +50,7 @@
 #include <limits.h>
 
 #define PAUSE_CLOSE_S 30.0
+#define DAC_OFF_S 5.0
 #define HIST_FR 65536                 /* at least the output buffer: 8 periods of 8192 in DSD256 and 512 */
 #define MAXBLK 4096
 
@@ -705,6 +706,18 @@ void audio_jack_asked(void) { pthread_mutex_lock(&jmx); J.ask = 0; pthread_mutex
 int audio_line_ready(void) { return jack_in("headset"); }
 static int cur_port;
 static const char *port_name(int p) { return p == 3 ? "symetrique 2,5 mm" : p == 2 ? "casque 3,5 mm" : p == 1 ? "ligne 3,5 mm" : "coaxial"; }
+/* Closing the stream only mutes: the DAC and the amplifier stay powered (about 50 mA more) until the next deep sleep. They are powered off
+ * a few seconds after the output closes, not at once: the next track or a new rate may open it again. From the 2.5 mm jack the driver takes 2 s. */
+static int dac_up;                         /* powered since the last opening */
+static double dac_t;                       /* output closed since */
+static int dac_idle(void) { return dac_up && !pcm && !bt_on && !locked; }      /* locked: the USB DAC mode may be using the card */
+static void dac_off(void)
+{
+    if (!dac_up || pcm) return;
+    ctl("Output Port Switch", DAC_PORT_OFF);
+    dac_up = 0;
+    L("sortie : DAC et ampli eteints");
+}
 static void dac_silent(void) { ctl("Left Playback Volume", 255); ctl("Right Playback Volume", 255); }
 static void out_apply(int m, int pause);
 /* jacks: on line output, the slightest removal of the cable goes back to headphones (usual volume), and so does plugging balanced
@@ -747,6 +760,7 @@ static void close_pcm(void)
     pcm_stop(pcm);
     pcm_close(pcm);
     pcm = NULL;
+    dac_t = mono();
 }
 /* The DSD of the R3 goes through the second path (pcmC0D1p) in ALSA format number 53, unknown to tinyalsa: the path is opened
  * in 16 bits (same frame size) then reconfigured directly. Rate = DSD clock / 32. */
@@ -792,6 +806,7 @@ static int open_pcm(unsigned rate, int dsd)
     ctl("Hardware Mute", 1);
     cur_port = outm == AOUT_COAX ? 0 : outm == AOUT_LINE ? 1 : audio_out_port();
     ctl("Output Port Switch", cur_port);
+    dac_up = 1; dac_t = mono();
     L("sortie : %s", port_name(cur_port));
     ctl("Digital Filter", dfilter);
     hw_vol(att);
@@ -1800,6 +1815,7 @@ static void handle(cmd_t *c)
         int was = st, was_open = SNK_OK();
         if (was_open) close_pcm();                                   /* closes on the old output (cuts the DAC) */
         if (outm != AOUT_PHONES) { dac_silent(); outm = AOUT_PHONES; pthread_mutex_lock(&smx); S.outm = outm; pthread_mutex_unlock(&smx); }
+        if (want) dac_off();                                         /* now: once on Bluetooth the card is not touched any more */
         if (want != bt_on) { int o = att; att = att_alt < cap ? cap : att_alt; att_alt = o; }
         bt_on = want;
         snprintf(bt_mac, sizeof bt_mac, "%s", m);
@@ -1914,7 +1930,7 @@ static void *engine(void *arg)
         pthread_mutex_lock(&cmx);
         while (cq_h == cq_t && st != AS_PLAYING) {
             hang_audio(0);
-            if (outm != AOUT_PHONES || (st == AS_PAUSED && SNK_OK())) {
+            if (outm != AOUT_PHONES || (st == AS_PAUSED && SNK_OK()) || dac_idle()) {
                 struct timespec ts;
                 clock_gettime(CLOCK_REALTIME, &ts);
                 if (outm != AOUT_PHONES) {                          /* line / coaxial: the jack is watched even at rest */
@@ -1923,6 +1939,7 @@ static void *engine(void *arg)
                 } else ts.tv_sec += 1;
                 int to = pthread_cond_timedwait(&ccv, &cmx, &ts);
                 if (to && outm != AOUT_PHONES) { pthread_mutex_unlock(&cmx); port_check(); pthread_mutex_lock(&cmx); }
+                if (to && dac_idle() && mono() - dac_t >= DAC_OFF_S) { pthread_mutex_unlock(&cmx); dac_off(); pthread_mutex_lock(&cmx); }
                 /* long pause: closes the PCM (DAC at rest), resume by reopening */
                 if (to && st == AS_PAUSED && SNK_OK() && mono() - paused_since > PAUSE_CLOSE_S) {
                     pthread_mutex_unlock(&cmx);

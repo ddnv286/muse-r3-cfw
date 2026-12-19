@@ -5155,7 +5155,7 @@ static void man_cb(lv_event_t *e) { int id = (int)(intptr_t)lv_event_get_user_da
 #define BT_MAX 10
 static bdev_t bt_dv[BT_MAX];
 static int bt_n, bt_sel;
-static lv_obj_t *bt_stat1, *bt_stat2, *bt_trk, *bt_knob, *bt_box, *bt_msg, *bt_hdr, *bt_scanb, *bt_scanl, *bt_icon, *bt_codrow, *bt_codval, *bt_volrow, *bt_list_sc;
+static lv_obj_t *bt_stat1, *bt_stat2, *bt_trk, *bt_knob, *bt_box, *bt_msg, *bt_hdr, *bt_scanb, *bt_scanl, *bt_icon, *bt_codrow, *bt_codval, *bt_volrow, *bt_vollb, *bt_list_sc;
 static lv_obj_t *bt_row[BT_MAX], *bt_rt[BT_MAX], *bt_rs[BT_MAX], *bt_bar[BT_MAX][4];
 static uint32_t bt_poll_t;
 static int bt_autoscan;
@@ -5227,6 +5227,9 @@ static void bt_status_refresh(void)
     else if (act && act != btc_base(cod)) { snprintf(ca, sizeof ca, tr("actif : %s"), BTC_LABEL[act]); snprintf(cv, sizeof cv, "%s · %s", tr(BTC_LABEL[cod]), ca); }
     else snprintf(cv, sizeof cv, "%s", tr(BTC_LABEL[cod]));
     set_txt(bt_codval, cv);
+    int hv = s->cur_mac[0] ? btfreq_volume() : -1;
+    if (hv >= 0) snprintf(cv, sizeof cv, tr("Volume du casque : %d %%"), (hv * 100 + 63) / 127);
+    set_txt(bt_vollb, hv >= 0 ? cv : tr("Volume du casque"));
     set_txt(bt_scanl, bt_scanning() ? tr("Recherche…") : tr("Rechercher"));
     theme_text(bt_scanl, bt_scanning() ? T_TX2 : T_ACC);
 }
@@ -5293,6 +5296,7 @@ static void bt_headset_vol(int up)
     last_v = v; last_up = up;
     hv_ask = !r; hv_t = lv_tick_get();
     if (end) hv_toast(v, up ? 1 : -1);                /* already at the end: nothing will change */
+    else if (!r && v >= 0) hv_toast(v, 0);            /* the level it last told, replaced as soon as it tells another one */
     else ui_toast(r ? tr("Le casque ne répond pas") : up ? tr("Volume du casque +") : tr("Volume du casque −"));
 }
 static void codec_set(int c)
@@ -5367,8 +5371,9 @@ void ui_bt_event(void)
     const bstat_t *s = bt_status();
     int hv = btfreq_volume();
     if (hv != hv_last) {
+        int had = hv_last;
         hv_last = hv;
-        if (hv >= 0 && hv_ask && lv_tick_elaps(hv_t) < 2000) hv_toast(hv, 0);      /* not when the change was made on the headset */
+        if (hv >= 0 && (had >= 0 || (hv_ask && lv_tick_elaps(hv_t) < 2000))) hv_toast(hv, 0);    /* also when changed on the headset; not the level told at the connection */
     }
     /* audio output: follows the connected device */
     if (strcmp(s->cur_mac, bt_routed)) {
@@ -5423,7 +5428,7 @@ static void build_bt(void)
     ico(bt_codrow, LV_SYMBOL_RIGHT, S14, T_TX2, 300, 0, 34, 48);
     lv_obj_add_flag(bt_codrow, LV_OBJ_FLAG_HIDDEN);
     bt_volrow = fbox(scr_bt, 8, 206, 344, 48, F_SF, 12);
-    lbt(bt_volrow, f16, T_TX, 14, 12, 210, LEFT, tr("Volume du casque"));
+    bt_vollb = lbt(bt_volrow, f16, T_TX, 14, 12, 210, LEFT, tr("Volume du casque"));
     b = tap(bt_volrow, 232, 0, 52, 48, -1, 12, A_BT_VM); ico(b, LV_SYMBOL_MINUS, S14, T_TX, 0, 0, 52, 48);
     b = tap(bt_volrow, 288, 0, 52, 48, -1, 12, A_BT_VP); ico(b, LV_SYMBOL_PLUS, S14, T_TX, 0, 0, 52, 48);
     lv_obj_add_flag(bt_volrow, LV_OBJ_FLAG_HIDDEN);

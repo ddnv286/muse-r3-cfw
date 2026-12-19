@@ -3,7 +3,7 @@
 #define USBCHG_H
 #include <string.h>
 
-#define BAT_MAH 1000                     /* estimated from the logs of builds 007 to 015 (about 10 mAh per percent): to be measured on a full discharge */
+#define BAT_MAH 1020                     /* measured on the full discharge of 2026-12-19, with the current sensor of the power chip */
 #define BATLEFT_TAU 600.0                /* seconds: the mean current follows a change of use (screen, output) in about 10 minutes */
 
 /* a computer that enumerated the port proves that the cable is there, even if the charger says otherwise for a moment */

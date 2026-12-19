@@ -137,6 +137,42 @@ int btfreq_level(const uint8_t *p, size_t n)
     if (n < 24 || p[0] != 2 || p[10] != 0x11 || p[11] != 0x0e || (p[12] != 0x0d && p[12] != 0x0f) || memcmp(p + 13, k, sizeof k)) return -1;
     return p[23] & 0x7f;
 }
+/* ---- AVRCP, for the Bluetooth log: buttons in both directions with their answers, and the events each side asks to be told (01: playback
+ * state). No track title: only the codes are read. Same layout as above; a button has 7C, its code (bit 7: released) and 0 after the profile. */
+static const char *key_name(unsigned k, char *b, size_t cap)
+{
+    switch (k) {
+    case 0x41: return "volume +";
+    case 0x42: return "volume -";
+    case 0x44: return "play";
+    case 0x45: return "stop";
+    case 0x46: return "pause";
+    case 0x48: return "rewind";
+    case 0x49: return "fast forward";
+    case 0x4b: return "next";
+    case 0x4c: return "previous";
+    }
+    snprintf(b, cap, "button %02x", k);
+    return b;
+}
+int btfreq_avrcp(const uint8_t *p, size_t n, int in, char *out, size_t cap)
+{
+    const char *who = in ? "headset" : "player";
+    if (n < 16 || p[0] != 2 || p[10] != 0x11 || p[11] != 0x0e) return 0;
+    unsigned type = p[12];
+    if (p[14] == 0x7c) {
+        char b[16];
+        const char *a = type == 0 ? "" : type == 8 ? ", not implemented" : type == 9 ? ", accepted" : type == 10 ? ", rejected" : ", other answer";
+        snprintf(out, cap, "%s: %s %s%s", who, key_name(p[15] & 0x7f, b, sizeof b), p[15] & 0x80 ? "released" : "pressed", a);
+        return 1;
+    }
+    if (p[14] || n < 23 || p[18] != 0x31) return 0;
+    if (type == 8 || type == 10) { snprintf(out, cap, "%s: event refused", who); return 1; }
+    if (type == 3) { snprintf(out, cap, "%s: asks for event %02x", who, p[22]); return 1; }
+    if ((type != 13 && type != 15) || p[22] == 0x0d || n < 24) return 0;
+    snprintf(out, cap, "%s: event %02x %s %02x", who, p[22], type == 15 ? "is" : "becomes", p[23]);
+    return 1;
+}
 static int level = -1, level_new;
 int btfreq_volume(void) { return level; }
 int btfreq_volume_new(void) { int r = level_new; level_new = 0; return r; }
@@ -151,19 +187,17 @@ void btfreq_volume_forget(void) { level = -1; level_new = 0; }
 
 int btfreq_filter(int fd)
 {
-    /* only short packets, stream command 3 or 5 or a volume answer: the music itself is never copied here */
+    /* only short packets, stream command 3 or 5 or remote control: the music itself is never copied here */
     struct sock_filter f[] = {
         BPF_STMT(BPF_LD | BPF_W | BPF_LEN, 0),
-        BPF_JUMP(BPF_JMP | BPF_JGT | BPF_K, 80, 10, 0),
+        BPF_JUMP(BPF_JMP | BPF_JGT | BPF_K, 80, 8, 0),
         BPF_STMT(BPF_LD | BPF_B | BPF_ABS, 9),
         BPF_JUMP(BPF_JMP | BPF_JSET | BPF_K, 0x0f, 3, 0),
         BPF_STMT(BPF_LD | BPF_B | BPF_ABS, 10),
-        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 3, 5, 0),
-        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 5, 4, 0),
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 3, 3, 0),
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 5, 2, 0),
         BPF_STMT(BPF_LD | BPF_H | BPF_ABS, 10),
-        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 0x110e, 0, 3),
-        BPF_STMT(BPF_LD | BPF_B | BPF_ABS, 18),
-        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 0x31, 0, 1),
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 0x110e, 0, 1),
         BPF_STMT(BPF_RET | BPF_K, 128),
         BPF_STMT(BPF_RET | BPF_K, 0),
     };
@@ -205,6 +239,7 @@ void btfreq_poll(void)
             if (hv != level) { level = hv; level_new = 1; L("bt : headset volume %d/127", hv); }
             continue;
         }
+        if (in >= 0 && btfreq_avrcp(b, (size_t)n, in, t, sizeof t)) { L("avrcp, %s", t); continue; }
         if (btfreq_parse(b, (size_t)n, t, sizeof t)) L("bt : stream set by the %s: %s", in == 1 ? "headset" : in == 0 ? "player" : "?", t);
     }
 }
