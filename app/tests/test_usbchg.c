@@ -30,10 +30,13 @@ int main(void)
     /* turned off with the cable in: charge mode rather than off, or nothing could light the charge light. Not from charge mode itself */
     CHECK(usbchg_off_to_charge(1, 0, 1) && !usbchg_off_to_charge(1, 0, 0) && !usbchg_off_to_charge(1, 1, 1) && !usbchg_off_to_charge(0, 0, 1));
 
-    /* charge light: red while it charges, off once full; the pause of the charger before "full" changes nothing */
+    /* charge light: red while it charges, green once full; the pause of the charger before "full" changes nothing */
     CHECK(usbchg_light(BG_CHARGING, -1) == LIGHT_RED && usbchg_light(BG_CHARGING, LIGHT_OFF) == LIGHT_RED);
     CHECK(usbchg_light(BG_HOLD, LIGHT_RED) == LIGHT_RED && usbchg_light(BG_HOLD, -1) == LIGHT_OFF && usbchg_light(BG_HOLD, LIGHT_OFF) == LIGHT_OFF);
-    CHECK(usbchg_light(BG_FULL, LIGHT_RED) == LIGHT_OFF && usbchg_light(BG_DISCHARGING, LIGHT_RED) == LIGHT_OFF);
+    CHECK(usbchg_light(BG_FULL, LIGHT_RED) == LIGHT_GREEN && usbchg_light(BG_FULL, LIGHT_OFF) == LIGHT_GREEN && usbchg_light(BG_FULL, LIGHT_GREEN) == LIGHT_GREEN);
+    CHECK(usbchg_light(BG_CHARGING, LIGHT_GREEN) == LIGHT_RED);                                                   /* the charger tops it up */
+    CHECK(usbchg_light(BG_DISCHARGING, LIGHT_RED) == LIGHT_OFF && usbchg_light(BG_DISCHARGING, LIGHT_GREEN) == LIGHT_OFF);   /* cable out */
+    CHECK(LIGHT_RED == 6 && LIGHT_GREEN == 3);                                                                    /* numbers of the original kernel */
 
     /* remaining time */
     batleft_t b = {0};

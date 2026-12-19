@@ -24,12 +24,12 @@ static inline int usbchg_charge_start(int src_usb, int same_boot, const char *pr
  * the light has nobody left to drive it. Not from charge-only mode itself, which only turns off without a cable */
 static inline int usbchg_off_to_charge(int off, int in_charge, int cable) { return off && !in_charge && cable; }
 /* patterns of the light (LP5562, table of the original kernel): 1 dim blue-green, set by the kernel at startup; 6 red, rising and falling,
- * the one of the original firmware while charging */
-enum { LIGHT_OFF = 0, LIGHT_RED = 6 };
+ * the one of the original firmware while charging; 3 steady green */
+enum { LIGHT_OFF = 0, LIGHT_GREEN = 3, LIGHT_RED = 6 };
 /* light in charge-only mode. state: BG_* (batgauge.h); now: pattern set before, -1 none */
 static inline int usbchg_light(int state, int now)
 {
-    return state == BG_CHARGING ? LIGHT_RED : state == BG_HOLD && now >= 0 ? now : LIGHT_OFF;
+    return state == BG_CHARGING ? LIGHT_RED : state == BG_FULL ? LIGHT_GREEN : state == BG_HOLD && now >= 0 ? now : LIGHT_OFF;
 }
 /* charge-only mode: off once the cable has been gone for 2 s (a flicker of the charger does not count) */
 static inline int usbchg_unplug_off(double gone_since, double now)

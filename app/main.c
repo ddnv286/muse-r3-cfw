@@ -354,7 +354,7 @@ static void chg_light(void)
     light = p;
     int r = sys_light_set(p);
     L("voyant : motif %d -> %d (%s)", p, r, bat.status);
-    pwrlog_note(time(NULL), "CHARGE_LIGHT", "%s pct=%d status=%s result=%s", p == LIGHT_RED ? "red" : "off", bat.cap, bat.status, r ? "error" : "ok");
+    pwrlog_note(time(NULL), "CHARGE_LIGHT", "%s pct=%d status=%s result=%s", p == LIGHT_RED ? "red" : p == LIGHT_GREEN ? "green" : "off", bat.cap, bat.status, r ? "error" : "ok");
 }
 static void bat_refresh(void)
 {
