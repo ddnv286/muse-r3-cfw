@@ -12,7 +12,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#define NQ 48
+#define NQ 96
 #define LINE 420
 #define SIZE_MAX_B 262144
 static char q[NQ][LINE];

@@ -12,6 +12,7 @@
 #include "btcaps.h"
 #include "btbus.h"
 #include "btfreq.h"
+#include "hsvol.h"
 #include "volscale.h"
 #include "bt.h"
 #include "fwupd.h"
@@ -5273,10 +5274,13 @@ static void codec_sheet(void)
     cx_clear();
     sheet_open(tr("Codec Bluetooth"), sub, it, BTC_N);
 }
-/* the volume keys of the player only change the signal; this one asks the headset to change its own volume, by one step.
+/* the volume keys of the player only change the signal; this one asks the headset to change its own volume, by one step (by a key, or by a level
+ * for those that ignore the keys: hsvol.h).
  * The result is only known if the headset tells its volume: it comes a moment later, through ui_bt_event. */
 static uint32_t hv_t;
 static int hv_ask, hv_last = -1;
+static hsvol_t hv_h;
+static lv_timer_t *hv_tmr;
 static void hv_toast(int v, int end)                           /* end: 1 maximum, -1 minimum */
 {
     char t[96];
@@ -5285,14 +5289,37 @@ static void hv_toast(int v, int end)                           /* end: 1 maximum
     else { int p = (v * 100 + 63) / 127; snprintf(t, sizeof t, tr("Volume du casque : %d %%"), p < 1 ? 1 : p > 99 ? 99 : p); }
     ui_toast(t);
 }
+static int hv_set(const char *mac, int v)
+{
+    int r = btbus_volume_set(mac, v);
+    L("bt : volume du casque = %d -> %d", v, r);
+    return r;
+}
+static void hv_tick(lv_timer_t *t)
+{
+    const char *mac = bt_status()->cur_mac;
+    int v = mac[0] ? hsvol_tick(&hv_h, btfreq_volume(), lv_tick_get()) : HSV_NONE;
+    if (v >= 0) {
+        L("bt : keys without effect on the headset, level sent instead");
+        hv_ask = 1; hv_t = lv_tick_get();
+        hv_set(mac, v);
+    } else if (v == HSV_LOST) { L("bt : the headset does not change its volume"); ui_toast(tr("Le casque ne répond pas")); }
+    if (!mac[0] || !hv_h.waiting) lv_timer_pause(t);
+}
 static void bt_headset_vol(int up)
 {
     const char *mac = bt_status()->cur_mac;
     if (!mac[0]) return;
-    int r = btbus_volume(mac, up);
-    L("bt : volume du casque %s -> %d", up ? "+" : "-", r);
+    int to = hsvol_press(&hv_h, btfreq_volume(), up, lv_tick_get()), r = 0;
+    if (hv_h.waiting) {
+        if (!hv_tmr) hv_tmr = lv_timer_create(hv_tick, 100, NULL);
+        lv_timer_resume(hv_tmr);
+    }
+    if (to == HSV_END) { hv_toast(btfreq_volume(), up ? 1 : -1); return; }
+    if (to >= 0) r = hv_set(mac, to);
+    else { r = btbus_volume(mac, up); L("bt : volume du casque %s -> %d", up ? "+" : "-", r); }
     static int last_v = -1, last_up;
-    int v = btfreq_volume(), end = !r && btfreq_volume_end(v, up, last_v, last_up, lv_tick_elaps(hv_t));
+    int v = btfreq_volume(), end = !r && to == HSV_KEY && btfreq_volume_end(v, up, last_v, last_up, lv_tick_elaps(hv_t));
     last_v = v; last_up = up;
     hv_ask = !r; hv_t = lv_tick_get();
     if (end) hv_toast(v, up ? 1 : -1);                /* already at the end: nothing will change */
@@ -5378,6 +5405,7 @@ void ui_bt_event(void)
     /* audio output: follows the connected device */
     if (strcmp(s->cur_mac, bt_routed)) {
         int had = bt_routed[0];
+        memset(&hv_h, 0, sizeof hv_h);
         snprintf(bt_routed, sizeof bt_routed, "%s", s->cur_mac);
         int paused = 0;
         if (had && !s->cur_mac[0]) {                    /* headphones gone: pause, so as not to go on through the jack */

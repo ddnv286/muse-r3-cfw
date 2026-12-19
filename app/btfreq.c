@@ -22,33 +22,44 @@
  * Rates: instructions that fill in the capabilities of the player.
  * Labels: bluetoothd numbers its AVCTP commands with one counter that runs to 255, when the packet only holds 4 bits: from the 17th
  * command the answers are not recognized any more, and it stops asking the headset for its volume. A volume key takes two numbers, the next
- * request one: 7 presses after a start, then one per connection. Now: keys 0 to 7, requests always 8 (never two at the same time). */
-static const struct { uint32_t off, was, now; } patch[] = {
-    {0x288f4, 0xa3a20023, 0xa3a30023},           /* aac_getcap_ind: rates 8 to 44.1 kHz (0xff) -> 44.1 kHz only (v1 = 1) */
-    {0x288f8, 0x240204fc, 0x2402040c},           /* aac_getcap_ind: rates 48 to 96 kHz -> none, channels unchanged */
-    {0x2811c, 0x2402fcff, 0x2402fc2f},           /* sbc_getcap_ind: 16 to 48 kHz -> 44.1 kHz only, channel modes unchanged */
-    {0x1d710, 0x7c433904, 0x7c433104},           /* avctp_send_passthrough, key pressed: label on 3 bits instead of 4 */
-    {0x1d79c, 0x7c433904, 0x7c433104},           /* same, key released */
-    {0x1d88c, 0x9205e738, 0x24050008},           /* avctp_send_vendordep_req: label sent = 8 */
-    {0x1d8d4, 0x9203e738, 0x24030008},           /* same, label expected in the answer = 8 */
+ * request one: 7 presses after a start, then one per connection. Now: keys 0 to 7, requests 8 + type of command: 11 for "tell me when your
+ * volume changes", which waits for a long time, 8 for "set your volume". With the same number, the answer to one would be taken for the other.
+ * Table: Control.SetProperties (absolute volume) is declared a{sv} but reads s + v; its arguments now point to the next description, s + v. */
+static const struct { uint32_t off, was, now, ptr; } patch[] = {            /* ptr: an address, counted from the start of the program */
+    {0x288f4, 0xa3a20023, 0xa3a30023, 0},        /* aac_getcap_ind: rates 8 to 44.1 kHz (0xff) -> 44.1 kHz only (v1 = 1) */
+    {0x288f8, 0x240204fc, 0x2402040c, 0},        /* aac_getcap_ind: rates 48 to 96 kHz -> none, channels unchanged */
+    {0x2811c, 0x2402fcff, 0x2402fc2f, 0},        /* sbc_getcap_ind: 16 to 48 kHz -> 44.1 kHz only, channel modes unchanged */
+    {0x1d710, 0x7c433904, 0x7c433104, 0},        /* avctp_send_passthrough, key pressed: label on 3 bits instead of 4 */
+    {0x1d79c, 0x7c433904, 0x7c433104, 0},        /* same, key released */
+    {0x1d87c, 0x8f908028, 0x34b00008, 0},        /* avctp_send_vendordep_req: s0 = type | 8 (3: event, 0: command), instead of the page of the counter */
+    {0x1d88c, 0x9205e738, 0x02002821, 0},        /* same, label sent = s0 */
+    {0x1d8d4, 0x9203e738, 0x02001821, 0},        /* same, label expected in the answer = s0 */
+    {0x1d904, 0x9202e738, 0x00000000, 0},        /* same, counter no longer read... */
+    {0x1d90c, 0xa202e738, 0x00000000, 0},        /* ...nor written: its address was in s0 */
+    {0xc8320, 0x000c9780, 0x000c9790, 1},        /* table of org.bluez.Control, arguments of SetProperties */
 };
 #define NP ((int)(sizeof patch / sizeof patch[0]))
 
 int btfreq_apply(int fd, uint64_t base)
 {
     int todo[NP], n = 0;
+#define WAS(i) (patch[i].was + (patch[i].ptr ? (uint32_t)base : 0))
+#define NOW(i) (patch[i].now + (patch[i].ptr ? (uint32_t)base : 0))
     for (int i = 0; i < NP; i++) {               /* everything is checked before anything is written */
         uint32_t w = 0;
         if (pread(fd, &w, 4, (off_t)(base + patch[i].off)) != 4) return BTF_FAIL;
-        if (w == patch[i].was) todo[n++] = i;
-        else if (w != patch[i].now) return BTF_OTHER;
+        if (w == WAS(i)) todo[n++] = i;
+        else if (w != NOW(i)) {
+            if (!patch[i].ptr) return BTF_OTHER;
+            L("bt : absolute volume not available (%08x)", w);              /* the rest does not depend on it */
+        }
     }
     for (int k = 0; k < n; k++) {
         const int i = todo[k];
-        uint32_t w = 0;
-        if (pwrite(fd, &patch[i].now, 4, (off_t)(base + patch[i].off)) != 4 ||
-            pread(fd, &w, 4, (off_t)(base + patch[i].off)) != 4 || w != patch[i].now) {
-            for (; k >= 0; k--) if (pwrite(fd, &patch[todo[k]].was, 4, (off_t)(base + patch[todo[k]].off)) != 4) break;
+        uint32_t w = NOW(i);
+        if (pwrite(fd, &w, 4, (off_t)(base + patch[i].off)) != 4 ||
+            pread(fd, &w, 4, (off_t)(base + patch[i].off)) != 4 || w != NOW(i)) {
+            for (; k >= 0; k--) { w = WAS(todo[k]); if (pwrite(fd, &w, 4, (off_t)(base + patch[todo[k]].off)) != 4) break; }
             return BTF_FAIL;
         }
     }
@@ -130,15 +141,18 @@ int btfreq_parse(const uint8_t *p, size_t n, char *out, size_t cap)
 }
 
 /* ---- AVRCP: the headset tells its own volume ("volume changed" event, asked by bluetoothd). Answer (stable or changed), 0 to 127; -1: something else.
- * HCI packet: 02, 4 bytes ACL, 4 bytes L2CAP, label, profile 110E, answer, 48 00, company 001958, command 31, 00, length 2, event 0D, volume */
+ * HCI packet: 02, 4 bytes ACL, 4 bytes L2CAP, label, profile 110E, answer, 48 00, company 001958, command 31, 00, length 2, event 0D, volume.
+ * Also the answer "accepted" to "set the volume" (command 50, length 1): it holds the level really set. */
 int btfreq_level(const uint8_t *p, size_t n)
 {
+    static const uint8_t s[] = {0x09, 0x48, 0x00, 0x00, 0x19, 0x58, 0x50, 0x00, 0x00, 0x01};
+    if (n >= 23 && p[0] == 2 && p[10] == 0x11 && p[11] == 0x0e && !memcmp(p + 12, s, sizeof s)) return p[22] & 0x7f;
     static const uint8_t k[] = {0x48, 0x00, 0x00, 0x19, 0x58, 0x31, 0x00, 0x00, 0x02, 0x0d};
     if (n < 24 || p[0] != 2 || p[10] != 0x11 || p[11] != 0x0e || (p[12] != 0x0d && p[12] != 0x0f) || memcmp(p + 13, k, sizeof k)) return -1;
     return p[23] & 0x7f;
 }
-/* ---- AVRCP, for the Bluetooth log: buttons in both directions with their answers, and the events each side asks to be told (01: playback
- * state). No track title: only the codes are read. Same layout as above; a button has 7C, its code (bit 7: released) and 0 after the profile. */
+/* ---- AVRCP, for the Bluetooth log: buttons of the headset, answers to the buttons in both directions (not the releases, they filled the
+ * log), and the events each side asks to be told (01: playback state). No track title: only the codes are read. Same layout as above; a button has 7C, its code (bit 7: released) and 0 after the profile. */
 static const char *key_name(unsigned k, char *b, size_t cap)
 {
     switch (k) {
@@ -161,9 +175,15 @@ int btfreq_avrcp(const uint8_t *p, size_t n, int in, char *out, size_t cap)
     if (n < 16 || p[0] != 2 || p[10] != 0x11 || p[11] != 0x0e) return 0;
     unsigned type = p[12];
     if (p[14] == 0x7c) {
+        if (p[15] & 0x80 || (!in && !type)) return 0;
         char b[16];
         const char *a = type == 0 ? "" : type == 8 ? ", not implemented" : type == 9 ? ", accepted" : type == 10 ? ", rejected" : ", other answer";
-        snprintf(out, cap, "%s: %s %s%s", who, key_name(p[15] & 0x7f, b, sizeof b), p[15] & 0x80 ? "released" : "pressed", a);
+        snprintf(out, cap, "%s: %s pressed%s", who, key_name(p[15] & 0x7f, b, sizeof b), a);
+        return 1;
+    }
+    if (!p[14] && n >= 23 && p[18] == 0x50 && in) {
+        if (type == 9) snprintf(out, cap, "%s: volume set to %d", who, p[22] & 0x7f);
+        else snprintf(out, cap, "%s: set volume %s", who, type == 8 ? "not implemented" : "refused");
         return 1;
     }
     if (p[14] || n < 23 || p[18] != 0x31) return 0;
@@ -237,7 +257,6 @@ void btfreq_poll(void)
         int hv = in == 1 ? btfreq_level(b, (size_t)n) : -1;
         if (hv >= 0) {
             if (hv != level) { level = hv; level_new = 1; L("bt : headset volume %d/127", hv); }
-            continue;
         }
         if (in >= 0 && btfreq_avrcp(b, (size_t)n, in, t, sizeof t)) { L("avrcp, %s", t); continue; }
         if (btfreq_parse(b, (size_t)n, t, sizeof t)) L("bt : stream set by the %s: %s", in == 1 ? "headset" : in == 0 ? "player" : "?", t);

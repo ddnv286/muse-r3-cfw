@@ -41,9 +41,9 @@ int main(void)
     btdiag_add(big);
     btdiag_flush(d, 1700000000);
     CHECK(count(p, "\n") == 2 && count(p, "01:23") == 0 && count(p, "xx:xx second line") == 1);
-    for (int i = 0; i < 60; i++) btdiag_add("x");
+    for (int i = 0; i < 108; i++) btdiag_add("x");
     btdiag_flush(d, 1700000000);
-    CHECK(count(p, "| x\n") == 48 && count(p, "12 lines lost") == 1);
+    CHECK(count(p, "| x\n") == 96 && count(p, "12 lines lost") == 1);
     for (int i = 0; i < 700; i++) { btdiag_add(big); btdiag_flush(d, 1700000000); }
     struct stat st;
     CHECK(!stat(o, &st) && !stat(p, &st) && st.st_size < 270000);       /* rotation */

@@ -11,11 +11,15 @@ static int checks, fails;
 #define CHECK(c) do { checks++; if (!(c)) { fails++; printf("ECHEC %s:%d : %s\n", __FILE__, __LINE__, #c); } } while (0)
 void L(const char *f, ...) { (void)f; }
 #define BASE 0x1000
-#define NW 7
+#define NW 10
 static const uint32_t W[NW][3] = {{0x288f4, 0xa3a20023, 0xa3a30023}, {0x288f8, 0x240204fc, 0x2402040c}, {0x2811c, 0x2402fcff, 0x2402fc2f},
-    {0x1d710, 0x7c433904, 0x7c433104}, {0x1d79c, 0x7c433904, 0x7c433104}, {0x1d88c, 0x9205e738, 0x24050008}, {0x1d8d4, 0x9203e738, 0x24030008}};
+    {0x1d710, 0x7c433904, 0x7c433104}, {0x1d79c, 0x7c433904, 0x7c433104}, {0x1d87c, 0x8f908028, 0x34b00008}, {0x1d88c, 0x9205e738, 0x02002821}, {0x1d8d4, 0x9203e738, 0x02001821},
+    {0x1d904, 0x9202e738, 0}, {0x1d90c, 0xa202e738, 0}};
+#define PTR 0xc8320                                                        /* an address: depends on where the program is loaded */
 static void put(int fd, int i, uint32_t v) { if (pwrite(fd, &v, 4, BASE + W[i][0]) != 4) abort(); }
 static uint32_t get(int fd, int i) { uint32_t v = 0; if (pread(fd, &v, 4, BASE + W[i][0]) != 4) abort(); return v; }
+static void putp(int fd, uint32_t v) { if (pwrite(fd, &v, 4, BASE + PTR) != 4) abort(); }
+static uint32_t getp(int fd) { uint32_t v = 0; if (pread(fd, &v, 4, BASE + PTR) != 4) abort(); return v; }
 static int parse(const char *hex, char *t)
 {
     uint8_t b[128];
@@ -55,14 +59,20 @@ int main(void)
     int fd = mkstemp(p);
     CHECK(btfreq_apply(fd, BASE) == BTF_FAIL);                             /* nothing to read */
     for (int i = 0; i < NW; i++) put(fd, i, W[i][1]);
+    putp(fd, BASE + 0xc9780);
     CHECK(btfreq_apply(fd, BASE) == 0);
     for (int i = 0; i < NW; i++) CHECK(get(fd, i) == W[i][2]);
+    CHECK(getp(fd) == BASE + 0xc9790);
     CHECK(btfreq_apply(fd, BASE) == 0 && get(fd, 0) == W[0][2]);           /* again: nothing changes */
     for (int i = 0; i < NW; i++) put(fd, i, W[i][1]);
     put(fd, 2, 0x12345678);                                                /* another version: not one word written */
     CHECK(btfreq_apply(fd, BASE) == BTF_OTHER && get(fd, 0) == W[0][1] && get(fd, 1) == W[1][1] && get(fd, 2) == 0x12345678);
     put(fd, 2, W[2][1]); put(fd, 6, 0);
     CHECK(btfreq_apply(fd, BASE) == BTF_OTHER && get(fd, 0) == W[0][1] && get(fd, 3) == W[3][1]);
+    for (int i = 0; i < NW; i++) put(fd, i, W[i][1]);
+    putp(fd, 0xc9780);                                                     /* not moved to where the program is: left as it is, the rest is corrected all the same */
+    CHECK(btfreq_apply(fd, BASE) == 0 && getp(fd) == 0xc9780);
+    for (int i = 0; i < NW; i++) CHECK(get(fd, i) == W[i][2]);
     close(fd); unlink(p);
 
     uint64_t a = 0;
@@ -88,10 +98,18 @@ int main(void)
     CHECK(level("02 0b20 1600 1200 4200 00 110e 03 48 00 001958 31 00 0005 0d 00000000") == -1);
     CHECK(level("02 0b20 1300 0f00 4200 02 110e 0d 48 00 001958 31 00 0002 01 01") == -1);
     CHECK(level("02 0b20 1300 0f00 4200 02 110e 0d 48 00 001958 31 00 0002 0d") == -1 && level("") == -1);
+    /* answer to "set the volume": the level really set; not our own command, nor a refusal */
+    CHECK(level("02 0b20 1200 0e00 4200 82 110e 09 48 00 001958 50 00 0001 48") == 72);
+    CHECK(level("02 0b20 1200 0e00 4200 80 110e 00 48 00 001958 50 00 0001 48") == -1);
+    CHECK(level("02 0b20 1200 0e00 4200 82 110e 0a 48 00 001958 50 00 0001 01") == -1 && level("02 0b20 1200 0e00 4200 82 110e 09 48 00 001958 50 00 0001") == -1);
+    CHECK(!strcmp(avrcp("02 0b20 1200 0e00 4200 82 110e 09 48 00 001958 50 00 0001 48", 1), "headset: volume set to 72"));
+    CHECK(!strcmp(avrcp("02 0b20 1200 0e00 4200 82 110e 0a 48 00 001958 50 00 0001 01", 1), "headset: set volume refused"));
+    CHECK(!avrcp("02 0b20 1200 0e00 4200 80 110e 00 48 00 001958 50 00 0001 48", 0)[0]);         /* logged where it is sent */
     /* remote control: buttons and their answers, what the headset wants to be told */
     CHECK(!strcmp(avrcp("02 0b20 0c00 0800 4200 00 110e 00 48 7c 4b 00", 1), "headset: next pressed"));
-    CHECK(!strcmp(avrcp("02 0b20 0c00 0800 4200 00 110e 00 48 7c cc 00", 1), "headset: previous released"));
-    CHECK(!strcmp(avrcp("02 0b20 0c00 0800 4200 00 110e 00 48 7c 42 00", 0), "player: volume - pressed"));
+    CHECK(!strcmp(avrcp("02 0b20 0c00 0800 4200 00 110e 00 48 7c 4c 00", 1), "headset: previous pressed"));
+    CHECK(!avrcp("02 0b20 0c00 0800 4200 00 110e 00 48 7c cc 00", 1)[0]);                        /* released: says nothing more, filled the log */
+    CHECK(!avrcp("02 0b20 0c00 0800 4200 00 110e 00 48 7c 42 00", 0)[0]);                        /* our own keys: logged where they are sent */
     CHECK(!strcmp(avrcp("02 0b20 0c00 0800 4200 02 110e 09 48 7c 42 00", 1), "headset: volume - pressed, accepted"));
     CHECK(!strcmp(avrcp("02 0b20 0c00 0800 4200 02 110e 0a 48 7c 41 00", 1), "headset: volume + pressed, rejected"));
     CHECK(!strcmp(avrcp("02 0b20 0c00 0800 4200 02 110e 08 48 7c 41 00", 1), "headset: volume + pressed, not implemented"));
@@ -113,6 +131,7 @@ int main(void)
     CHECK(passes("02 0b20 0f00 0b00 4100 10 05 04 0706 0000 2115 0235", 0));
     CHECK(passes("02 0b20 1300 0f00 4200 12 110e 0d 48 00 001958 31 00 0002 0d 7f", 0));
     CHECK(passes("02 0b20 1600 1200 4200 00 110e 03 48 00 001958 31 00 0005 01 00000000", 0));
+    CHECK(passes("02 0b20 1200 0e00 4200 82 110e 09 48 00 001958 50 00 0001 48", 0));
     CHECK(passes("02 0b20 0c00 0800 4200 00 110e 00 48 7c 44 00", 0));                          /* a button */
     CHECK(!passes("02 0b20 1400 1000 4100 12 03 04 04", 0) && !passes("02 0b20 1400 1000 4100 10 02 04", 0));
     CHECK(!passes("02 0b20 1400 1000 4100 10 03 04 04", 100) && !passes("02 0b20 1300 0f00 4200 12 110e 0d 48 00 001958 31", 100));   /* long: the music */

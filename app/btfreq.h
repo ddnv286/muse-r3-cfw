@@ -15,8 +15,8 @@ int  btfreq_base(const char *maps, uint64_t *base);      /* text of /proc/<pid>/
 
 /* codec and rate really agreed at the connection, for the Bluetooth log */
 int  btfreq_parse(const uint8_t *p, size_t n, char *out, size_t cap);   /* HCI packet -> text if it sets the configuration of a stream; 0 otherwise */
-int  btfreq_level(const uint8_t *p, size_t n);           /* HCI packet -> volume told by the headset (0 to 127), -1 otherwise */
-int  btfreq_avrcp(const uint8_t *p, size_t n, int in, char *out, size_t cap);    /* HCI packet (in: from the headset) -> text of a button or of its answer, or of an event asked for; 0 otherwise */
+int  btfreq_level(const uint8_t *p, size_t n);           /* HCI packet -> volume told or just set by the headset (0 to 127), -1 otherwise */
+int  btfreq_avrcp(const uint8_t *p, size_t n, int in, char *out, size_t cap);    /* HCI packet (in: from the headset) -> text of a button or of its answer, of an event asked for, of the answer to a volume that was set; 0 otherwise */
 int  btfreq_filter(int fd);                              /* lets through only the packets that the functions above can read */
 int  btfreq_volume(void);                                /* last volume told by the headset, -1 if it never did */
 int  btfreq_volume_end(int v, int up, int last_v, int last_up, unsigned ms);      /* 1: already at the maximum (up) or minimum; last_*: level and direction at the key before, ms earlier */

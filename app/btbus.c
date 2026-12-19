@@ -206,8 +206,9 @@ out:
 }
 int btbus_sink(const char *mac) { char t[16]; return btbus_sink_text(mac, t, sizeof t); }
 
-/* Volume of the headset itself: the "volume up / down" keys of AVRCP, as in the HiBy player. bluetoothd also has an absolute volume
- * (Control.SetProperties, AbsVolume), but it cannot be called: the table declares a{sv} and the function only reads s + v. */
+/* Volume of the headset itself: the "volume up / down" keys of AVRCP, as in the HiBy player. Some speakers accept them and
+ * do nothing: for those, the absolute volume (Control.SetProperties, AbsVolume). The stock bluetoothd refuses that call: its table declares a{sv},
+ * its function reads s + v; btfreq.c corrects the table. */
 int btbus_volume(const char *mac, int up)
 {
     int fd = bus_open(), r = -1, len;
@@ -215,6 +216,22 @@ int btbus_volume(const char *mac, int up)
     uint8_t body[256];
     char path[96];
     if (!dev_path(fd, mac, path, sizeof path)) r = call(fd, 3, "org.bluez", path, "org.bluez.Control", up ? "VolumeUp" : "VolumeDown", NULL, body, sizeof body, &len);
+    close(fd);
+    return r;
+}
+
+int btbus_volume_set(const char *mac, int v)
+{
+    int fd = bus_open(), r = -1, len;
+    if (fd < 0) return -1;
+    uint8_t body[256];
+    char path[96];
+    if (!dev_path(fd, mac, path, sizeof path)) {
+        int o = put_str(body, 0, "AbsVolume");
+        memcpy(body + o, "\x01u", 3);
+        o = put_u32(body, o + 3, (uint32_t)v);
+        r = send_msg(fd, MSG_CALL, 3, "org.bluez", path, "org.bluez.Control", "SetProperties", "sv", body, o) ? -1 : answer(fd, body, sizeof body, &len);
+    }
     close(fd);
     return r;
 }
