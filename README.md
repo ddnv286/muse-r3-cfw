@@ -15,7 +15,7 @@ M.U.S.E. is based on [Tierce CF](https://github.com/kjostuff/tierce-cf) and the 
 
 | | |
 |---|---|
-| Version | 0.2.0, build 015 |
+| Version | 0.2.0, build 020 |
 | Upstream base | Tierce CF 3.9.0 |
 | Stock base | HiBy 3.7 (Bar) |
 | Status | experimental; see the [changelog](CHANGELOG.md) for what was tested on the device |
@@ -30,7 +30,7 @@ M.U.S.E. is based on [Tierce CF](https://github.com/kjostuff/tierce-cf) and the 
 **Bluetooth**
 - Music plays at the right speed with headsets that chose 48 kHz (it was 8.8 % too fast, with gaps)
 - A usable volume scale, kept apart from the volume of the jacks
-- **Headset volume**: − and + in the Bluetooth screen change the headset's own volume and show the level reached, maximum and minimum included, if the headset tells it
+- **Headset volume**: − and + in the Bluetooth screen change the headset's own volume and show the level reached, maximum and minimum included, if the headset tells it. With a device that ignores them, they turn grey and only the level is shown
 - Pausing from the headphones no longer puts the player to sleep at once, and they are called back sooner after deep sleep
 
 **Library and display**
@@ -41,8 +41,10 @@ M.U.S.E. is based on [Tierce CF](https://github.com/kjostuff/tierce-cf) and the 
 - **M.U.S.E. theme** and boot logo; large PNG covers and pictures (up to 40 megapixels)
 
 **Power**
-- **Battery level** worked out from the voltage, and "full" taken from the charger instead of the kernel's percentage
-- **Auto power off**, deep sleep by default, and a clean shutdown on a nearly empty battery
+- **Battery level** worked out from the voltage, and "full" taken from the charger instead of the kernel's percentage, with the **remaining time** at the present use
+- **Charge mode**: with the cable in and the player off, a charging screen, then a light: red while charging, green once full (the green one is not confirmed on the device yet). Holding Power starts the player
+- The DAC and the amplifier are powered off when the jacks are not in use
+- **Auto power off**, also while charging, deep sleep by default, and a clean shutdown on a nearly empty battery
 - **Power and Bluetooth logs** on the SD card, only if the folder `R3_RESCUE/Diagnostics` exists
 
 **Fixes**
@@ -116,12 +118,14 @@ Please read these before flashing.
 - Wired remote: volume + and − do not work (disabled in the stock kernel).
 - Bluetooth: aptX HD and aptX Low Latency are not available (the stock Bluetooth stack cannot send them). The codec menu has been verified with two headsets.
 - Bluetooth: one earbud now and then went silent for about a quarter of a second on the test unit, with Wi-Fi on or off. The cause is not established. The same headset and file had no dropout on a PC. *Lower Bluetooth bitrate*, and a high volume on the player with a low one on the headset, made it clearly rarer.
+- Bluetooth: some devices only obey their own volume buttons (seen with one speaker).
+- With the cable in, the player does not turn off completely: it stays in charge mode, so that the light works.
 - Wi-Fi: 2.4 GHz only; no WPA3, no hidden networks, no channels 12 or 13.
 - WireGuard is **not a system-wide VPN** (the stock kernel cannot do that): only the connection to your Navidrome server goes through the tunnel; radios and everything else go out directly. IPv4, one peer. Tested with one server (wg-easy).
 - Not verified yet: Bluetooth with a car, DLNA with a real server, native DSD with real-world files (test signals only).
 - Boot fallbacks: see [recovery and safety](docs/recovery-and-safety.md) for what was checked on a real device.
 - DSD512 shows a slight noise at high volume.
-- Battery life has not been measured against the stock firmware. The battery percentage is an estimate from the voltage, tuned on a single unit with a replaced battery; the original HiBy interface still shows its own value.
+- Battery life has not been measured against the stock firmware. The battery percentage is an estimate from the voltage, tuned on a single unit with a replaced battery; the remaining time assumes the 1020 mAh measured on it, and cannot foresee a change of output; the original HiBy interface still shows its own value.
 - Line out and coaxial play at full level: **never** use line out with headphones. Volume − leaves it; unplugging the cable does too, and pauses.
 - No audio output to a USB DAC and no MQA decoding (MQA files play as ordinary FLAC). The original HiBy interface can send audio to a USB DAC.
 - The interface texts in the code and the messages of some development scripts are in French: the French text is the translation key (see `app/i18n/strings.txt`).

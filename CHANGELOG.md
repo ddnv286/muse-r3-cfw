@@ -4,6 +4,49 @@ M.U.S.E. has its own version number and a sequential build number. Builds 001 to
 
 "Run on the device" means the build was flashed and used on one HiBy R3 Gen 1 (Bar). It does not mean every function was tested.
 
+## 0.2.0, build 020 (2026-12-19)
+
+*The green light has not been confirmed on the device yet.*
+
+- **Green light when the battery is full**, steady, in charge mode, until the cable is pulled out. It comes about a minute after the charger has stopped. If the charger tops the battery up later, the light is red again meanwhile
+
+## 0.2.0, build 019 (2026-12-19)
+
+*Run on the device: charge mode after a power off from the menu, its red light, and the return to the player with Power. Not tested yet: automatic power off with the cable in, and the disabled volume buttons.*
+
+- **Red light while charging with the player off**, rising and falling, the pattern of the original firmware. M.U.S.E. did not drive the light before. While the player is on, the light is left as it was
+- **Turning off with the cable in**, from the menu or automatically, now goes to the charge mode of build 016. Really off, the battery charged but no program was left to drive the light. After an automatic power off the screen stays dark
+- **Headset volume buttons disabled when the device ignores them**: one tested speaker accepts a level, then goes back to its own at once. − and + turn grey, and the row still shows the level told by the device. This is remembered after two connections, and cleared when the device is forgotten
+- Power log: state of the light
+
+## 0.2.0, build 018 (2026-12-19)
+
+*Run on the device: the command is sent and accepted, but the speaker it was made for goes back to its own level, see build 019.*
+
+- **Headset volume by level**: some devices accept the volume keys and do nothing. If the level has not moved 600 ms after a key, the level itself is sent (AVRCP "set absolute volume"), one step per press, and only when the present level is known. Devices that obey the keys never get it
+- For that, two more corrections of the running `bluetoothd`, in memory only, like those of builds 009 and 015
+- Bluetooth log: fewer lines per button press, and fewer lost
+
+## 0.2.0, build 017 (2026-12-19)
+
+*Run on the device. The gain of the DAC power off has not been measured yet.*
+
+- **DAC and amplifier powered off when the jacks are not in use**. Until now they stayed on after wired playback, until the next deep sleep or restart: about 50 mA more in the log, 118 instead of 69 mA over Bluetooth with the screen off. They go off 5 seconds after the output closes, or at once when going to Bluetooth
+- **Battery level recalibrated** on a full discharge of the test unit, which gave 1020 mAh. Replayed on that same discharge, the mean error goes from 2.6 to 0.5 points
+- Headset volume: the last level told is always shown, also when it is changed on the headset itself
+- Bluetooth log: buttons in both directions and the answers, as codes only
+
+## 0.2.0, build 016 (2026-12-17)
+
+*Run on the device, through a full discharge. Charge mode was started by a computer cable; a wall charger has not been tested.*
+
+- **Charge mode**: plugging the cable in while the player is off shows a charging screen instead of starting the player. Holding Power starts it, pulling the cable out turns it off. Bluetooth and Wi-Fi stay off
+- **Computer detected when plugged in while off**: the storage question now comes without plugging the cable again. If nothing answers on the port, it is reconnected once
+- **Auto power off also works while charging**, except in storage or USB DAC mode
+- Storage and USB DAC modes end only after 2 seconds without a cable: a short cut no longer ends them
+- **Remaining time** in Settings → Battery, after 5 minutes on battery, from the current drawn over about the last 10 minutes
+- Power log: cable, port, storage and charge mode events
+
 ## 0.2.0, build 015 (2026-12-17)
 
 *Run on the device. In the log, 32 presses: the 28 that could change the level all showed it, the 4 others were at the maximum (127) or the minimum (0). It also works after Bluetooth is turned off and on again.*
